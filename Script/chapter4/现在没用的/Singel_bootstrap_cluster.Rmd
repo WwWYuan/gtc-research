@@ -1,0 +1,1127 @@
+---
+title: "Single MLE estimation analysis"
+output: html_notebook
+---
+
+```{r packages}
+library(nvmix)
+library(NbClust)
+library(cluster)
+library(ggplot2)
+```
+
+## Setting:
+
+Simulate data Single prediction result:
+
+Scale matrix, df, max.ll compare
+
+```{r}
+d <- 9
+mu <- rep(0,d) 
+rho <- 0.7 
+sigma <- matrix(rep(rho, d*d), nrow=d) 
+diag(sigma) <- 1 
+dof = c(2,5,8,15)
+groupings.orign = c(1,1,2,2,3,3,4,4,4)
+
+```
+
+```{r}
+# simulate gtc data 
+n <- 5000
+set.seed(2025)
+data <- rgStudentcopula(n, groupings = groupings.orign, df = dof, scale = Sigma)
+
+# MLE
+groupings.now = seq(1,d)
+model.MLE <- fitgStudentcopula(u = data, groupings = groupings.now, 
+                               fit.method = 'joint-MLE')
+                               # , control = list(maxit=1000)
+                               
+
+cat('Scale matrix:',model.MLE$scale, '\n dofs:', model.MLE$df, '\n Maximum Loglikelihood:',model.MLE$max.ll)
+```
+
+**n choice**: when can we have a rather stable estimation of the degree of freedoms?
+
+```{r}
+nlist <- c(200,300,400,500,800,1000,2000,3000,5000)
+# nlist <- c(100,200,300,400,500,700,900,1100,1300,1600,2000)
+# nlist <- c(20,200)
+
+B <- 200
+groupings.now = seq(1,d)
+
+# Define column names dynamically
+cols_names <- setNames(lapply(1:d, function(x) numeric()), paste0("v", c(1:d)))
+result2 <- data.frame(N = integer(),          
+                      cols_names,
+                      maxll = numeric(),
+                      elapsed_T = numeric()   
+)
+str(result2)
+
+
+func <- function(data, groupings){
+  start_time <- Sys.time()
+  model <- fitgStudentcopula(data, groupings = groupings, df.init = rep(5,length(unique(groupings))), 
+                             fit.method = "joint-MLE")
+  end_time <- Sys.time()
+  elapsed_times <- as.numeric(difftime(end_time, start_time, units = "sec"))
+  return(sort(model$df),model$max.ll, elapsed_times)
+}
+
+
+
+for (n in nlist){
+  # ######################### one time of estimation #########################
+  # # simulate gtc data
+  # d <- rgStudentcopula(n, groupings = groupings.orign, df = dof, scale = Sigma)
+  # start_time <- Sys.time()
+  # 
+  # # MLE_prediction
+  # model.MLE <- fitgStudentcopula(u = d, groupings = groupings.now, fit.method = 'joint-MLE')
+  # end_time <- Sys.time()
+  # elapsed_times <- as.numeric(difftime(end_time, start_time, units = "sec"))
+  # 
+  # # record
+  # result1[as.character(n),] <- c(model.MLE$df, model.MLE$max.ll,elapsed_times)
+  # 
+  # ######################### re-estimation #########################
+  #   # simulate gtc data
+  # d <- rgStudentcopula(n, groupings = groupings.orign, df = dof, scale = Sigma)
+  # start_time <- Sys.time()
+  # 
+  # # MLE_prediction
+  # model.MLE <- fitgStudentcopula(u = d, groupings = groupings.now, fit.method = 'joint-MLE')
+  # end_time <- Sys.time()
+  # elapsed_times <- as.numeric(difftime(end_time, start_time, units = "sec"))
+  # 
+  # # record
+  # result2[as.character(n),] <- c(model.MLE$df, model.MLE$max.ll,elapsed_times)
+  # 
+
+  ######################### multiple time of estimation #########################
+  
+  d <- sample(data,n) # sample a smaller dataset from =5000
+  i <- 0
+  while (i < B) {
+    result1 <- func(d, groupings.now)
+    result2 <- rbind(n,result1)
+    cat('\n i=',i,'is done.')
+    i = i+1
+  }
+
+
+  print(paste("N =", n,"is Done."))
+
+}
+
+write.csv(result2, file = "/Users/wei/Documents/Projects/Grouped_t_copula/Output/9dimGTCv=(2,2,5,5,8,8,15,15,15)_repeatMLE_B=50_N=(100,200,300,400,500,700,900,1100,1300,1600,2000).csv", row.names = TRUE)
+```
+
+```{r read result from document}
+
+result1 <- read.csv("/Users/wei/Documents/Projects/Grouped_t_copula/Output/Data N vs prediction new.csv", row.names = 1)
+
+# Check the result
+result1
+```
+
+```{r Plot}
+
+# par(mar = c(4, 4, 4, 5), xpd = TRUE) 
+
+plot(nlist, result1[,1], type = "l", col = "blue", ylab = "dof", xlab = "N", lwd = 1.5,
+     ylim = c(min(result1[,1:7]),max(result1[,1:7])),
+     main = '')
+
+# Add other lines
+lines(nlist ,   result1[,2], col = "red", lwd = 1.5)
+lines(nlist ,   result1[  ,3], col = "green", lwd = 1.5)
+lines(nlist ,   result1[  ,4], col = "grey", lwd = 1.5)
+lines(nlist ,   result1[  ,5], col = "yellow", lwd = 1.5)
+lines(nlist ,   result1[  ,6], col = "orange", lwd = 1.5)
+lines(nlist ,   result1[  ,7], col = "black", lwd = 1.5)
+
+
+# value <- AR_99[AR_99$dof1==2 & AR_99$dof2==2,]$AR_0.99
+# points(2,value , pch = 16, col = "blue") 
+# value <- AR_99[AR_99$dof1==5 & AR_99$dof2==5,]$AR_0.99
+# points(5,value , pch = 16, col = "red") 
+# value <- AR_99[AR_99$dof1==8 & AR_99$dof2==8,]$AR_0.99
+# points(8,value , pch = 16, col = "green") 
+# value <- AR_99[AR_99$dof1==15 & AR_99$dof2==15,]$AR_0.99
+# points(15,value , pch = 16, col = "grey") 
+abline(h=2, col="black",lty=3, lwd=1)
+abline(h=5, col="black",lty=3, lwd=1)
+abline(h=10, col="black",lty=3, lwd=1)
+
+# legend("topright", legend = paste0("dof",as.character(seq(1,7))), col = c("blue", "red", "green","grey","yellow","orange","black"), lty = 1.5, 
+#        y.intersp = 0.5)  # Reduce vertical spacing 
+
+```
+
+## Agglomerative clustering:
+
+### Naive result
+
+```{r}
+
+
+distance_matrix <- dist(t(as.matrix(result1[9,1:7])) , method = "euclidean")
+hc_eucleadian <- hclust(distance_matrix, method = "ward.D2")  
+plot(hc_eucleadian, main = "Clustering Dendrogram_eucleadian + Ward", xlab = "", sub = "", cex = 0.8)
+
+############
+distance_matrix <- dist(as.matrix(model.MLE$df) , method = "euclidean")
+hc_eucleadian <- hclust(distance_matrix, method = "ward.D2")  
+plot(hc_eucleadian, main = "Clustering Dendrogram_eucleadian + Ward", xlab = "", sub = "", cex = 0.8)
+
+
+```
+
+### Compare distance and linkage criterion
+
+compare distance metric
+
+```{r Compare distance metric}
+dev.new()
+par(mfrow = c(1, 2))
+
+a <- 8
+nlist <- c(100,200,300,400,500,700,900,1100,1300,1600,2000,3000)
+distance_matrix <- dist(t(as.matrix(result1[a,1:7])) , method = "canberra")
+hc_canberra <- hclust(distance_matrix, method = "ward.D2")  
+
+distance_matrix <- dist(t(as.matrix(result1[a,1:7])) , method = "euclidean")
+hc_euclidian <- hclust(distance_matrix, method = "ward.D2")  
+
+#distance_matrix <- dist(groupings.orign , method = "canberra")
+#hc_orign <- hclust(distance_matrix, method = "ward.D2")  
+
+#plot(hc_orign, main = "Agglomerative Clustering Dendrogram_origin + Ward", xlab = "single_MLE", sub = "", cex = 0.8)
+plot(hc_canberra, main = "Dendrogram_Canberra+Ward", xlab = "N = 1300", sub = "", cex = 0.8)
+plot(hc_manhattan, main = "Dendrogram_Euclidian+Ward", xlab = "", sub = "N = 1300", cex = 0.8)
+
+
+```
+
+compare linkage
+
+```{r Compare linkage criterion}
+a <- 8
+nlist <- c(100,200,300,400,500,700,900,1100,1300,1600,2000,3000)
+distance_matrix <- dist(t(as.matrix(result1[a,1:7])) , method = "canberra")
+hc_single <- hclust(distance_matrix, method = "single")  
+
+hc_complete <- hclust(distance_matrix, method = "complete")  
+
+hc_centroid<- hclust(distance_matrix, method = "centroid")  
+
+hc_ward<- hclust(distance_matrix, method = "ward.D2")  
+
+par(mfrow = c(1, 3))
+plot(hc_ward, main = "Dendrogram_Canberra+Ward", xlab = "", sub = "", cex = 0.8)
+plot(hc_centroid, main = "Dendrogram_Canberra+Centroid", xlab = paste("N =", as.character(nlist[a])), sub = "", cex = 0.8)
+plot(hc_complete, main = "Dendrogram_Canberra+Complete", xlab = "", sub = "", cex = 0.8)
+
+# plot(hc_single, main = "Clustering Dendrogram_Canberra + single", xlab = "", sub = "", cex = 0.8)
+
+```
+
+### Test evaluation method
+
+1.  Compare the structure: cophenetic correlation Use (2,2,5,5,10,10,30) to have the original dendrogram
+
+    ```{r}
+    distance_matrix <- dist(as.matrix(c(2,2,5,5,10,10,30)), method = "canberra")
+    hc_origin <- hclust(distance_matrix, method = "complete")  
+    plot(hc_origin, main = "Original Dendrogram_Euclidian+ward", xlab = "", sub = "", cex = 0.8)
+
+    cophenetic_origin <- cophenetic(hc_origin)
+    cophenetic_canberra <- cophenetic(hc_canberra)
+    cophenetic_euclidian <- cophenetic(hc_euclidian)
+
+    cor(cophenetic_origin,cophenetic_canberra)
+    cor(cophenetic_origin,cophenetic_eucleadian)
+    cor(cophenetic_canberra,cophenetic_euclidian)
+
+    ```
+
+```{r}
+cophenetic_single <- cophenetic(hc_single)
+cophenetic_complete <- cophenetic(hc_complete)
+cophenetic_centroid <- cophenetic(hc_centroid)
+cophenetic_ward <- cophenetic(hc_ward)
+
+cor(cophenetic_origin,cophenetic_ward)
+cor(cophenetic_origin,cophenetic_complete)
+cor(cophenetic_origin,cophenetic_centroid)
+cor(cophenetic_origin,cophenetic_single)
+cor(cophenetic_ward,cophenetic_single)
+cor(cophenetic_ward,cophenetic_complete)
+cor(cophenetic_ward,cophenetic_centroid)
+cor(cophenetic_single,cophenetic_complete)
+cor(cophenetic_single,cophenetic_centroid)
+cor(cophenetic_complete,cophenetic_centroid)
+```
+
+2.  If we have the number: Confusion matrix of variable assigned to the groups (重复多次实验)
+
+### Re-estimation with the right grouping
+
+```{r}
+
+groupings.cluster <- cutree(hc_complete, k = 3)
+
+
+nlist <- c(100,200,300,400,500,700,900,1100,1300,1600,2000,3000)
+
+result2 <- data.frame(matrix(ncol = length(unique(groupings.cluster))+2, nrow = length(nlist)))
+colnames(result2) <- c(array(paste0("dof", unique(groupings.cluster))),'maxll', 'elapsed_T')
+rownames(result2) <- nlist
+
+for (n in nlist){
+  ######################### re-estimation #########################
+    # simulate gtc data
+  d <- rgStudentcopula(n, groupings = groupings.orign, df = dof, scale = Sigma)
+  start_time <- Sys.time()
+  
+  # MLE_prediction
+  model.MLE <- fitgStudentcopula(u = d, groupings = groupings.cluster, fit.method = 'joint-MLE')
+  end_time <- Sys.time()
+  elapsed_times <- as.numeric(difftime(end_time, start_time, units = "sec"))
+  
+  # record
+  result2[as.character(n),] <- c(model.MLE$df, model.MLE$max.ll,elapsed_times)
+  
+  print(paste("n=", n,"is Done Elapsed time:", result2[as.character(n),9],  "seconds"))
+}
+
+write.csv(result2, file = "/Users/wei/Documents/Projects/Grouped_t_copula/Output/Data N vs prediction after clustering.csv", row.names = TRUE)
+
+result2 <- read.csv("/Users/wei/Documents/Projects/Grouped_t_copula/Output/Data N vs prediction after clustering.csv", row.names = 1)
+result2
+```
+
+```{r Plot the new result}
+# par(mar = c(4, 4, 4, 5), xpd = TRUE) 
+
+plot(nlist, result2[,1], type = "l", col = "blue", ylab = "dof", xlab = "N", lwd = 1.5,
+     ylim = c(min(result2[,1:3]),max(result2[,1:3])),
+     main = 'Estimation of dofs with estimated grouping, k=3')
+
+# Add other lines
+lines(nlist ,   result2[,2], col = "red", lwd = 1.5)
+lines(nlist ,   result2[,3], col = "green", lwd = 1.5)
+# lines(nlist ,   result1[  ,4], col = "grey", lwd = 1.5)
+# lines(nlist ,   result1[  ,5], col = "yellow", lwd = 1.5)
+# lines(nlist ,   result1[  ,6], col = "orange", lwd = 1.5)
+# lines(nlist ,   result1[  ,7], col = "black", lwd = 1.5)
+
+
+# value <- AR_99[AR_99$dof1==2 & AR_99$dof2==2,]$AR_0.99
+# points(2,value , pch = 16, col = "blue") 
+# value <- AR_99[AR_99$dof1==5 & AR_99$dof2==5,]$AR_0.99
+# points(5,value , pch = 16, col = "red") 
+# value <- AR_99[AR_99$dof1==8 & AR_99$dof2==8,]$AR_0.99
+# points(8,value , pch = 16, col = "green") 
+# value <- AR_99[AR_99$dof1==15 & AR_99$dof2==15,]$AR_0.99
+# points(15,value , pch = 16, col = "grey") 
+abline(h=2, col="black",lty=3, lwd=1)
+abline(h=5, col="black",lty=3, lwd=1)
+abline(h=10, col="black",lty=3, lwd=1)
+abline(h=30, col="black",lty=3, lwd=1)
+
+legend("topright", legend = paste0("dof",as.character(seq(1,3))), col = c("blue", "red", "green"), lty = 1.5)
+       # y.intersp = 0.5)  
+```
+
+2.  Integrated Complete Likelihood
+
+```{r}
+# library(mclust) # For Gaussian mixture (elliptical, variance and location)
+# library(binomialMix)
+# 
+
+n <- 1100
+groupings.now <- seq(1,dim)
+data <- rgStudentcopula(n, groupings = groupings.orign, df = dof, scale = Sigma)
+
+# MLE_prediction
+start_time <- Sys.time()
+model.MLE <- fitgStudentcopula(u = data, groupings = groupings.now, fit.method = 'joint-MLE')
+end_time <- Sys.time()
+elapsed_times <- as.numeric(difftime(end_time, start_time, units = "sec"))
+
+# record
+r <- c(model.MLE$df, model.MLE$max.ll,elapsed_times)
+
+distance_matrix <- dist(as.matrix(r[1:dim]) , method = "canberra")
+hc_complete <- hclust(distance_matrix, method = "complete")  
+
+plot(hc_complete, main = "Dendrogram_Canberra+Complete", xlab = "", sub = "", cex = 0.8)
+
+# for k=2
+for (i in seq(1:7) ){
+  grouping.cluster <- cutree(hc_complete, k=i)
+
+  ### BIC #####
+  model.MLE.new <- fitgStudentcopula(u = data, groupings = grouping.cluster, fit.method = 'joint-MLE')
+  BIC <- BIC.fitgStudentcopula(model.MLE.new) 
+  print(paste('k=',i,', maxll=',model.MLE.new$max.ll,', BIC=',BIC))  
+  
+  ### record dof, max.ll, BIC, AIC, and ICL,elbow, and Ball-Hall
+  
+}
+
+## update grouping.cluster
+grouping.cluster <- cutree(hc_complete, k=3)
+model.MLE.new <- fitgStudentcopula(u = data, groupings = groupings.cluster, fit.method = 'joint-MLE')
+
+```
+
+```{r Elbow_AIC_BIC}
+# read result1: dof1...7
+
+
+library(stats)
+result1 <- read.csv("/Users/wei/Documents/Projects/Grouped_t_copula/Output/Data N vs prediction new.csv", row.names = 1)
+
+
+
+WCSS_BallHall <- function(data, k){
+  # Choose the number of clusters
+  clusters <- cutree(hc_complete, k = k)
+
+  # Function to compute WCSS for one cluster 
+  wcss <- function(cluster_data) {
+    centroid <- mean(as.matrix(cluster_data))  # Compute cluster centroid Maybe other distance
+    sum((cluster_data - centroid)^2)
+  }
+  
+  wcss_values <- sapply(unique(clusters), function(cluster_id) {
+  cluster_data <- data[which(clusters==cluster_id)]
+  wcss(cluster_data)
+})
+
+  # Total WCSS
+  total_wcss <- sum(wcss_values)
+  ball_hall <- mean(wcss_values)
+  return(c(total_wcss,ball_hall))
+}
+
+
+AIC_BIC <- function(data, k, nobs){
+  # Choose the number of clusters
+  clusters <- cutree(hc_complete, k = k)
+
+  fit <- fitgStudentcopula(data, groupings = clusters, df.init = rep(5,k), fit.method = "joint-MLE")
+  lnL <- fit$max.ll
+  # est.rho <- (length(model.grouping1$scale)-dim)/2
+  nparam <- k
+  aic <- 2*nparam-2*lnL
+  bic <- log(nobs)*nparam-2*lnL
+  
+  # Print results
+  cat("AIC for clusters k=:",k, ":", aic , "\n")
+  cat("BIC for clusters k=:",k, ":", bic , "\n")
+  return(c(aic, bic))
+}
+
+############### ICL: not clear now ############### 
+# Compute posterior of z_i
+
+# Compute cluster priors (π_k)
+pi_k <- table(clusters) / length(clusters)
+
+# Compute mean & covariance for each cluster
+cluster_means <- tapply(X, clusters, colMeans)
+cluster_covs <- lapply(split(X, clusters), cov)
+
+posterior_probs <- matrix(0, nrow = nrow(X), ncol = 3)  # Empty matrix
+
+for (k in 1:K) {
+  # Compute density for each point in cluster k
+  density_k <- dmvnorm(X, mean = cluster_means[[k]], sigma = cluster_covs[[k]])
+  
+  # Compute posterior probability
+  posterior_probs[, k] <- pi_k[k] * density_k
+}
+
+# Normalize across clusters
+posterior_probs <- posterior_probs / rowSums(posterior_probs)
+
+
+##############################
+# Compute ICL
+ICL <- function(data, bic, K) {
+  library(MASS)  # For multivariate normal density
+
+
+  entropy <- -sum(z * log(z), na.rm = TRUE)) # z_i: the posterior prob of point i 
+  return(bic - entropy)
+}
+
+
+# N=1100
+a = 8
+data <- result1[a,1:7]
+gtc_data <- rgStudentcopula(nlist[a], groupings = groupings.orign, df = dof, scale = Sigma)
+
+# Compute WCSS for K = 1 to 7
+k_values <- 1:7
+m <- sapply(k_values, WCSS_BallHall, data = gtc_data)
+l <- sapply(k_values, AIC_BIC, data = gtc_data, nobs = nlist[a])
+
+
+
+########## Create all plots together ################### 
+# Step 1: Plot first data series (with y-axis on left)
+plot(k_values, m[1,], type = "b", pch = 19,col = "blue", frame = FALSE,
+     xlab = "Number of Clusters (K)",
+     ylab = "Total Within-Cluster Sum of Squares (WCSS)",
+     main = "Plot for Optimal K")
+# Step 2: Allow new plot without clearing the first one
+par(new = TRUE)
+lines(k_values ,   m[2,], type = "b", pch = 19, col = "green", lwd = 1.5)
+par(new = TRUE)
+# Step 3: Plot second data series (without axes or labels)
+plot(k_values, l[1,], type = "b", col = "red", lwd = 2, pch = 19,
+     axes = FALSE, xlab = "", ylab = "")
+par(new = TRUE)
+lines(k_values,  l[2,], type = "b", col = "yellow", lwd = 2,pch = 19,
+      axes = FALSE, xlab = "", ylab = "")
+# Step 4: Add second y-axis on the right
+par(new = TRUE)
+axis(side = 4, col = "grey", col.axis = "grey")
+mtext("AIC_BIC", side = 4, line = 3, col = "grey") # Label for second axis
+# Step 5: Add legend
+legend("topright", legend = c("Elbow", "Ball-Hall","AIC","BIC"), col = c("blue","green", "red","yellow"), lwd = 2) 
+```
+
+### Conclusion
+
+## Bootstrap improved estimation
+
+above we've tested on gtc when N=200, agglomeratively cluster on 1 time full-dim estimates.
+
+Now we would like to use the same data, but it is bootstraped. See in the same setting, how can bootstrap help our grouping and final estimation.
+
+What influence the final estimation:
+
+1.  right grouping structure,
+
+2.  Group-wise MLE or joint-MLE
+
+3.  the original construction
+
+    ### Generate bootstrap
+
+```{r}
+# can't use the bootstrap data in chapter3, cuz they're computed by original right grouping, not full-dim. Now, do it again. 
+dim = 9
+dof = c(2,5,8,15)
+grp = c(1,1,2,2,3,3,4,4,4)
+rho = 0.7
+N = 200
+P <- matrix(rep(rho, dim**2), nrow=dim) 
+diag(P) <- 1 
+
+seed = 1009
+
+
+
+    
+run_bootstrap_once <- function(seed, N, dof, grp, P, B) {
+  
+  set.seed(seed)
+  dim = length(grp)
+
+  ## ---------- 1. Original Fit ---------- ##
+  data = rgStudentcopula(N, groupings = grp, df = dof, scale = P)
+  t0_start <- Sys.time()
+  t0_fit <- fitgStudentcopula( u = data,
+    groupings = grp, scale = P,
+    fit.method = "joint-MLE", verbose = FALSE
+  )
+  t0_time <- as.numeric(Sys.time() - t0_start, units = "secs")
+  t0_est <- t0_fit$df
+
+
+  ## ---------- 2. Bootstrap Fits ---------- ##
+  boot_mat <- matrix(NA, nrow = B, ncol = dim)
+  boot_time <- numeric(B)
+
+  for (b in 1:B) {
+    idx <- sample(1:N, N, replace = TRUE)
+    dat_b <- data[idx, , drop = FALSE]
+
+    b_start <- Sys.time()
+    fitb <- tryCatch(
+      fitgStudentcopula(
+        u = dat_b, groupings = 1:dim, scale = P,
+        fit.method = "joint-MLE", verbose = FALSE
+      ),
+      error = function(e) NULL
+    )
+    boot_time[b] <- as.numeric(Sys.time() - b_start, units = "secs")
+
+    if (!is.null(fitb)) 
+      boot_mat[b, ] <- fitb$df
+  }
+
+
+  ## ---------- 3. Summary Statistics ---------- ##
+  mean_boot  <- colMeans(boot_mat)
+  median_boot <- apply(boot_mat, 2, median)
+  sd_boot    <- apply(boot_mat, 2, sd)
+  bias       <- mean_boot - dof
+
+  
+  ## ---------- 4. Store Everything ---------- ##
+  list(
+    t0 = list(est = t0_est, time = t0_time),
+    boot = list(mat = boot_mat, time = boot_time),
+    summary = list(mean = mean_boot, median = median_boot,
+                   bias = bias, sd = sd_boot)
+  )
+}
+
+run_many_reps <- function(R, N, dof, grp, P, B) {
+  results <- vector("list", R)
+
+  for (r in 1:R) {
+    cat("Running replication:", r, "/", R, "\n")
+    results[[r]] <- run_bootstrap_once(
+      seed = 1009 + r,
+      N = N, dof = dof, grp = grp, P = P, B = B
+    )
+  }
+
+  results
+}
+
+```
+
+```{r GenerateBootData}
+# R: repeat times 
+results <- run_many_reps(R = 1, N = 200, dof, grp, P, B = 200)
+
+saveRDS(results,
+        "./Output/Data/Chapter4/(2,2,5,5,8,8,15,15,15)bootstrap_full_dim_N200_B200_joint_results.rds")
+```
+
+### Dendrogram
+
+```{r PlotDendrogram, warning=TRUE}
+results1 <- readRDS("/Users/wei/Documents/Projects/Grouped_t_copula/Output/Data/Chapter4/(2,2,2,3)bootstrap_full_dim_N50_B4_joint_results.rds")
+
+boot.mat <- results[[1]][["boot"]][["mat"]]
+# b = 100
+# idx <- sample(1:B, b, replace = FALSE)
+# boot.mat <- results[[1]][["boot"]][["mat"]][idx,]
+
+
+
+# Creat hc_
+distance_matrix <- dist(t(as.matrix(boot.mat)) , method = "euclidean")
+hc_eul.complete <- hclust(distance_matrix, method = "complete")  
+plot(hc_eul.complete, main = "Bootstrap Clustering Dendrogram_euclidean + complete", xlab = "N = 200, B = 200", sub = "", cex = 0.8)
+
+
+distance_matrix <- dist(t(as.matrix(boot.mat)) , method = "euclidean")
+hc_eul.Ward2 <- hclust(distance_matrix, method = "ward.D2")  
+plot(hc_euclidean, main = "Bootstrap Clustering Dendrogram_euclidean + Ward", xlab = "N = 200, B = 200", sub = "", cex = 0.8)
+
+
+
+
+```
+
+```{r ComputeWCSS_AIC, warning=FALSE}
+
+
+library(stats)
+
+
+
+WCSS_BallHall <- function(data, k, hc_target){
+  # Choose the number of clusters
+  clusters <- cutree(hc_target, k = k)
+
+  # Function to compute WCSS for one cluster 
+  wcss <- function(cluster_data) {
+    centroid <- mean(as.matrix(cluster_data))  # Compute cluster centroid Maybe other distance
+    sum((cluster_data - centroid)^2)
+  }
+  
+  wcss_values <- sapply(unique(clusters), function(cluster_id) {
+  cluster_data <- data[which(clusters==cluster_id)]
+  wcss(cluster_data)
+})
+
+  # Total WCSS
+  total_wcss <- sum(wcss_values)
+  ball_hall <- mean(wcss_values)
+  return(c(total_wcss,ball_hall))
+}
+
+
+AIC_BIC <- function(data, k, nobs, hc_target){
+  # Choose the number of clusters
+  clusters <- cutree(hc_target, k = k)
+
+  fit <- fitgStudentcopula(data, groupings = clusters,df.init = rep(5, max(clusters)) , fit.method = "joint-MLE")
+  lnL <- fit$max.ll
+  
+  # nparam <- k # without rho 
+  nparam <- k+(length(clusters)*(length(clusters))-1)/2 
+  aic <- 2*nparam-2*lnL
+  bic <- log(nobs)*nparam-2*lnL 
+  
+  # Print results
+  cat("AIC for clusters k=:",k, ", AIC = ", aic , "\n")
+  cat("BIC for clusters k=:",k, ", BIC = ", bic , "\n")
+  return(c(aic, bic))
+}
+
+
+
+```
+
+```{r PlotElbow}
+
+
+hc.model <- hc_eul.complete # Change the linkage, change plot Name 
+set.seed(seed)
+d = rgStudentcopula(N, groupings = grp, df = dof, scale = P)
+
+k_values <- 1:length(grp) # Compute for K = 1 to dim
+m <- sapply(k_values, WCSS_BallHall, data = d, hc_target = hc.model)
+l <- sapply(k_values, AIC_BIC, data = d, nobs = N, hc_target = hc.model)
+
+
+
+########## Create all plots together ################### 
+# Step 1: Plot first data series (with y-axis on left)
+plot(k_values, m[1,], type = "b", pch = 19,col = "blue", frame = FALSE,
+     xlab = "Number of Clusters (K)",
+     ylab = "Total Within-Cluster Sum of Squares (WCSS)",
+     main = "Plot for Optimal K, Euclidean+complete")
+# Step 2: Allow new plot without clearing the first one
+par(new = TRUE)
+lines(k_values ,   m[2,], type = "b", pch = 19, col = "green", lwd = 1.5)
+par(new = TRUE)
+# Step 3: Plot second data series (without axes or labels)
+plot(k_values, l[1,], type = "b", col = "red", lwd = 2, pch = 19,
+     axes = FALSE, xlab = "", ylab = "")
+par(new = TRUE)
+lines(k_values,  l[2,], type = "b", col = "yellow", lwd = 2,pch = 19,
+      axes = FALSE, xlab = "", ylab = "")
+# Step 4: Add second y-axis on the right
+par(new = TRUE)
+axis(side = 4, col = "grey", col.axis = "grey")
+mtext("AIC_BIC", side = 4, line = 3, col = "grey") # Label for second axis
+# Step 5: Add legend
+legend("topright", legend = c("Elbow", "Ball-Hall","AIC","BIC"), col = c("blue","green", "red","yellow"), lwd = 2) 
+
+
+```
+
+```{r FindBestK_LargestRelativeDecrease}
+ #  largest relative decrese 
+
+# m[1,]=sum WCSS ; m[2,]=mean WCSS
+WCSS <- m[1,]
+dW <- diff(WCSS) * (-1)
+rel_dW <- dW / WCSS[1:dim-1]
+
+best_K <- which.max(rel_dW[-length(rel_dW)]) + 1 
+best_K 
+clusters1 <- cutree(hc.model, k = best_K)
+clusters1
+
+second_K <- which(rel_dW == sort(rel_dW, decreasing = TRUE)[2+1])+1
+second_K
+clusters2 <- cutree(hc.model, k = second_K)
+clusters2
+
+
+```
+
+mean WCSS Ball_Hall -\> K = 5, 4
+
+sum WCSS -\> K = 5, 4
+
+Canberra makes the difference too big for smaller dof, not good for clustering
+
+```{r Definefunc_find_knee}
+# knee point for AIC BIC
+
+find_knee <- function(K_values, f_values) {
+  # K_values: vector of K (e.g. 1:15)
+  # f_values: vector of f(K) (e.g. WCSS, AIC, BIC, ballhole, etc.)
+
+  stopifnot(length(K_values) == length(f_values))
+
+  # Endpoints of the curve
+  x1 <- K_values[1]
+  y1 <- f_values[1]
+  x2 <- K_values[length(K_values)]
+  y2 <- f_values[length(f_values)]
+
+  # Compute perpendicular distance from each point to the line
+  distances <- sapply(1:length(K_values), function(i) {
+    x0 <- K_values[i]
+    y0 <- f_values[i]
+
+    abs((y2 - y1) * x0 - (x2 - x1) * y0 + x2 * y1 - y2 * x1) /
+      sqrt((y2 - y1)^2 + (x2 - x1)^2)
+  })
+
+  # The knee point is the index with maximum distance
+  idx_knee <- which.max(distances)
+
+  return(list(
+    K_opt = K_values[idx_knee],
+    distances = distances,
+    idx = idx_knee
+  ))
+}
+
+
+```
+
+```{r BestK_KneePoint}
+
+K <- 1:max(k_values)
+f <- l[2,]   # or AIC, BIC, etc.
+
+
+knee <- find_knee(K, f)
+best_K <- knee$K_opt
+best_K
+clusters1 <- cutree(hc.model, k = best_K)
+clusters1
+
+second_K <- which(knee$distances == sort(knee$distances, decreasing = TRUE)[2])
+second_K
+clusters2 <- cutree(hc.model, k = second_K)
+clusters2
+```
+
+knee point:
+
+AIC -\> K = 2, 3
+
+BIC -\> K = 2, 3
+
+AIC penelizes K, BIC penalizes N and K, here we normally face the problem of small N, so AIC might be a better option over BIC.
+
+Here we see, from WCSS point of view, it doesn't penalize K, therefore gives a bigger K\*. (6 8 3)
+
+```{r SilhouetteScore}
+# Silhouette score 
+
+sil <- numeric(max(k_values))
+
+for (k in 2:max(k_values)) {
+  cl <- kmeans(d, centers = k)$cluster
+  sil[k] <- mean(silhouette(cl, dist(d))[, 3]) 
+}
+
+best_K <- which.max(sil)
+best_K
+clusters <- cutree(hc_canberra, k = best_K)
+clusters
+
+second_K <- which(sil == sort(sil, decreasing = TRUE)[2])
+second_K
+clusters2 <- cutree(hc_canberra, k = second_K)
+clusters2
+
+plot(sil, border = NA)
+```
+
+Silhouette score, is based purely clusters, has nothing to do with our model. So I don't think it is a good choice.
+
+So, WCSS based method recommend 6 groups (1,2,3,3,4,4,5,5,6)
+
+AIC BIC criterion recommend 3 groups (1,2,3,3,3,3,3,3,3)
+
+Euclidean:
+
+WCSS: 6
+
+AIC BIC : 2
+
+In this case, Canberra distance enlarges the difference between variable 1 and variable 2. Euclidean_Ward gives a better results.
+
+### Consensus table
+
+```{r}
+cluster.list <- vector("list", B)
+full.dim = dim(boot.mat)[2]
+
+for (b in 1:B) {
+  x <- boot.mat[b, ]           
+  dist.mat <- dist(x, method = "euclidean")
+  hc <- hclust(dist.mat, method = "ward.D2")
+  # now extract cluster labels for a range of K (K=1...d)
+  cluster.list[[b]] <- cutree(hc, k = 1:full.dim)
+}
+
+
+```
+
+```{r}
+library(pheatmap)
+
+K <- 4   # or any K you want to test
+clusters <- sapply(cluster.list, function(x) x[K,])
+# now clusters is a (9 × 200) matrix of labels
+# columns = bootstrap replicates
+
+M <- matrix(0, full.dim , full.dim)
+rownames(M) <- paste('var',1:full.dim,sep = '')
+colnames(M) <- rownames(M)
+
+for (b in 1:B) {
+  cl <- clusters[, b]           # cluster labels for bootstrap b
+  for (i in 1:full.dim) {
+    for (j in 1:full.dim) {
+      if (cl[i] == cl[j]) M[i, j] <- M[i, j] + 1
+    }
+  }
+}
+
+M <- M / B   # convert counts to frequencies
+# M is actually similarity matrix
+pheatmap(
+  M,
+  cluster_rows = TRUE,
+  cluster_cols = TRUE,
+  # kmeans = 3, 
+  display_numbers = FALSE,
+  clustering_distance_rows = "euclidean",
+  clustering_distance_cols = "euclidean",
+  clustering_method = "complete",
+  cutree_rows = 4,
+  cutree_cols = 2,
+  show_rownames = T,
+  show_colnames = T,
+  main = paste("Consensus Matrix (K =", K, ")"),
+  color = colorRampPalette(c("white", "yellow", "orange", "red"))(100)
+)
+
+# Plot dendrogram of consensus partition 
+dist.cons <- as.dist(1 - M)
+pheatmap(
+  M,
+  cluster_rows = TRUE,
+  cluster_cols = TRUE,
+  display_numbers = FALSE,
+  clustering_distance_rows = dist.cons,
+  clustering_distance_cols = dist.cons,
+  clustering_method = "complete",
+  cutree_rows = 4,
+  cutree_cols = 2,
+  show_rownames = T,
+  show_colnames = T,
+  main = paste("Consensus Matrix (K =", K, ")"),
+  color = colorRampPalette(c("white", "yellow", "orange", "red"))(100)
+)
+hc.cons <- hclust(dist.cons, method = "complete")
+
+# choose K 
+consensus.partition <- cutree(hc.cons, k = K)
+print(consensus.partition)
+plot(hc.cons, main = paste("Consensus Dendrogram (K=",K,")"))
+rect.hclust(hc.cons, k = K, border = 2)
+```
+
+```{r}
+# Cluster based on consensus from K = 1 to 9 
+
+consensus.list <- vector("list", dim)
+for (K in 1:dim){
+  clusters <- sapply(cluster.list, function(x) x[K,])
+# now clusters is a (9 × 200) matrix of labels
+# columns = bootstrap replicates
+
+  M <- matrix(0, full.dim , full.dim)
+  
+  for (b in 1:B) {
+    cl <- clusters[, b]           # cluster labels for bootstrap b
+    for (i in 1:full.dim) {
+      for (j in 1:full.dim) {
+        if (cl[i] == cl[j]) M[i, j] <- M[i, j] + 1 
+      }
+    }
+  }
+  
+  M <- M / B   # convert counts to frequencies
+  # Plot dendrogram of consensus partition 
+  dist.cons <- as.dist(1 - M)
+  hc.cons <- hclust(dist.cons, method = "complete")
+  
+  # choose K 
+  consensus.partition <- cutree(hc.cons, k = K)
+  consensus.list[[K]] <- consensus.partition
+}
+
+# 
+# ARI_consensus <- numeric(dim)
+# 
+# for (K in seq_len(dim)) {
+#   ARI_consensus[K] <- mclust::adjustedRandIndex(grp, consensus.list[[K]] )
+#   cat("K =", K, "ARI =", ARI_consensus[K], "\n")
+# }
+
+```
+
+Clustering based on consensus, the structure doesn't need to be nested. Giving more flexibility in chaos. Especially when it comes to small N.\
+
+But how can I know which is the best k? Again by WCSS and AIC?
+
+```{r}
+
+WCSS_BallHall <- function(data, k, partition.list){
+  # Choose the number of clusters
+  clusters <- partition.list[[k]]
+
+  # Function to compute WCSS for one cluster 
+  wcss <- function(cluster_data) {
+    centroid <- mean(as.matrix(cluster_data))  # Compute cluster centroid Maybe other distance
+    sum((cluster_data - centroid)^2)
+  }
+  
+  wcss_values <- sapply(unique(clusters), function(cluster_id) {
+  cluster_data <- data[which(clusters==cluster_id)]
+  wcss(cluster_data)
+})
+
+  # Total WCSS
+  total_wcss <- sum(wcss_values)
+  ball_hall <- mean(wcss_values)
+  return(c(total_wcss,ball_hall))
+}
+
+
+AIC_BIC <- function(data, k, nobs, partition.list){
+  # Choose the number of clusters
+  clusters <- partition.list[[k]]
+
+  fit <- fitgStudentcopula(data, groupings = clusters,df.init = rep(5, max(clusters)) , fit.method = "joint-MLE")
+  lnL <- fit$max.ll
+  
+  # nparam <- k # without rho 
+  nparam <- k+(length(clusters)*(length(clusters))-1)/2 
+  aic <- 2*nparam-2*lnL
+  bic <- log(nobs)*nparam-2*lnL 
+  
+  # Print results
+  cat("AIC for clusters k=:",k, ", AIC = ", aic , "\n")
+  cat("BIC for clusters k=:",k, ", BIC = ", bic , "\n")
+  return(c(aic, bic))
+}
+
+
+set.seed(seed)
+d = rgStudentcopula(N, groupings = grp, df = dof, scale = P)
+
+
+k_values <- 1:length(grp) # Compute for K = 1 to dim
+m <- sapply(k_values, WCSS_BallHall, data = d, partition.list = consensus.list)
+l <- sapply(k_values, AIC_BIC, data = d, nobs = N, partition.list = consensus.list)
+
+
+```
+
+Alternative way: ComplexHeatmap
+
+潜力大 后期可以改
+
+```{r eval=FALSE, include=FALSE}
+library(ComplexHeatmap)
+Heatmap(
+  M,
+  name = "consensus",
+  col = colorRampPalette(c("white", "yellow", "orange", "red"))(100),
+  cluster_rows = TRUE,
+  cluster_columns = TRUE
+)
+```
+
+### ARI: Adjusted Rand Index
+
+U: true partition
+
+V: estimated partition
+
+RI = (a+b)/total pairs
+
+a = \# pair of variable in the same cluster both in U and V
+
+b = \# pair in different clusters in U and V
+
+ARI = RI - E(RI) / max(RI) - E(RI)
+
+```{r}
+# cluster.true, cluster consensus 
+cat('k=',K,' ARI =')
+ARI_consensus <- mclust::adjustedRandIndex(grp, consensus.partition)
+ARI_consensus
+```
+
+### Re-estimate and CI
+
+-   collect \nu per variable, then get group median/mean as the final estimate
+
+<!-- -->
+
+-   Re-estimate using the right grouping
+
+```{r}
+
+groupings.cluster <- consensus.partition
+
+re.est <- fitgStudentcopula(u = d, groupings = groupings.cluster,
+                            df.init = rep(5,max(groupings.cluster)),
+                            fit.method = 'joint-MLE')
+
+  
+print(paste0("df= (" , toString(re.est$df), "),  max.ll =", re.est$max.ll))
+
+```
+
+## Dendrogram forest
+
+```{r}
+
+```
+
+## Question
+
+1.  B = 50 100 200... 30min
+
+    100 roughly is enough. I would say AIC is better. Ball-Hall gives more aggressive prediction. also good.
+
+2.  Same copula, different seed, Can it hit? B=50, if possible.
+
+    思路弄好 -\> Notion chapter 4
+
+3.  Different copula. 4 cases to see the hit rate? estimation MSE, LnL.
+
+4.  Organize the material to a story line with caption 1h
+
+5.  AR trying in the same pipeline
+
+6.  Write what to expect
+
+7.  Dataset organize -- last
+
+8.  Put on Overleaf

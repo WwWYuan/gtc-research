@@ -1,0 +1,1037 @@
+---
+title: "Bootstrap_2"
+output: html_notebook
+---
+
+```{r packages}
+library(nvmix)
+library(NbClust)
+library(cluster)
+library(ggplot2)
+library(stats)
+library(pheatmap) # Consensus Heatmap
+source("/Users/wei/Documents/Projects/Grouped_t_copula/Script/Functions/Cluster_Evaluation_Metrics.R")
+
+fig_dir <- "/Users/wei/Documents/Projects/Grouped_t_copula/Output/Plots/chapter4"
+
+```
+
+```{r ReadData}
+# Data structure: results[[rep]]:
+  # list(
+  #   t0 = list(est = t0_est, time = t0_time),
+  #   boot = list(mat = boot_mat, time = boot_time),
+  #   summary = list(
+  #     mean = mean_boot,
+  #     median = median_boot,
+  #     bias = bias,
+  #     sd = sd_boot
+  #   )
+  # )
+results <- readRDS("/Users/wei/Documents/Projects/Grouped_t_copula/Output/Data/Chapter4/(2, 2, 5, 5, 8, 8, 15, 15, 15)bootstrap_full_dim_N200_B200_joint_results.rds")
+
+# Copula info
+dim = 9
+dof = c(2,5,8,15)
+grp = c(1,1,2,2,3,3,4,4,4)
+rho = 0.7
+N = 200
+P <- matrix(rep(rho, dim**2), nrow=dim) 
+diag(P) <- 1 
+
+B = 200
+
+```
+
+```{r HistogramEstimatedDistribution}
+boot.mat <- results[[2]][["boot"]]$mat
+var_names <- paste0("v", seq_len(ncol(boot.mat)))
+
+boot_hist_df <- data.frame(
+  estimate = as.vector(boot.mat),
+  variable = factor(rep(var_names, each = nrow(boot.mat)), levels = var_names),
+  group = factor(rep(grp, each = nrow(boot.mat)))
+)
+
+hist_colors <- c(
+  v1 = "#e57373", v2 = "#b71c1c",
+  v3 = "#64b5f6", v4 = "#0d47a1",
+  v5 = "#81c784", v6 = "#1b5e20",
+  v7 = "#ce93d8", v8 = "#8e24aa", v9 = "#4a148c"
+)
+
+boot_hist <- ggplot(boot_hist_df, aes(x = estimate, fill = variable)) +
+  geom_histogram(bins = 40, color = "white", linewidth = 0.2) +
+  facet_wrap(~ variable, ncol = 3, scales = "free_y") +
+  scale_fill_manual(values = hist_colors, guide = "none") +
+  labs(
+    title = "Estimated Bootstrap Distributions",
+    x = "Estimated degree of freedom",
+    y = "Count"
+  ) +
+  theme_minimal()
+
+ggsave(
+  file.path(fig_dir, "Estimated Bootstrap Distributions.png"),
+  boot_hist,
+  width = 13.2,
+  height = 5.6,
+  units = "in",
+  dpi = 160
+)
+```
+
+## Cluster on Distribution
+
+### Test on 1 sample
+
+```{r ClusterOnDistribution}
+
+id_sample <- 1
+boot.mat <- results[[id_sample]][["boot"]]$mat
+
+
+# Creat hc_
+distance_matrix <- dist(t(as.matrix(boot.mat)) , method = "euclidean")
+# hc_eul.average <- hclust(distance_matrix, method = "average")
+hc_eul.Ward2 <- hclust(distance_matrix, method = "ward.D2")
+
+# plot(hc_eul.average, main = "Bootstrap Clustering Dendrogram_euclidean + average", xlab = "N = 200, B = 200", sub = "", cex = 0.8)
+plot(hc_eul.Ward2, main = "Bootstrap Clustering Dendrogram_euclidean + Ward", xlab = "N = 200, B = 200", sub = "", cex = 0.8)
+
+
+    
+    
+########## Compute AIC BIC WCSS, Plot ################### 
+
+  # BY:run_chapter4_repetitve_bootstrap.R
+  # seed = seed0 + r, seed0 = 1009, r-repetition parameter 
+set.seed(1009+id_sample)
+d = rgStudentcopula(N, groupings = grp, df = dof, scale = P)
+k_values <- 1:length(grp) # Compute for K = 1 to dim
+
+hc.model <- hc_eul.Ward2 # Target model
+# for (hc.model in c(hc_eul.complete,hc_eul.Ward2)){
+
+    WBall <- sapply(k_values, WCSS_BallHall, data = d, hc_target = hc.model)
+    ABIC <- sapply(k_values, AIC_BIC, data = d, nobs = N, hc_target = hc.model)
+
+
+metric.val <- rbind(WBall, ABIC)
+rownames(metric.val) <- c("sumWCSS", "meanWCSS", "AIC", "BIC")
+
+    # }
+
+#####################
+
+
+k_sumWCSS  <- find_knee(k_values, metric.val["sumWCSS", ])$K_opt
+k_meanWCSS <- find_knee(k_values, metric.val["meanWCSS", ])$K_opt
+
+# Use which.min for Information Criteria
+k_AIC <- which.min(metric.val["AIC", ])
+k_BIC <- which.min(metric.val["BIC", ])
+
+# 4. Extract the Related Structures (Cluster Assignments)
+struct_sumWCSS  <- cutree(hc.model, k_sumWCSS)
+struct_meanWCSS <- cutree(hc.model, k_meanWCSS)
+struct_AIC      <- cutree(hc.model, k_AIC)
+struct_BIC      <- cutree(hc.model, k_BIC)
+
+# 5. Print the Results
+cat("\n=========================================\n")
+cat("       RESULTS FOR ID_SAMPLE:", id_sample, "\n")
+cat("=========================================\n\n")
+
+cat("--- 1. sumWCSS (Knee Point) ---\n")
+cat("Optimal K:", k_sumWCSS, "\n")
+cat("Structure Assignment:\n")
+print(struct_sumWCSS)
+cat("\n")
+
+cat("--- 2. meanWCSS (Knee Point) ---\n")
+cat("Optimal K:", k_meanWCSS, "\n")
+cat("Structure Assignment:\n")
+print(struct_meanWCSS)
+cat("\n")
+
+cat("--- 3. AIC (Minimum) ---\n")
+cat("Optimal K:", k_AIC, "\n")
+cat("Structure Assignment:\n")
+print(struct_AIC)
+cat("\n")
+
+cat("--- 4. BIC (Minimum) ---\n")
+cat("Optimal K:", k_BIC, "\n")
+cat("Structure Assignment:\n")
+print(struct_BIC)
+cat("\n=========================================\n")
+
+```
+
+```{r WCSS_AIC_BIC_PlotS}
+
+png(filename = file.path(fig_dir,"bootstrap cluster best K metric.png"), width = 1000, height = 500, res = 100)
+# Plot on the right
+# Split screen into 1 row, 2 columns (based on your mfrow = c(1, 2))
+par(mfrow = c(1, 2), mar = c(4, 4, 4, 4))
+
+# Left Plot: Variance Metrics
+plot(k_values, WBall[1,], type = "b", col = "blue", pch = 19, xlab = "K", ylab = "sum WCSS", main = "WCSS Metrics")
+par(new = TRUE)
+plot(k_values, WBall[2,], type = "b", col = "green", axes = FALSE, xlab = "", ylab = "")
+axis(side = 4); mtext("mean WCSS", side = 4, line = 2)
+
+# --- ADDED: Vertical dashed lines for best K (WCSS) ---
+abline(v = k_sumWCSS, col = "blue", lty = 2, lwd = 0.5)
+abline(v = k_meanWCSS, col = "green", lty = 2, lwd = 0.5)
+
+legend("topleft", legend = c("sum WCSS", "mean WCSS"), 
+       col = c("blue", "green"), lwd = 2, cex = 0.7, bty = "n")
+
+
+# Right Plot: Information Criteria
+plot(k_values, ABIC[1,], type = "b", col = "red", pch = 19, 
+     ylab = "AIC Value", xlab = "K", main = "Likelihood Metrics")
+axis(side = 2) 
+par(new = TRUE)
+plot(k_values, ABIC[2,], type = "b", col = "orange", pch = 19, 
+     axes = FALSE, xlab = "", ylab = "")
+axis(side = 4)
+mtext("BIC Value", side = 4, line = 3)
+
+# --- ADDED: Vertical dashed lines for best K (AIC / BIC) ---
+abline(v = k_AIC, col = "red", lty = 2, lwd = 0.5)
+abline(v = k_BIC, col = "orange", lty = 2, lwd = 0.5)
+
+legend("topright", legend = c("AIC", "BIC"), 
+       col = c("red", "orange"), lwd = 2, cex = 0.7, bty = "n")
+
+
+dev.off()
+
+
+```
+
+For all 4 things, and biggest likehood, store their choice. Visualize the band, across 20 reps. Then, use ARI to see the best one.
+
+```{r}
+
+
+for (metr.name in rownames(metric.val)) {
+    
+    metr <- metric.val[metr.name,]
+    print(metr.name)
+
+    # if (metr.name %in% list("sumWCSS","meanWCSS")) {
+    #     # Largest relavant change 
+    #     dW <- diff(metr) * (-1)
+    #     rel_dW <- dW / WCSS[1:dim-1]
+    #     best_K <- which.max(rel_dW[-length(rel_dW)]) + 1 
+    #     clusters <- cutree(hc.model, k = best_K)
+    #     print(paste0( " Largest relative change, bestK=", best_K, ", structure: (", toString(clusters), ")"))
+    # }
+        # min AIC BIC
+    if (metr.name %in% list("AIC","BIC")) {
+      clusters2 <- cutree(hc.model, k = which.min(metr))
+        print(paste0( " min bestK=", which.min(metr), ", structure: (", toString(clusters2), ")"))
+    }  
+    else {
+      # Knee point 
+    knee <- find_knee(k_values, metr)
+    best_K <- knee$K_opt
+    clusters1 <- cutree(hc.model, k = best_K)
+    print(paste0( " KneePoint bestK=", best_K, ", structure: (", toString(clusters1), ")"))
+    }
+}
+
+mclust::adjustedRandIndex(grp, clusters1)
+mclust::adjustedRandIndex(grp, clusters2)
+```
+
+**BIC** penalize not only on K, also on the number of data points N to prevent overfitting. Here this is not the main reason. The trend is the same, so we focus on min(AIC) in the following experiment.
+
+mean WCSS is smoother. **sum WCSS** shows more about the improvemnet the per step.
+
+```{r Analysis1Sample}
+# store these in to a data.frame 
+# Create a skeleton data frame
+results_df <- data.frame(
+  model = rep(c("complete", "ward.D2"), each = 2),
+  metric = rep(c("KneePoint.sumWCSS", "min.AIC"), times = 2),
+  best_K = NA
+)
+results_df$grp_structure <- vector("list", nrow(results_df))
+
+#Data extraction 
+boot.mat <- results[[2]][["boot"]]$mat
+
+# Creat hc_
+distance_matrix <- dist(t(as.matrix(boot.mat)) , method = "euclidean")
+hc_eul.complete <- hclust(distance_matrix, method = "complete")
+hc_eul.Ward2 <- hclust(distance_matrix, method = "ward.D2")
+
+
+
+set.seed(1009+2)
+d = rgStudentcopula(N, groupings = grp, df = dof, scale = P)
+k_values <- 1:length(grp) # Compute for K = 1 to dim
+
+
+for (hc.model in list(hc_eul.complete,hc_eul.Ward2)){
+
+    WBall <- sapply(k_values, WCSS_BallHall, data = d, hc_target = hc.model)
+    ABIC <- sapply(k_values, AIC_BIC, data = d, nobs = N, hc_target = hc.model)
+
+      
+  metric.val <- rbind(WBall, ABIC)
+  rownames(metric.val) <- c("sumWCSS", "meanWCSS", "AIC", "BIC")
+  
+  for (metr.name in c("sumWCSS","AIC")) {
+      
+      metr <- metric.val[metr.name,]
+          # min AIC BIC
+      if (metr.name == "AIC") {
+        clusters1 <- cutree(hc.model, k = which.min(metr))
+        
+        row_idx <- which(results_df$model == hc.model$method & results_df$metric == "min.AIC")
+        results_df$best_K[row_idx] <- which.min(metr)
+        results_df$grp_structure[[row_idx]] <- clusters1
+      }  else {
+        # Knee point sum WCSS
+          knee <- find_knee(k_values, metr)
+          clusters2 <- cutree(hc.model, k = knee$K_opt)
+          row_idx <- which(results_df$model == hc.model$method & results_df$metric == "KneePoint.sumWCSS")
+          results_df$best_K[row_idx] <- knee$K_opt
+          results_df$grp_structure[[row_idx]] <- clusters2
+      }
+  }
+
+}
+
+
+```
+
+### Read 20 sample results and analysis
+
+```{r}
+results_df_CD <- readRDS("/Users/wei/Documents/Projects/Grouped_t_copula/Output/Data/Chapter4/Bootstrap_Evaluation_Results.rds")
+
+
+# 1. Create a vector to store all 80 ARI values
+results_df_CD$ARI <- NA
+
+# 2. Calculate ARI for every row
+for (i in 1:nrow(results_df_CD)) {
+  recovered_grp <- results_df_CD$grp_structure[[i]]
+  results_df_CD$ARI[i] <- mclust::adjustedRandIndex(grp, recovered_grp)
+}
+
+# 3. Compute the Average ARI for each combination 
+summary_ari <- aggregate(ARI ~ model + metric, 
+                         data = results_df_CD, 
+                         FUN = function(x) c(mean = mean(x),median = median(x), sd = sd(x)))
+
+
+print("Final Performance Summary (Average ARI over 20 samples):")
+summary_ari
+
+
+```
+
+```{r}
+boxplot(ARI ~ model + metric, data = results_df_CD, 
+        main = "ARI Distribution over 20 Bootstrap Samples",
+        col = c("lightblue", "lightgreen"), 
+        las = 2) # las=2 rotates the labels so they fit
+
+
+ggplot(results_df_CD, aes(x = metric, y = ARI, fill = metric)) +
+  # 1. Boxplot with transparency
+  geom_boxplot(alpha = 0.5, outlier.shape = NA) + 
+  # 3. Separate panels for 'complete' and 'ward.D2'
+  facet_wrap(~model) +
+  # 5. Styling and Rotation
+  labs(title = "ARI Distribution over 20 Bootstrap Samples",
+       subtitle = "Comparison of Linkage Methods and Evaluation Metrics",
+       x = "Evaluation Metric",
+       y = "Adjusted Rand Index (ARI)") +
+  theme_minimal() +
+  theme(
+    legend.position = "none",
+    # Rotating x-axis labels to 45 degrees as requested
+    axis.text.x = element_text(angle = 0, vjust = 1, hjust = 1)
+  )
+```
+
+```{r}
+library(ggplot2)
+
+# 1. Define the true K (based on your earlier dof <- c(2, 5, 8, 15))
+true_K <- 4 
+
+# 2. Create the plot
+ggplot(results_df_CD, aes(x = metric, y = best_K, fill = metric)) +
+  # Add a boxplot to show the median and quartiles
+  geom_boxplot(alpha = 0.5, outlier.shape = NA) + 
+  # Add jittered points to see the individual 20 samples
+  geom_jitter(width = 0.2, height = 0.1, alpha = 0.7) +
+  # Create separate panels for 'complete' and 'ward.D2'
+  facet_wrap(~model) +
+  # Add a horizontal dashed line for the Ground Truth
+  geom_hline(yintercept = true_K, linetype = "dashed", color = "red", size = 1) +
+  annotate("text", x = 1.5, y = true_K + 0.5, label = "True K = 4", color = "red") +
+  # Styling
+  labs(title = "Distribution of Best K across 20 Bootstrap Samples",
+       subtitle = "Comparison of Linkage Methods and Evaluation Metrics",
+       x = "Evaluation Metric",
+       y = "Selected Number of Clusters (K)") +
+  theme_minimal() +
+  theme(legend.position = "none")
+
+```
+
+complete vs ward.D2 don't have much difference.
+
+min.AIC and sumWCSS gives very different results.
+
+Ward.D2 + minAIC.
+
+```{r}
+# Results from the best combination
+rr <- results_df_CD[results_df_CD$model=="ward.D2" & results_df_CD$metric=="min.AIC",c("best_K","grp_structure","ARI")]
+
+best_K_rank <- as.numeric(names(sort(table(rr$best_K), decreasing = TRUE)))
+
+rr[rr$best_K == best_K_rank[1],"grp_structure"] 
+rr[rr$ARI>=0.5,"grp_structure"]
+```
+
+```{r ReestimateDofFromRecoveredGroups}
+# Re-estimate the degrees of freedom on the same generated samples used for
+# the bootstrap evaluation. Sample i was generated with seed 1009 + i.
+selected_CD <- results_df_CD[
+  results_df_CD$model == "ward.D2" & results_df_CD$metric == "min.AIC",
+  c("sample_id", "best_K", "grp_structure", "ARI")
+]
+
+selected_CD_K3 <- selected_CD[selected_CD$best_K == 3, ]
+selected_CD_K3_latex <- data.frame(
+  sample_id = selected_CD_K3$sample_id,
+  best_K = selected_CD_K3$best_K,
+  group_structure = vapply(
+    selected_CD_K3$grp_structure,
+    function(x) paste0("(", paste(as.integer(x), collapse = ", "), ")"),
+    character(1)
+  ),
+  ARI = round(selected_CD_K3$ARI, 3)
+)
+
+cat(
+  knitr::kable(
+    selected_CD_K3_latex,
+    format = "latex",
+    booktabs = TRUE,
+    caption = "Cluster-on-distribution results with $K^* = 3$"
+  ),
+  sep = "\n"
+)
+
+true_nu_by_var <- dof[grp]
+var_names <- paste0("v", seq_len(dim))
+
+reestimate_rows <- vector("list", nrow(selected_CD))
+
+for (i in seq_len(nrow(selected_CD))) {
+  sample_id <- selected_CD$sample_id[i]
+  recovered_grp <- selected_CD$grp_structure[[i]]
+  recovered_grp <- as.integer(factor(recovered_grp, levels = sort(unique(recovered_grp))))
+  recovered_K <- length(unique(recovered_grp))
+  
+  set.seed(1009 + sample_id)
+  data_i <- rgStudentcopula(N, groupings = grp, df = dof, scale = P)
+  
+  fit_flat <- tryCatch(
+    fitgStudentcopula(
+      u = data_i,
+      groupings = seq_len(dim),
+      scale = P,
+      df.init = rep(5, dim),
+      fit.method = "joint-MLE",
+      verbose = FALSE
+    ),
+    error = function(e) {
+      message("Full-dimensional fit failed for sample ", sample_id, ": ", e$message)
+      NULL
+    }
+  )
+  
+  fit_grouped <- tryCatch(
+    fitgStudentcopula(
+      u = data_i,
+      groupings = recovered_grp,
+      scale = P,
+      df.init = rep(5, recovered_K),
+      fit.method = "joint-MLE",
+      verbose = FALSE
+    ),
+    error = function(e) {
+      message("Grouped fit failed for sample ", sample_id, ": ", e$message)
+      NULL
+    }
+  )
+  
+  flat_nu_by_var <- if (is.null(fit_flat)) rep(NA_real_, dim) else fit_flat$df
+  grouped_nu_by_var <- if (is.null(fit_grouped)) {
+    rep(NA_real_, dim)
+  } else {
+    fit_grouped$df[recovered_grp]
+  }
+  oracle_nu_by_var <- results[[sample_id]][["t0"]][["est"]][grp]
+  
+  reestimate_rows[[i]] <- data.frame(
+    sample_id = sample_id,
+    variable = factor(var_names, levels = var_names),
+    recovered_group = recovered_grp,
+    best_K = selected_CD$best_K[i],
+    ARI = selected_CD$ARI[i],
+    true_nu = true_nu_by_var,
+    full_dim_nu = flat_nu_by_var,
+    grouped_nu = grouped_nu_by_var,
+    oracle_nu = oracle_nu_by_var
+  )
+}
+
+reestimate_df <- do.call(rbind, reestimate_rows)
+
+reestimate_df$full_dim_abs_error <- abs(reestimate_df$full_dim_nu - reestimate_df$true_nu)
+reestimate_df$grouped_abs_error <- abs(reestimate_df$grouped_nu - reestimate_df$true_nu)
+reestimate_df$oracle_abs_error <- abs(reestimate_df$oracle_nu - reestimate_df$true_nu)
+
+error_summary <- data.frame(
+  method = c("Full-dimensional MLE", "Recovered-group re-estimation", "True-group oracle"),
+  MAE = c(
+    mean(reestimate_df$full_dim_abs_error, na.rm = TRUE),
+    mean(reestimate_df$grouped_abs_error, na.rm = TRUE),
+    mean(reestimate_df$oracle_abs_error, na.rm = TRUE)
+  ),
+  RMSE = c(
+    sqrt(mean((reestimate_df$full_dim_nu - reestimate_df$true_nu)^2, na.rm = TRUE)),
+    sqrt(mean((reestimate_df$grouped_nu - reestimate_df$true_nu)^2, na.rm = TRUE)),
+    sqrt(mean((reestimate_df$oracle_nu - reestimate_df$true_nu)^2, na.rm = TRUE))
+  )
+)
+
+error_summary$MAE_improvement_vs_full_dim <- error_summary$MAE[1] - error_summary$MAE
+error_summary$RMSE_improvement_vs_full_dim <- error_summary$RMSE[1] - error_summary$RMSE
+oracle_mae <- error_summary$MAE[error_summary$method == "True-group oracle"]
+oracle_rmse <- error_summary$RMSE[error_summary$method == "True-group oracle"]
+error_summary$MAE_gap_vs_oracle <- error_summary$MAE - oracle_mae
+error_summary$RMSE_gap_vs_oracle <- error_summary$RMSE - oracle_rmse
+print(error_summary)
+
+sample_error_summary <- aggregate(
+  cbind(full_dim_abs_error, grouped_abs_error, oracle_abs_error) ~ sample_id + best_K + ARI,
+  data = reestimate_df,
+  FUN = mean,
+  na.rm = TRUE
+)
+sample_error_summary$MAE_improvement_vs_full_dim <- (
+  sample_error_summary$full_dim_abs_error - sample_error_summary$grouped_abs_error
+)
+sample_error_summary$oracle_MAE_improvement_vs_full_dim <- (
+  sample_error_summary$full_dim_abs_error - sample_error_summary$oracle_abs_error
+)
+sample_error_summary$grouped_MAE_gap_vs_oracle <- (
+  sample_error_summary$grouped_abs_error - sample_error_summary$oracle_abs_error
+)
+print(sample_error_summary)
+saveRDS(
+    sample_error_summary,
+    file = file.path(output_dir, "Method1_CD_20SampleErrorSummary.rds")
+  )
+
+
+plot_df <- rbind(
+  data.frame(
+    sample_id = reestimate_df$sample_id,
+    variable = reestimate_df$variable,
+    method = "Full-dimensional MLE",
+    abs_error = reestimate_df$full_dim_abs_error
+  ),
+  data.frame(
+    sample_id = reestimate_df$sample_id,
+    variable = reestimate_df$variable,
+    method = "Recovered-group re-estimation",
+    abs_error = reestimate_df$grouped_abs_error
+  ),
+  data.frame(
+    sample_id = reestimate_df$sample_id,
+    variable = reestimate_df$variable,
+    method = "True-group oracle",
+    abs_error = reestimate_df$oracle_abs_error
+  )
+)
+plot_df$method <- factor(
+  plot_df$method,
+  levels = c("Full-dimensional MLE", "Recovered-group re-estimation", "True-group oracle")
+)
+
+plot_reestimate <- ggplot(plot_df, aes(x = method, y = abs_error, fill = method)) +
+  geom_boxplot(alpha = 0.55, outlier.shape = NA) +
+  geom_jitter(width = 0.15, alpha = 0.45, size = 1.4) +
+  scale_fill_manual(values = c("Full-dimensional MLE" = "grey70",
+                               "Recovered-group re-estimation" = "steelblue",
+                               "True-group oracle" = "seagreen")) +
+  labs(
+    title = "Degree-of-Freedom Estimation Error",
+    subtitle = "Same generated samples: full-dimensional, recovered grouping, and true-group oracle",
+    x = "",
+    y = expression(abs(hat(nu) - nu))
+  ) +
+  theme_minimal() +
+  theme(
+    legend.position = "none",
+    axis.text.x = element_text(angle = 15, hjust = 1)
+  )
+
+show(plot_reestimate)
+```
+
+![](images/clipboard-3612706012.png)
+
+The K\* in our experiment, 1/2 samples chose K\*=3. However, the same choice gave different group structure.
+
+To have a look at the overall recovered group structures, how the groups clustered together.
+
+```{r RecoveredGroupCoClusteringHeatmap}
+selected_CD_heatmap <- results_df_CD[
+  results_df_CD$model == "ward.D2" & results_df_CD$metric == "min.AIC",
+  c("sample_id", "best_K", "grp_structure")
+]
+
+recovered_grp_mat <- do.call(rbind, selected_CD_heatmap$grp_structure)
+colnames(recovered_grp_mat) <- paste0("v", seq_len(dim))
+
+M <- matrix(
+  0,
+  nrow = dim,
+  ncol = dim,
+  dimnames = list(colnames(recovered_grp_mat), colnames(recovered_grp_mat))
+)
+
+for (i in seq_len(nrow(recovered_grp_mat))) {
+  recovered_grp_i <- recovered_grp_mat[i, ]
+  M <- M + outer(recovered_grp_i, recovered_grp_i, "==")
+}
+M <- M / nrow(recovered_grp_mat)
+
+K <- as.integer(names(sort(table(selected_CD_heatmap$best_K), decreasing = TRUE))[1])
+
+pheatmap(
+  M,
+  cluster_rows = TRUE,
+  cluster_cols = TRUE,
+  display_numbers = FALSE,
+  clustering_distance_rows = "euclidean",
+  clustering_distance_cols = "euclidean",
+  clustering_method = "ward.D2",
+  # cutree_rows = K,
+  # cutree_cols = K,
+  show_rownames = TRUE,
+  show_colnames = TRUE,
+  # main = paste("Recovered-Group Co-clustering Matrix (K =", K, ")"),
+  main = "20 Recovered Group Structure Co-clustering Heatmap",
+  color = colorRampPalette(c("white", "yellow", "orange", "red"))(100)
+)
+
+
+```
+
+## Cluster, Consensus, Cluster
+
+### 1 sample
+
+```{r ConsensusMatrix}
+boot.mat <- results[[2]][["boot"]][["mat"]]
+cluster.list <- vector("list", B)
+full.dim = dim(boot.mat)[2]
+
+
+for (b in 1:B) { 
+  x <- boot.mat[b, ]           
+  dist.mat <- dist(x, method = "euclidean")
+  hc <- hclust(dist.mat, method = "ward.D2")
+  # now extract cluster labels for a range of K (K=1...d)
+  cluster.list[[b]] <- cutree(hc, k = 1:full.dim)
+}
+
+
+```
+
+```{r}
+
+K <- 4   # or any K you want to test
+clusters <- sapply(cluster.list, function(x) x[K,])
+# now clusters is a (9 × 200) matrix of labels
+# columns = bootstrap replicates
+
+M <- matrix(0, full.dim , full.dim)
+rownames(M) <- paste('var',1:full.dim,sep = '')
+colnames(M) <- rownames(M)
+
+for (b in 1:B) {
+  cl <- clusters[, b]           # cluster labels for bootstrap b
+  for (i in 1:full.dim) {
+    for (j in 1:full.dim) {
+      if (cl[i] == cl[j]) M[i, j] <- M[i, j] + 1
+    }
+  }
+}
+
+M <- M / B   # convert counts to frequencies
+# M is actually similarity matrix
+
+# Heatmap + dendrogram with M
+pheatmap(
+  M,
+  cluster_rows = TRUE,
+  cluster_cols = TRUE,
+  display_numbers = FALSE,
+  clustering_distance_rows = "euclidean",
+  clustering_distance_cols = "euclidean",
+  clustering_method = "ward.D2",
+  cutree_rows = K,
+  cutree_cols = K,
+  show_rownames = T,
+  show_colnames = T,
+  main = paste("Consensus Matrix (K =", K, ")"),
+  color = colorRampPalette(c("white", "yellow", "orange", "red"))(100)
+)
+
+
+d <- dist(M, method = "euclidean") # dist(row1, row2)
+hc.cons <- hclust(d, method = "ward.D2")
+grp_str <- cutree(hc.cons, k = K)
+plot(hc.cons, main = paste("Consensus Dendrogram (K=",K,")"))
+rect.hclust(hc.cons, k = K, border = 2)
+
+
+
+```
+
+### 20 samples uncertainty test
+
+```{r}
+results_df_CCC <- readRDS("/Users/wei/Documents/Projects/Grouped_t_copula/Output/Data/Chapter4/Bootstrap_Evaluation_Results_CCC.rds")
+
+
+
+# 3. Compute the Average ARI for each combination 
+summary_ari <- aggregate(ARI ~  metric, 
+                         data = results_df_CCC, 
+                         FUN = function(x) c(mean = mean(x),median = median(x), sd = sd(x)))
+
+
+print("Final Performance Summary (Average ARI over 20 samples):")
+show(summary_ari)
+
+rr <- results_df_CCC[ results_df_CCC$metric=="min.AIC",]
+boxplot(ARI ~ metric, data = rr, 
+        main = "ARI Distribution over 20 Bootstrap Samples",
+        col = c("lightblue"), 
+        las = 2) # las=2 rotates the labels so they fit
+```
+
+```{r}
+true_K <- 4 
+
+# 2. Create the plot
+rr <- results_df_CCC[ results_df_CCC$metric=="min.AIC",]
+ggplot(rr, aes(x = metric, y = best_K, fill = metric)) +
+  # Add a boxplot to show the median and quartiles
+  geom_violin(alpha = 0.5, outlier.shape = NA) + 
+  # Add jittered points to see the individual 20 samples
+  geom_jitter(width = 0.2, height = 0.1, alpha = 0.7) +
+  # Create separate panels for 'complete' and 'ward.D2'
+  facet_wrap(~model) +
+  # Add a horizontal dashed line for the Ground Truth
+  geom_hline(yintercept = true_K, linetype = "dashed", color = "red", size = 1) +
+  annotate("text", x = 1.5, y = true_K + 0.5, label = "True K = 4", color = "red") +
+  # Styling
+  labs(title = "Distribution of Best K across 20 Bootstrap Samples",
+       # subtitle = "Comparison of Linkage Methods and Evaluation Metrics",
+       x = "Evaluation Metric",
+       y = "Selected Number of Clusters (K)") +
+  theme_minimal() +
+  theme(legend.position = "none")
+
+```
+
+```{r}
+# Results from the best combination
+rr <- results_df_CCC[ results_df_CCC$metric=="min.AIC",c("best_K","grp_structure","ARI")]
+
+best_K_rank <- as.numeric(names(sort(table(rr$best_K), decreasing = TRUE)))
+
+rr[rr$best_K == best_K_rank[2],"grp_structure"] # seclect rows
+rr[rr$ARI >= 0.8, "grp_structure"]
+```
+
+Too sensitive about the small number.
+
+```{r ReestimateHeatmap}
+rr <- results_df_CCC[ results_df_CCC$metric=="min.AIC",]
+all_structures <- rr$grp_structure
+
+mat <- do.call(rbind, all_structures)
+colnames(mat) <- paste0("v",1:dim)
+
+# 4. Create the Pairwise ARI Matrix
+heat_matrix <- matrix(0, nrow = dim, ncol = dim)
+
+for (i in 1:dim) {
+  for (j in 1:dim) {
+    heat_matrix[i,j] <- sum(mat[,i] == mat[,j])/nrow(mat)
+  }
+}
+
+
+pheatmap(
+  heat_matrix,
+  cluster_rows = TRUE,
+  cluster_cols = TRUE,
+  display_numbers = FALSE,
+  clustering_distance_rows = "euclidean",
+  clustering_distance_cols = "euclidean",
+  clustering_method = "ward.D2",
+  # cutree_rows = K,
+  # cutree_cols = K,
+  show_rownames = TRUE,
+  show_colnames = TRUE,
+  # main = paste("Recovered-Group Co-clustering Matrix (K =", K, ")"),
+  main = "Method 2: 20 Recovered Group Structure Co-clustering Heatmap",
+  color = colorRampPalette(c("white", "yellow", "orange", "red"))(100)
+)
+
+```
+
+```{r Method2CCCvsCDReestimateComparison}
+method2_path <- file.path(
+  output_dir,
+  "Method2_CCC_vs_CD_20SampleErrorSummary.rds"
+)
+
+if (!file.exists(method2_path)) {
+  stop(
+    "Method2 CCC vs CD summary RDS not found. Run: ",
+    "Rscript Script/chapter4/Method2_CCC_vs_CD_20SampleErrorSummary.R"
+  )
+}
+
+method2_res <- readRDS(method2_path)
+
+# Tables in this RDS:
+# method2_res$ccc_final_20_results
+# method2_res$paired_method_results
+# method2_res$sample_error_summary
+# method2_res$method_error_summary
+# method2_res$plot_data
+show(method2_res$method_error_summary)
+
+method2_plot_df <- method2_res$plot_data
+method2_plot_df$method <- factor(
+  method2_plot_df$method,
+  levels = c(
+    "Full-dimensional MLE",
+    "CD recovered groups",
+    "CCC recovered groups",
+    "True-group oracle"
+  )
+)
+
+plot_method2_reestimate <- ggplot(
+  method2_plot_df,
+  aes(x = method, y = abs_error, fill = method)
+) +
+  geom_boxplot(alpha = 0.55, outlier.shape = NA) +
+  geom_jitter(width = 0.15, alpha = 0.45, size = 1.4) +
+  scale_fill_manual(values = c(
+    "Full-dimensional MLE" = "grey70",
+    "CD recovered groups" = "steelblue",
+    "CCC recovered groups" = "darkorchid",
+    "True-group oracle" = "seagreen"
+  )) +
+  labs(
+    title = "Degree-of-Freedom Estimation Error",
+    subtitle = "Same 20 samples: full-dimensional, CD, CCC, and true-group oracle",
+    x = "",
+    y = expression(abs(hat(nu) - nu))
+  ) +
+  theme_minimal() +
+  theme(
+    legend.position = "none",
+    axis.text.x = element_text(angle = 15, hjust = 1)
+  )
+
+show(plot_method2_reestimate)
+```
+
+```{r Method2CCCvsCDVariableErrorComparison, fig.width=13, fig.height=8}
+if (!exists("method2_res")) {
+  method2_path <- file.path(
+    output_dir,
+    "Method2_CCC_vs_CD_20SampleErrorSummary.rds"
+  )
+  
+  if (!file.exists(method2_path)) {
+    stop(
+      "Method2 CCC vs CD summary RDS not found. Run: ",
+      "Rscript Script/chapter4/Method2_CCC_vs_CD_20SampleErrorSummary.R"
+    )
+  }
+  
+  method2_res <- readRDS(method2_path)
+}
+
+if (!exists("reestimate_df")) {
+  stop("Object reestimate_df not found. Run chunk ReestimateDofFromRecoveredGroups first.")
+}
+
+cd_variable_error_plot_df <- rbind(
+  data.frame(
+    sample_id = reestimate_df$sample_id,
+    variable = as.character(reestimate_df$variable),
+    true_group = factor(reestimate_df$true_nu, levels = dof),
+    method = "Full-dimensional MLE",
+    abs_error = reestimate_df$full_dim_abs_error
+  ),
+  data.frame(
+    sample_id = reestimate_df$sample_id,
+    variable = as.character(reestimate_df$variable),
+    true_group = factor(reestimate_df$true_nu, levels = dof),
+    method = "CD recovered groups",
+    abs_error = reestimate_df$grouped_abs_error
+  ),
+  data.frame(
+    sample_id = reestimate_df$sample_id,
+    variable = as.character(reestimate_df$variable),
+    true_group = factor(reestimate_df$true_nu, levels = dof),
+    method = "True-group oracle",
+    abs_error = reestimate_df$oracle_abs_error
+  )
+)
+
+ccc_variable_error_plot_df <- data.frame(
+  sample_id = method2_res$ccc_variable_error$sample_id,
+  variable = method2_res$ccc_variable_error$variable,
+  true_group = factor(method2_res$ccc_variable_error$true_nu, levels = dof),
+  method = "CCC recovered groups",
+  abs_error = method2_res$ccc_variable_error$ccc_abs_error
+)
+
+variable_error_plot_df <- rbind(
+  cd_variable_error_plot_df,
+  ccc_variable_error_plot_df
+)
+variable_error_plot_df$method <- factor(
+  variable_error_plot_df$method,
+  levels = c(
+    "Full-dimensional MLE",
+    "CD recovered groups",
+    "CCC recovered groups",
+    "True-group oracle"
+  )
+)
+
+true_group_colors <- c(
+  "2" = "#e41a1c",
+  "5" = "#377eb8",
+  "8" = "#4daf4a",
+  "15" = "#984ea3"
+)
+
+plot_method2_variable_error <- ggplot(
+  variable_error_plot_df,
+  aes(x = method, y = abs_error)
+) +
+  geom_boxplot(aes(fill = method), alpha = 0.35, outlier.shape = NA) +
+  geom_jitter(
+    aes(color = true_group),
+    width = 0.22,
+    alpha = 0.65,
+    size = 1.8
+  ) +
+  scale_fill_manual(values = c(
+    "Full-dimensional MLE" = "grey70",
+    "CD recovered groups" = "steelblue",
+    "CCC recovered groups" = "darkorchid",
+    "True-group oracle" = "seagreen"
+  )) +
+  scale_color_manual(
+    values = true_group_colors,
+    name = "True group df"
+  ) +
+  labs(
+    title = "Variable-wise Degree-of-Freedom Estimation Error",
+    subtitle = "Each point is one variable in one sample; point color shows the true group",
+    x = "",
+    y = expression(abs(hat(nu) - nu))
+  ) +
+  theme_minimal(base_size = 13) +
+  theme(
+    legend.position = "right",
+    axis.text.x = element_text(angle = 15, hjust = 1)
+  )
+
+show(plot_method2_variable_error)
+```
+
+## B sensitivity test
+
+## Cluster on AR
+
+### 1 sample
+
+```{r}
+
+# simulate gtc data 
+set.seed(1009)
+data <- rgStudentcopula(N, groupings = grp, df = dof, scale = Sigma)
+q = 0.5
+
+# Get AR matrix
+AR <- matrix(0, nrow = dim, ncol = dim )
+
+for (i in seq(1,dim)) {
+  for (j in seq(1,dim)){
+    x <- data[,c(i,j)]
+    u1 <- dim(x[(q<x[,1] & x[,1]<x[,2]),])[1] + dim(x[(q>x[,1] & x[,1]>x[,2]),])[1]
+    u2 <- dim(x[(q<x[,2] & x[,2]<x[,1]),])[1] + dim(x[(q>x[,2] & x[,2]>x[,1]),])[1]
+    AR_ij <- u1/u2
+    AR[i,j] <- AR_ij
+  }
+}
+
+
+rownames(AR) <- colnames(AR) <- paste0("v",1:dim)
+
+# adjust the AR 
+log(AR[1,4])
+
+# AR is the distance 
+dist_object <- as.dist(AR) 
+hc <- hclust(dist_object, method = "ward.D2")  
+# Step 3: Plot the dendrogram
+plot(hc, main = "Dendrogram for AR_{q=0.5}", xlab = "", sub = "", cex = 0.8)
+
+model <- fitgStudentcopula(u=data, groupings = groupings, 
+                           fit.method = 'joint-MLE', control = list(maxit=1000))
+model$ll
+
+print("DONE")
+
+fitgStudentcopula()
+
+
+```

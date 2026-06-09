@@ -1,0 +1,51 @@
+---
+title: "N_d stable estimation analyze v(2,2,x)"
+output: html_notebook
+---
+Data: 
+
+ nlist =  50  70  90 100 110 120 130 140 150 160 170 180 190 200 210 220 230 300 500 700
+ dof = "2, 2, 2"  "2, 2, 5"  "2, 2, 8"  "2, 2, 10" "2, 2, 15" "2, 2, 20" "2, 2, 30"
+ repeat 50 times
+
+```{r}
+library(nvmix)
+library(copula)
+library(ggplot2)
+v1 <-2
+v2list <- c(2,5,8,10,15,20,30)
+data <- readRDS("~/Documents/Projects/Grouped_t_copula/Output/Data/chapter3(v1=v2=2,v3)_Repeat50.rds")
+dof_list <- unique(data$groupings)
+nlist <- unique(data$n)
+
+```
+
+```{r}
+par(mfrow = c(2, 3)) 
+for (i in c(seq(1,5),7)) {
+  g <- dof_list[i] # v=(2,2)
+  matching_rows <- which(sapply(data$groupings, function(x) identical(x, g)))
+  # Extract matching rows
+  filtered_results <- data[matching_rows, ]
+  dof1 <- sapply(filtered_results[, 3], function(x) min(x))
+  dof2 <- sapply(filtered_results[, 3], function(x) max(x))
+  
+  # Plot
+  plot(filtered_results$n, dof1, type = "l", col = "blue", ylab = "dof", xlab = "N", lwd = 1.5,
+       ylim = c(min(dof1),max(dof2)),
+       main = paste0('v = (', g, ')'))
+  # Add other lines
+  lines(filtered_results$n, dof2, col = "red", lwd = 1.5)
+  abline(h=v1, col="black",lty=3, lwd=1)
+  abline(h=v2list[i], col="black",lty=3, lwd=1)
+  
+  legend("bottomright", legend = c("v1", "v2"),
+         col = c("blue", "red"),
+         lwd = 1.5, cex = 0.6)
+  dev.flush()  # Force R to display each plot immediately
+}
+par(mfrow = c(1,1)) 
+
+
+```
+

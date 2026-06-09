@@ -1,0 +1,206 @@
+---
+title: "Bootstrap AR Consensus — 20 Sample Uncertainty Analysis"
+output: html_notebook
+---
+
+```{r packages, message=FALSE, warning=FALSE}
+library(ggplot2)
+library(mclust)   # adjustedRandIndex()
+library(pheatmap)
+source("/Users/wei/Documents/Projects/Grouped_t_copula/Script/Functions/Cluster_Evaluation_Metrics.R")
+```
+
+```{r setup}
+# ── True DGP parameters ────────────────────────────────────────────────────────
+dim_d    <- 9
+dof_true <- c(2, 2, 5, 5, 8, 8, 15, 15, 15)
+grp_true <- c(1, 1, 2, 2, 3, 3, 4, 4, 4)
+true_K   <- length(unique(grp_true))   # = 4
+```
+
+## 20 Samples Uncertainty Test — AR Consensus (Algorithm 3)
+
+```{r load_results}
+results_df_AR <- readRDS(
+  "/Users/wei/Documents/Projects/Grouped_t_copula/Output/Data/Chapter4/Bootstrap_Evaluation_Results_AR_Consensus.rds"
+)
+
+# Recompute ARI to be safe (guards against NA S_aic edge cases)
+results_df_AR$ARI <- mapply(
+  function(recovered, metric) {
+    if (is.null(recovered) || any(is.na(recovered))) return(NA_real_)
+    adjustedRandIndex(grp_true, recovered)
+  },
+  results_df_AR$grp_structure,
+  results_df_AR$metric
+)
+
+str(results_df_AR)
+head(results_df_AR)
+```
+
+### Performance Summary (ARI over 20 samples)
+
+```{r ari_summary}
+summary_ari <- aggregate(
+  ARI ~ metric,
+  data = results_df_AR,
+  FUN  = function(x) c(mean   = round(mean(x,   na.rm = TRUE), 4),
+                        median = round(median(x, na.rm = TRUE), 4),
+                        sd     = round(sd(x,     na.rm = TRUE), 4))
+)
+
+print("Final Performance Summary (Average ARI over 20 samples):")
+show(summary_ari)
+```
+
+### ARI Distribution by Metric
+
+```{r ari_boxplot, fig.width=7, fig.height=5}
+ggplot(results_df_AR, aes(x = metric, y = ARI, fill = metric)) +
+  geom_boxplot(alpha = 0.5, outlier.shape = NA) +
+  geom_jitter(width = 0.15, height = 0, alpha = 0.7, size = 2) +
+  labs(
+    title    = "ARI Distribution over 20 Bootstrap Samples",
+    subtitle = "AR Consensus Method (Algorithm 3)",
+    x        = "K* Selection Metric",
+    y        = "Adjusted Rand Index (ARI)"
+  ) +
+  scale_fill_manual(values = c("KneePoint.sumWCSS" = "#7fc4d6",
+                               "min.AIC"           = "#f4a460")) +
+  theme_minimal(base_size = 12) +
+  theme(legend.position = "none",
+        axis.text.x     = element_text(angle = 15, hjust = 1))
+```
+
+### Distribution of Selected K*
+
+```{r best_k_plot, fig.width=7, fig.height=5}
+ggplot(results_df_AR, aes(x = metric, y = best_K, fill = metric)) +
+  geom_violin(alpha = 0.4, trim = FALSE) +
+  geom_jitter(width = 0.15, height = 0.08, alpha = 0.8, size = 2) +
+  geom_hline(yintercept = true_K, linetype = "dashed",
+             colour = "red", linewidth = 0.9) +
+  annotate("text", x = 1.5, y = true_K + 0.35,
+           label = paste0("True K = ", true_K),
+           colour = "red", size = 3.8) +
+  scale_y_continuous(breaks = seq(min(results_df_AR$best_K, na.rm = TRUE),
+                                  max(results_df_AR$best_K, na.rm = TRUE))) +
+  labs(
+    title    = "Distribution of K* across 20 Bootstrap Samples",
+    subtitle = "AR Consensus Method (Algorithm 3)",
+    x        = "K* Selection Metric",
+    y        = "Selected K*"
+  ) +
+  scale_fill_manual(values = c("KneePoint.sumWCSS" = "#7fc4d6",
+                               "min.AIC"           = "#f4a460")) +
+  theme_minimal(base_size = 12) +
+  theme(legend.position = "none",
+        axis.text.x     = element_text(angle = 15, hjust = 1))
+```
+
+### Best-K frequency table
+
+```{r best_k_table}
+print(table(results_df_AR$metric, results_df_AR$best_K,
+            dnn = c("metric", "best_K")))
+
+results_df_AR[results_df_AR$best_K==true_K,c("metric","grp_structure","ARI")]
+```
+
+---
+
+### Focus: min.AIC results
+
+```{r aic_focus}
+rr_aic <- results_df_AR[results_df_AR$metric == "min.AIC", ]
+
+cat("min.AIC — ARI summary:\n")
+print(summary(rr_aic$ARI))
+
+cat("\nmin.AIC — K* frequency:\n")
+print(sort(table(rr_aic$best_K), decreasing = TRUE))
+```
+
+```{r aic_top_structures}
+# Most-frequently selected K*
+best_K_rank <- as.numeric(names(sort(table(rr_aic$best_K), decreasing = TRUE)))
+
+cat("Grouping structures for most common K* =", best_K_rank[1], ":\n")
+print(rr_aic[rr_aic$best_K == best_K_rank[1], "grp_structure"])
+
+cat("\nGrouping structures for samples with ARI >= 0.8:\n")
+print(rr_aic[!is.na(rr_aic$ARI) & rr_aic$ARI >= 0.8, "grp_structure"])
+```
+
+---
+
+### Pairwise co-clustering frequency heatmap (min.AIC)
+
+How consistently are variables assigned to the same cluster across the 20 samples?
+
+```{r coclustering_heatmap, fig.width=6, fig.height=5}
+all_structures_aic <- rr_aic$grp_structure
+valid              <- !sapply(all_structures_aic, is.null)
+mat_aic            <- do.call(rbind, all_structures_aic[valid])
+colnames(mat_aic)  <- paste0("v", seq_len(dim_d))
+
+# Pairwise co-clustering frequency matrix
+heat_matrix <- matrix(0, nrow = dim_d, ncol = dim_d)
+for (i in seq_len(dim_d)) {
+  for (j in seq_len(dim_d)) {
+    heat_matrix[i, j] <- sum(mat_aic[, i] == mat_aic[, j]) / nrow(mat_aic)
+  }
+}
+rownames(heat_matrix) <- colnames(heat_matrix) <- paste0("v", seq_len(dim_d))
+
+pheatmap(
+  heat_matrix,
+  cluster_rows         = TRUE,
+  cluster_cols         = TRUE,
+  display_numbers      = TRUE,
+  number_format        = "%.2f",
+  clustering_distance_rows = "euclidean",
+  clustering_distance_cols = "euclidean",
+  clustering_method    = "ward.D2",
+  color                = colorRampPalette(c("white", "yellow", "orange", "red"))(100),
+  main                 = "Pairwise Co-clustering Frequency (min.AIC, 20 samples)",
+  fontsize_number      = 7
+)
+```
+
+---
+
+### Comparison: KneePoint.sumWCSS vs min.AIC
+
+```{r comparison_plot, fig.width=9, fig.height=5}
+ggplot(results_df_AR, aes(x = metric, y = ARI, colour = metric, fill = metric)) +
+  geom_violin(alpha = 0.3, trim = FALSE) +
+  geom_boxplot(width = 0.12, alpha = 0.8, outlier.shape = NA) +
+  geom_jitter(width = 0.08, height = 0, alpha = 0.6, size = 1.8) +
+  geom_hline(yintercept = 1, linetype = "dashed", colour = "grey50") +
+  labs(
+    title    = "ARI: KneePoint.sumWCSS vs min.AIC — AR Consensus (20 samples)",
+    x        = NULL,
+    y        = "Adjusted Rand Index (ARI)"
+  ) +
+  scale_colour_manual(values = c("KneePoint.sumWCSS" = "#3a86c8",
+                                 "min.AIC"           = "#c87940")) +
+  scale_fill_manual(values   = c("KneePoint.sumWCSS" = "#3a86c8",
+                                 "min.AIC"           = "#c87940")) +
+  theme_minimal(base_size = 12) +
+  theme(legend.position = "none")
+```
+Compare the likelihood of original estimation and estimation with k*
+
+```{r}
+orig_fit <- fitgStudentcopula(out_full$U,df.init = rep(5,d), groupings = 1:d, fit.method ="groupewise-MLE") #"joint-MLE"
+
+k_star_fit <- fitgStudentcopula(out_full$U, df.init = rep(5,d), groupings = out_full$consensus$`5`$S_k, fit.method ="gourpewise-MLE") #"joint-MLE"
+```
+
+
+
+```{r session_info}
+sessionInfo()
+```

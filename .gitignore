@@ -1,0 +1,53 @@
+# macOS / editor noise
+.DS_Store
+._*
+*.swp
+*.swo
+*~
+
+# R / RStudio local state
+.Rhistory
+.RData
+.RDataTmp
+*.RData
+*.rda
+*.rds
+.Rproj.user/
+
+# IDE and notebook caches
+.vscode/
+.ipynb_checkpoints/
+
+# Generated analysis outputs
+Output/
+Rplots.pdf
+output.txt
+*.nb.html
+*.pdf
+*.png
+*.jpg
+*.jpeg
+
+# Local report/Overleaf working copy is its own repository
+ReportWorking_VScode/
+
+# Office/export artifacts and temporary lock files
+*.xlsx
+*.xls
+*.xlsb
+*.numbers
+*.pptx
+~$*
+
+# LaTeX build artifacts
+*.aux
+*.bbl
+*.bcf
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.run.xml
+*.synctex.gz
+*.toc

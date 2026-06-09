@@ -1,0 +1,241 @@
+---
+title: "R Notebook"
+output: html_notebook
+---
+
+
+
+```{r}
+library(ggplot2)
+library(dplyr)
+library(RColorBrewer)
+```
+
+```{r}
+AR_0.5 <- read.csv("/Users/wei/Documents/Projects/Grouped_t_copula/Output/Data/Asymmetry_Ratio_050_10mMC.csv", sep = ",")
+df <- AR_0.5[,-1]
+```
+
+```{r}
+
+df <- df %>%
+  mutate(
+    log_AR_abs = abs(log(AR_0.50)),
+    log_AR = log(AR_0.50),
+    nu1_label  = factor(paste0("nu[1] == ", dof1), 
+                        levels = paste0("nu[1] == ",c(2,3,4,5,8,10,12,15,20)))
+  )
+# Filter: nu1 <= 15, nu2 <= 15
+df_filtered <- df %>%
+  filter(dof1 <= 15, dof2 <= 15)
+
+# Recompute axis limits from filtered data
+x_lim_f <- c(2, 15)
+y_lim_f  <- c(min(df_filtered$log_AR) * 1.05, max(df_filtered$log_AR) * 1.05)
+
+# Rebuild facet label for remaining nu1 values (2,3,4,5,8,10,12,15)
+df_filtered <- df_filtered %>%
+  mutate(nu1_label = factor(paste0("nu[1] == ", dof1),
+                            levels = paste0("nu[1] == ", c(2,3,4,5,8,10,12,15))))
+
+# Plot — now 4x2 since nu1=20 is dropped (8 panels)
+p2 <- ggplot(df_filtered, aes(x = dof2, y = log_AR)) +
+  geom_line(color  = "cyan4", linewidth = 0.8) +
+  geom_point(color = "cyan3", size = 1.8) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "gray50", linewidth = 0.4) +
+  facet_wrap(~ nu1_label, nrow = 4, ncol = 2, labeller = label_parsed) +
+  scale_x_continuous(
+    breaks = c(2, 3, 4, 5, 6, 7, 8, 9, 10, 15),
+    limits = x_lim_f
+  ) +
+  scale_y_continuous(limits = y_lim_f) +
+  labs(
+    title = expression(paste("|log(AR"[paste(U[1], ",", U[2])], ")| at q = 0.5")),
+    x     = expression(nu[2]),
+    y     = expression(group("|", log(AR[paste(U[1], ",", U[2])]), "|"))
+  ) +
+  theme_bw(base_size = 11) +
+  theme(
+    plot.title       = element_text(hjust = 0.5, face = "bold"),
+    strip.text       = element_text(size = 10),
+    strip.background = element_rect(fill = "cyan4", color = NA),
+    strip.text.x     = element_text(color = "white", face = "bold"),
+    panel.grid.minor = element_blank()
+  )
+
+print(p2)
+```
+
+```{r}
+# 8 cyan-family colors for nu1 = 2,3,4,5,8,10,12,15
+cyan_palette <- c(
+  "2"  = "#082830",
+  "3"  = "#0d4a5e",
+  "4"  = "#126b8a",
+  "5"  = "#178cb6",
+  "8"  = "#1faced",
+  "10" = "#4fd8f0",
+  "12" = "#82e6f5",
+  "15" = "#b5f2fa"
+)
+x_lim_f <- c(2, 15)
+y_lim_f  <- c(0, max(df_filtered$log_AR_abs) * 1.05)
+
+p3 <- ggplot(df_filtered, aes(x = dof2, y = log_AR_abs,
+                               color = factor(dof1),
+                               group = factor(dof1))) +
+  geom_line(linewidth = 0.8) +
+  geom_point(size = 1.8) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "gray50", linewidth = 0.4) +
+  scale_color_manual(
+    values = cyan_palette,
+    labels = c("2"  = expression(nu[1]==2),
+               "3"  = expression(nu[1]==3),
+               "4"  = expression(nu[1]==4),
+               "5"  = expression(nu[1]==5),
+               "8"  = expression(nu[1]==8),
+               "10" = expression(nu[1]==10),
+               "12" = expression(nu[1]==12),
+               "15" = expression(nu[1]==15)),
+    name = expression(nu[1])
+  ) +
+  scale_x_continuous(
+    breaks = c(2, 3, 4, 5, 6, 7, 8, 9, 10, 15),
+    limits = x_lim_f
+  ) +
+  scale_y_continuous(limits = y_lim_f) +
+  labs(
+    title = expression(d[ij] == group("|", log(zeta[0.5]), "|")),
+    x     = expression(nu[2]),
+    y     = expression(d[ij])
+  ) +
+  theme_bw(base_size = 11) +
+  theme(
+    plot.title       = element_text(hjust = 0.5, face = "bold"),
+    legend.title     = element_text(face = "bold"),
+    panel.grid.minor = element_blank()
+  )
+
+print(p3)
+```
+
+
+```{r}
+
+# Step 1: Get all unique estimated nu values
+nu_vals <- c(2, 3, 4, 5, 8, 10, 15)
+
+# Step 2: Build symmetric dissimilarity matrix
+build_dissim_matrix <- function(df, nu_vals) {
+  n <- length(nu_vals)
+  D <- matrix(0, nrow = n, ncol = n)
+  rownames(D) <- colnames(D) <- as.character(nu_vals)
+  
+  for (i in seq_along(nu_vals)) {
+    for (j in seq_along(nu_vals)) {
+      if (i == j) next
+      
+      ar_ij <- df %>% filter(dof1 == nu_vals[i], dof2 == nu_vals[j]) %>% pull(AR_0.50)
+      ar_ji <- df %>% filter(dof1 == nu_vals[j], dof2 == nu_vals[i]) %>% pull(AR_0.50)
+      
+      # Symmetrized dissimilarity
+      D[i, j] <- (abs(log(ar_ij)) + abs(log(ar_ji))) / 2
+    }
+  }
+  return(D)
+}
+
+# df_filtered already contains only nu1 and nu2 \leq 15, so we can directly use it to build the dissimilarity matrix
+D <- build_dissim_matrix(df_filtered, nu_vals)
+
+# Draw this D 
+
+# # Step 3: Agglomerative clustering
+# hc <- hclust(as.dist(D), method = "complete")  # or "complete"
+# 
+# # Step 4: Plot dendrogram
+# plot(hc,
+#      main     = expression("Agglomerative Clustering on" ~ d(hat(nu)[i], hat(nu)[j])),
+#      xlab     = expression(hat(nu)),
+#      ylab     = "Dissimilarity |log(AR)|",
+#      sub      = "",
+#      cex      = 0.9)
+
+# Convert D matrix to long format
+d_long <- as.data.frame(D) %>%
+  mutate(nu1 = as.numeric(rownames(D))) %>%
+  tidyr::pivot_longer(
+    cols      = -nu1,
+    names_to  = "nu2",
+    values_to = "dissimilarity"
+  ) %>%
+  mutate(nu2 = as.numeric(nu2)) 
+
+# Color setting1 
+unique_nu1   <- sort(unique(d_long$nu1))
+rainbow_cols <- setNames(rainbow(length(unique_nu1)), unique_nu1)
+
+# Color setting 2
+rainbow_cols <- c(
+  "#1B4F72", # deep navy
+  "#2E86C1", # ocean blue
+  "#1ABC9C", # teal
+  "#76D7C4", # light aqua
+  "#A9CCE3", # pale sky blue
+  "#5DADE2", # mid blue
+  "#148F77", # deep teal
+  "#85C1E9"  # soft blue
+)
+
+
+
+ggplot(d_long, aes(x = nu2,
+                   y = dissimilarity,
+                   color = factor(nu1),
+                   group = factor(nu1))) +
+  geom_line(linewidth = 0.8) +
+  geom_point(size = 1.8) +
+  geom_hline(yintercept = 0, linetype = "dashed",
+             color = "gray50", linewidth = 0.4) +
+  scale_color_manual(
+    values = rainbow_cols,
+    name   = expression(nu[1]),
+    labels = sapply(unique_nu1, function(v) bquote(nu[1] == .(v)))
+  ) +
+  scale_x_continuous(
+    breaks = c(2, 3, 4, 5, 6, 7, 8, 9, 10, 15),
+    limits = x_lim_f
+  ) +
+  scale_y_continuous(limits = y_lim_f) +
+  labs(
+    title = expression(
+  paste(
+    "Symmetrised dissimilarity:  ",
+     frac(
+      group("|", log(zeta[paste("0.5,", ij)]), "|") +
+      group("|", log(zeta[paste("0.5,", ji)]), "|"),
+      2
+    )
+  )
+), 
+    x     = expression(nu[2]),
+    y     = expression(d[ij])
+  ) +
+  theme_bw(base_size = 11) +
+  theme(
+    plot.title       = element_text(hjust = 0.5, face = "bold"),
+    panel.grid.minor = element_blank(),
+    legend.position  = "right"
+  )
+```
+
+Now try to cluster with some real examples. From chapter 3 we know that, AR mainly works when n \geq 500. 
+Take n = 1000. The same gpt. test. 
+
+```{r}
+
+
+
+```
+
+

@@ -1,0 +1,240 @@
+---
+title: "N_v_d experiment"
+output: html_notebook
+---
+
+```{r packages}
+library(nvmix)
+library(copula)
+library(ggplot2)
+```
+
+## Setting:
+
+Experiment with 2 variables first.
+
+```{r}
+d <- 7
+rho <- 0.7 
+sigma <- matrix(rep(rho, d*d), nrow=d) 
+diag(sigma) <- 1 
+dof = c(2,10)
+groupings.1v6 = c(1,2,2,2,2,2,2)
+groupings.3v4 = c(1,1,1,2,2,2,2)
+groupings.5v2 = c(1,1,1,1,1,2,2)
+groupings.6v1 = c(1,1,1,1,1,1,2)
+grouping_list = list(groupings.1v6, groupings.3v4,groupings.5v2,groupings.6v1)
+
+nlist = c(20,50,100,200,500,1100,1500)
+
+```
+
+```{r}
+# simulate gtc data 
+for (n in nlist){
+  for (g in grouping_list){
+    data <- rgStudentcopula(n, groupings = groupings.orign, df = dof, scale = Sigma) 
+
+    model.singleMLE <- fitgStudentcopula(u = data, groupings = g, 
+                               fit.method = 'joint-MLE', df.init = rep(5,length(unique(g))))
+    
+    r <- list(n,
+              model.singleMLE$groupings,
+              round(n/table(g), digits = 2),
+              model.singleMLE$df,
+              model.singleMLE$max.ll)
+    
+    
+  }
+  
+}
+
+
+data <- rgStudentcopula(n, groupings = groupings.orign, df = dof, scale = Sigma) 
+
+cat(paste0('n/d = ', round(n/d,digits = 2)))
+cat(paste0('n/d1 = ', round(n/table(groupings.orign)[1],digits = 2), ', d1 = ', dof[1]))
+cat(paste0('n/d2 = ', round(n/table(groupings.orign)[2],digits = 2), ', d2 = ', dof[2]))
+cat(paste0('n/d3 = ', round(n/table(groupings.orign)[3],digits = 2), ', d3 = ', dof[3]))
+cat(paste0('n/d4 = ', round(n/table(groupings.orign)[4],digits = 2), ', d4 = ', dof[4])) 
+
+# single-MLE
+model.MLE <- fitgStudentcopula(u = data, groupings = groupings.orign, 
+                               fit.method = 'joint-MLE', control = list(maxit=1000))
+# multiple time-MLE
+list(n,model.MLE$groupings,
+     round(n/table(groupings.3v4),digits = 2),
+     model.MLE$df,model.MLE$max.ll)
+
+
+
+```
+
+```{r SingleMLE_test}
+
+results_df <- data.frame(n = integer(), 
+                         groupings = I(list()), 
+                         size_per_group = I(list()), 
+                         df_estimates = I(list()), 
+                         max_likelihood = numeric(), 
+                         stringsAsFactors = FALSE)
+
+for (n in nlist) {
+  for (g in grouping_list) {
+    data <- rgStudentcopula(n, groupings = g, df = dof, scale = Sigma) 
+    
+    model.singleMLE <- fitgStudentcopula(u = data, groupings = g,  
+                                         fit.method = 'joint-MLE', 
+                                         df.init = rep(5, length(unique(g)))) 
+    # Save the result
+    r <- data.frame(n = n, 
+                    groupings = I(list(model.singleMLE$groupings)), 
+                    size_per_group = I(list(round(n / table(g), 2))), 
+                    df_estimates = I(list(model.singleMLE$df)), 
+                    max_likelihood = model.singleMLE$max.ll, 
+                    stringsAsFactors = FALSE)
+
+    results_df <- rbind(results_df, r)
+  }
+}
+
+saveRDS(results_df, "/Users/wei/Documents/Projects/Grouped_t_copula/Output/Data/Nvd_try.rds")
+```
+
+**n/d preliminary_analysis**: when can we have a rather stable estimation of the degree of freedoms?
+
+```{r preliminary_analysis_group}
+# results_df <- read.csv("/Users/wei/Documents/Projects/Grouped_t_copula/Output/Data/Nvd_try.rds")
+g <- groupings.1v6
+matching_rows <- which(sapply(results_df$groupings, function(x) identical(x, g)))
+# Extract matching rows
+filtered_results <- results_df[matching_rows, ]
+dof1 <- sapply(filtered_results[, 4], function(x) x[1])
+dof2 <- sapply(filtered_results[, 4], function(x) x[2])
+ratio1 <- sapply(filtered_results[, 3], function(x) x[1])
+ratio2 <- sapply(filtered_results[, 3], function(x) x[2])
+
+# Plot
+plot(ratio1, dof1, type = "l", col = "blue", ylab = "dof", xlab = "N/d", lwd = 1.5,
+     ylim = c(min(dof1),max(dof2)),
+     main = paste0('group structure = (', toString(g), ')'))
+# Add other lines
+lines(ratio2, dof2, col = "red", lwd = 1.5)
+abline(h=2, col="black",lty=3, lwd=1)
+abline(h=10, col="black",lty=3, lwd=1)
+
+```
+
+For the whole max.ll of the fitted model, if the number of variabls are more balanced, we would have a better result. So, it is naturally harder for extreme ratio of number of variables in different groups.
+
+```{r preliminary_analysis_N}
+n = 500
+matching_rows <- which(sapply(results_df$n, function(x) identical(x, n)))
+# Extract matching rows
+filtered_results <- results_df[matching_rows, ]
+r1 <- sapply(filtered_results[, 2], function(x) table(x)[1])
+r2 <- sapply(filtered_results[, 2], function(x) table(x)[2])
+
+n = 200
+matching_rows <- which(sapply(results_df$n, function(x) identical(x, n)))
+# Extract matching rows
+filtered_results2 <- results_df[matching_rows, ]
+
+n = 50
+matching_rows <- which(sapply(results_df$n, function(x) identical(x, n)))
+# Extract matching rows
+filtered_results3 <- results_df[matching_rows, ]
+
+# Plot
+plot(log(r1/r2), filtered_results[,5], type = "l",pch = 19, col = "blue", frame = FALSE,
+     ylab = "max.ll", xlab = "log(|G1|/|G2|)", lwd = 1.5,
+     main = paste0('N = ', toString(n))
+     )
+par(new = TRUE)
+plot(log(r1/r2), filtered_results2[,5], type = "l", col = "yellow", ylim = c(120, 690), xaxt = "n", yaxt = "n", xlab = "", ylab = "")
+par(new = TRUE)
+plot(log(r1/r2), filtered_results3[,5], type = "l", col = "red", ylim = c(120, 690), xaxt = "n", yaxt = "n", xlab = "", ylab = "")
+
+# Add second axis
+axis(side = 4, at = seq(3000, 4000, length.out = 5))
+mtext("Second Y-Axis (3000-4000)", side = 4, line = 3)
+
+```
+
+## Assumption:
+
+for $\nu \leq 10$, $N/d \geq 200$ gives a rather good result. In order to validate that, 2 variables, so how to design?
+
+More variables? 3 variables?
+
+```{r}
+
+d <- 2
+rho <- 0.7 
+Sigma <- matrix(rep(rho, d*d), nrow=d) 
+diag(sigma) <- 1 
+gr <- c(1,2)
+
+nlist <- c(50,70,90,110,130,150,170,190,210,300,500)
+v1 <- 2
+v2list <- c(2,5,8,11,15,20)
+rep <- 50
+
+
+results_df <- data.frame(n = integer(), 
+                         groupings = I(list()), 
+                         size_per_group = I(list()), 
+                         df_estimates = I(list()), 
+                         max_likelihood = numeric(), 
+                         stringsAsFactors = FALSE)
+
+
+for (n in nlist) {
+  for (v2 in v2list) {
+    data <- rgStudentcopula(n, groupings = gr, df = c(v1,v2), scale = Sigma) 
+    
+    for (i in seq(1,rep)){
+      model.singleMLE <- fitgStudentcopula(u = data, groupings = gr,  
+                                         fit.method = 'joint-MLE', 
+                                         df.init = rep(5, length(unique(gr)))) 
+      r <- data.frame(n = n, 
+                    groupings = I(list(model.singleMLE$groupings)), 
+                    # size_per_group = I(list(round(n / table(g), 2))), 
+                    df_estimates = I(list(model.singleMLE$df)), 
+                    max_likelihood = model.singleMLE$max.ll, 
+                    stringsAsFactors = FALSE)
+    }
+    
+    # Save the result
+    results_df <- rbind(results_df, r)
+    cat('c(',v1,',',v2,') is done.')
+  }
+  cat('N=',n,'for all c(v1,v2) combination is done.')
+}
+
+# saveRDS(results_df, "/Users/wei/Documents/Projects/Grouped_t_copula/Output/Data/v(1,2).rds")
+```
+
+```{r}
+library(ggplot2)
+
+# Sample Data: 6 Groups with 100 observations each
+set.seed(123)  # For reproducibility
+df <- data.frame(
+  group = rep(c("A", "B", "C", "D", "E", "F"), each = 100),
+  value = c(rnorm(100, mean = 50, sd = 10),
+            rnorm(100, mean = 60, sd = 15),
+            rnorm(100, mean = 40, sd = 8),
+            rnorm(100, mean = 55, sd = 12),
+            rnorm(100, mean = 45, sd = 9),
+            rnorm(100, mean = 65, sd = 14))
+)
+
+# Violin Plot for 6 Groups
+ggplot(df, aes(x = group, y = value, fill = group)) +
+  geom_violin(trim = FALSE, alpha = 0.7) +  # Semi-transparent violins
+  labs(title = "Comparison of 6 Groups Using Violin Plots",
+       x = "Group", y = "Value") +
+  theme_minimal() +
+  theme(legend.position = "none")  # Remove legend if not needed
+```

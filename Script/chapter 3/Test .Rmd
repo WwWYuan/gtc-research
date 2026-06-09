@@ -1,0 +1,629 @@
+---
+title: "Example of writing R"
+output: html_notebook
+---
+
+## Structure
+
+Original text copied from paper "*Computational Challenges of t and Related Copulas*" by Erik Hintz. More to read in doc *nvmix_0.07 R text*.
+
+Write: 4. To where we can't see the difference of t vs normal N dof TEST before:
+
+1.  stable est v initial estimate.
+
+2.  groupMLE vs jointMLE -\> group: no jump, dimension restriction.
+
+3.  stable est v N, different method.
+
+    1.  variance of estimation is big, when ns small. -\> I need Bootstrap
+
+4.  dof vs estimation performance
+
+5.  Inherent problem of MLE: mix of dof?
+
+6.  **Does full-dim estimate the same?**
+
+```{r}
+library(nvmix) 
+library(copula)
+```
+
+```{r N_stable}
+ns <- c(50, 200, 500, 750, 1000, 3000) # sample sizes
+reps <- 10; d <- 9 ; rho <- 0.7
+P <- matrix(rho, ncol = d, nrow = d); diag(P) <- 1
+grp <- c(1,1,2,2,3,3,4,4,4); df <- c(2, 5, 8, 15) # grouping 
+
+U <- rgStudentcopula(ns[3], groupings = grp, df = df, scale = P)
+pairs2(U[,1:4], pch = ".") # back&white plot
+
+# # Custom panel function
+# panel_colored <- function(x, y, ...) {
+#   col <- ifelse(y < x, "red", "green")
+#   points(x, y, col = col, pch = 16, cex = 0.5)
+# }
+# pairs(U[,1:4], lower.panel = panel_colored, upper.panel = panel_colored)
+
+```
+
+## Q1: stable est v initial estimate.
+
+ns = 3\*10\^3, doesn't change much the outcome. So I set max(ns) = 10\^3.
+
+```{r}
+
+ns <- c(50, 200, 500, 750, 1000) # sample sizes
+reps <- 10; d <- 9 ; 
+grp <- c(1,1,2,2,3,3,4,4,4); df <- c(2, 5, 8, 15) # grouping 
+
+fit.res <- array(, dim = c(length(ns), reps, length(df)+2, 3), 
+                 dimnames = list(n = ns, rep = 1:reps, df = c('df1','df2','df3','df4',"t",'opt.conv'), 
+                                 est = c("NULL","5",  "10")))
+
+# test if initial number influences the outcome 
+for (j in 1:rep) {
+set.seed(j)
+   sample <- rgStudentcopula(max(ns), groupings = grp, scale = P, df = df)
+   for(i in seq_along(ns)){
+      t.fit1 <- system.time(fit1 <- fitgStudentcopula(u = sample[1:ns[i],], groupings = grp,
+                               scale = P, verbose = T, df.init = rep(5,length(df)))) 
+      t.fit2 <- system.time(fit2 <- fitgStudentcopula(u = sample[1:ns[i],], groupings = grp,
+                               scale = P, verbose = T, df.init = NULL))
+      t.fit3 <- system.time(fit3 <- fitgStudentcopula(u = sample[1:ns[i],], groupings = grp,
+                               scale = P, verbose = T, df.init = rep(10,length(df)))) 
+      fit.res[i,j,,"5"] <- c(fit1$df,t.fit1[3],fit1$opt.conv)
+      fit.res[i,j,,"NULL"] <- c(fit2$df,t.fit2[3],fit2$opt.conv)
+      fit.res[i,j,,"10"]  <- c(fit3$df,t.fit3[3],fit3$opt.conv)
+   }
+}
+
+
+# for add rep in it    
+for (j in 1:3+2) {
+set.seed(j)
+   sample <- rgStudentcopula(max(ns), groupings = grp, scale = P, df = df)
+   for(i in seq_along(ns)){
+      t.fit1 <- system.time(fit1 <- fitgStudentcopula(u = sample[1:ns[i],], groupings = grp,
+                               scale = P, verbose = T, df.init = rep(5,length(df)))) 
+      t.fit2 <- system.time(fit2 <- fitgStudentcopula(u = sample[1:ns[i],], groupings = grp,
+                               scale = P, verbose = T, df.init = NULL))
+      t.fit3 <- system.time(fit3 <- fitgStudentcopula(u = sample[1:ns[i],], groupings = grp,
+                               scale = P, verbose = T, df.init = rep(10,length(df)))) 
+      fit.res[i,j,,"5"] <- c(fit1$df,t.fit1[3],fit1$opt.conv)
+      fit.res[i,j,,"NULL"] <- c(fit2$df,t.fit2[3],fit2$opt.conv)
+      fit.res[i,j,,"10"]  <- c(fit3$df,t.fit3[3],fit3$opt.conv)
+   }
+   saveRDS(fit.res, "/Users/wei/Documents/Projects/Grouped_t_copula/Output/Data/chapter3_df.initial_Repeat5.rds")
+}
+
+
+# groupings <- rep(1:3, each = 2)
+# rho <- runif(1, -1, 1)
+# u <- 0.5 # evaluation point
+# n <- 2^10 # sample size = 1024, 1e3=1000
+# B <- 15 # number of replications
+# set.seed(2) # for reproducibility
+# t.MC <- system.time(MC.out <- MC_est(B * n, u = u))
+# 
+# t.RQMC <- system.time(RQMC.out <- RQMC_est(n, u = u, B = B))
+# matrix(c(MC.out, RQMC.out), ncol = 2, dimnames = list(c("est", "abs.err"),
+#                                                       c("MC", "RQMC")))
+
+```
+
+-   dof is bigger than 15, for a data set smaller than 1000, we can't tell the difference. So, the biggest dof here is 15.
+
+-   If df.init = NULL, df.init = fit groupewise-MLE df.
+
+    make a experiment:
+
+```{r analyze_df.init}
+# data set 
+# ns <- c(50, 200, 500, 750, 1000) # sample sizes
+# reps <- 5; d <- 9 ; 
+# grp <- c(1,1,2,2,3,3,4,4,4); df <- c(2, 5, 8, 15) # grouping 
+
+aly.fit.res <- array(, dim = c(length(ns),  length(df), 3), 
+                 dimnames = list(n = ns,  df = c('PRB.df1','PRB.df2','PRB.df3','PRB.df4'), 
+                                 est = c("NULL","5",  "10")))
+for (i in 1:length(df)){
+  ma <- (fit.res[,,paste0('df',i),]-df[i])/df[i]
+  aly.fit.res[,  paste0('PRB.df',i),] = apply(ma[,1:5,], 3, rowMeans) 
+
+}
+
+# Only one condition
+# barplot(aly.fit.res[,,3],beside=TRUE, legend=F,  family='SyHei', main='PRB df1:4 df.init=10')
+
+# Plot three conditions vertically
+# Set up 3 rows, 1 column layout
+par(mfrow = c(3, 1),        # 3 rows, 1 column
+    mar = c(5, 4, 4, 6))    # Add space on the right for legend
+# 1st barplot
+barplot(aly.fit.res[,,1], beside = TRUE,
+        main = "Percentage relative bias of degree of freedom estimate \n
+                  df.init=NULL",
+        legend.text = TRUE,
+        args.legend = list(x = "topright", cex = 0.6, bty = "n"))
+# 2nd barplot
+barplot(aly.fit.res[,,2], beside = TRUE,
+        main = "df.init=5",
+        legend.text = TRUE,
+        args.legend = list(x = "topright", cex = 0.6, bty = "n"))
+# 3rd barplot
+barplot(aly.fit.res[,,3], beside = TRUE,
+        main = "df.init=10",
+        legend.text = TRUE,
+        args.legend = list(x = "topright", cex = 0.6, bty = "n"))
+
+# The average of PRB for every df.init
+apply(aly.fit.res,3,rowMeans)
+```
+
+We observe that,
+
+-   df.init influence the outcome, especially when ns is small.
+
+-   When ns is small (n \\leq 200), df.init=NULL has huge disadvantage. The PRB are the biggest, significantly bigger than other condition.
+
+-   If we don't know the range of dof, and ns is small, a better guess is df.init = 5.
+
+-   PRB is getting smaller and smaller as ns goes bigger. （not all, but mostly true).
+
+-   PRB won't be 0, with increase of ns. The inherent bias/volatality by algorithm computation is inevitable.
+
+When ns \> 200, df.init = NULL is better; Otherwise, we recommend df.init = 5. (according to the average PRB)
+
+```{r}
+
+# Here I wanted to find if there's a jump in these iterations 
+# Like (8,15) -> (11,11) or (6,20)
+# The metric should be, big variance in estimation, pair-wise show up in dof.
+# How to spot it? I could filter it out. 
+
+# didn't find out the jump in sample for Q1. 
+
+sub_array <- fit.res[ ,1:5 , c("df1", "df2", "df3", "df4"), "10", drop = FALSE]
+# Permute dimensions: [n, rep, df] → [ n, df, rep, ]
+perm_array <- aperm(sub_array, c(1, 3, 2, 4))
+
+
+```
+
+## Q2: groupMLE vs MLE -\> group: no jump, dimension restriction.
+
+### Simulate the dataset
+
+Read in literature, how to compare time. Efficiency of time and accuracy.
+
+Ask GPT. Design the experiment.
+
+```{r simulate_sample}
+
+
+ns <- c(50, 200, 500, 750, 1000, 1500,2000,2500,3000) # sample sizes
+reps <- 10; d <- 9 ; 
+grp <- c(1,1,2,2,3,3,4,4,4); df <- c(2, 5, 8, 15) # grouping 
+
+res.q2 <- array(, dim = c(length(ns), reps, length(df)+1, 2), 
+                 dimnames = list(n = ns, rep = 1:reps, r = c('df1','df2','df3','df4',"t"), 
+                                 est = c("groupewise","joint")))
+
+for (j in 1:reps) {
+  set.seed(j)
+   sample <- rgStudentcopula(max(ns), groupings = grp, scale = P, df = df)
+   for(i in seq_along(ns)){
+     if (ns[i]>1500){ # joint-MLE bigger than this is too time-consuming
+        res.q2[i,j,,"joint"] <- NA
+     } else{
+        t.fit1 <- system.time(fit1 <- fitgStudentcopula(u = sample[1:ns[i],], groupings = grp,
+                               scale = P, verbose = T, df.init = NULL,
+                               fit.method = 'joint-MLE'))
+        res.q2[i,j,,"joint"] <- c(fit1$df, t.fit1[3])
+     }
+      t.fit2 <- system.time(fit2 <- fitgStudentcopula(u = sample[1:ns[i],], groupings = grp,
+                               scale = P, verbose = T, df.init = NULL, 
+                               fit.method = 'groupewise-MLE' )) 
+      res.q2[i,j,,"groupewise"] <- c(fit2$df,t.fit2[3])
+      print(paste0("rep:",j,' ns:',i,' is done.'))
+      saveRDS(res.q2, "/Users/wei/Documents/Projects/Grouped_t_copula/Output/Data/chapter3_df.FitMethod_Repeat10.rds")
+   }
+}
+
+
+
+# in fact, the group-wise estimation is like t copula. I might could use some conclusion here. 
+# Different performance for different rep. This method is sensitive to sample. Especially when underlying dof is bigger. More data needed. 
+# Extremely faster than joint and rather accurate for ns \geq 1500. 
+# Need 
+
+
+
+```
+
+### Analysis Q3
+
+-   Time
+
+-   MSE
+
+-   Try Bootstrap small sample size data, to see how it goes:
+
+    -   BS helps.
+
+    -   But to a limit.
+
+[,1,,]
+
+```{r}
+# Draw the MSE vs ns, t vs ns, for both joint and group-wise MLE 
+
+res.q2 <- readRDS("/Users/wei/Documents/Projects/Grouped_t_copula/Output/Data/chapter3_df.FitMethod_Repeat10.rds") 
+aly.res.q2 <- array(NA, dim = c(length(ns),  length(df)+1, 2), 
+                 dimnames = list(n = ns,  df = c('MSE.df1','MSE.df2','MSE.df3','MSE.df4','t_mean'), 
+                                 est = c("groupewise","joint")))
+for (i in 1:length(df)){
+  ma <- (res.q2[,,paste0('df',i),]-df[i])^2
+  aly.res.q2[,  paste0('MSE.df',i),] = apply(ma, 3, rowMeans) 
+}
+aly.res.q2[, 't_mean',] = apply(res.q2[,,'t',], 3, rowMeans)
+
+# Plot
+# Set up 2 cols of plots
+par(mfrow = c(1, 2), mar = c(4, 4, 3, 1))
+cols <- c("red", "blue", "darkgreen", "orange")
+ltys <- c(1, 2)  # groupwise=solid, joint=dashed
+
+## ---- Panel A: MSE of df1..df4 ----
+plot(NULL, xlim = range(ns), ylim = c(0, 150),
+     xlab = "n", ylab = "MSE", main = "MSE of df1–df4")
+
+for (i in 1:4) {
+  for (k in 1:2) {
+    lines(ns, aly.res.q2[, paste0("MSE.df", i), k],
+          col = cols[i], lty = ltys[k], lwd = 2)
+  }
+}
+
+legend("topright",
+       legend = c(paste0("df", 1:4), "groupwise", "joint"),
+       col = c(cols, rep("black", 2)),
+       lty = c(rep(1, 4), ltys), lwd = 2, bty = "n")
+
+## ---- Panel B: t mean ----
+matplot(ns, aly.res.q2[, "t_mean", ], type = "l",
+        lty = ltys, col = "black", lwd = 2,
+        xlab = "n", ylab = "Mean of t", main = "Mean t vs. n")
+
+legend("bottomright",
+       legend = c("groupwise", "joint"),
+       lty = ltys, col = "black", lwd = 2, bty = "n")
+```
+
+```{r}
+
+# ns <- c(50, 200, 500, 750, 1000, 1500,2000,2500,3000) # sample sizes
+# reps <- 10; d <- 9 ; 
+# grp <- c(1,1,2,2,3,3,4,4,4); df <- c(2, 5, 8, 15) # grouping 
+
+# 
+# res.q2 <- array(, dim = c(length(ns), reps, length(df)+1, 2), 
+#                  dimnames = list(n = ns, rep = 1:reps, r = c('df1','df2','df3','df4,"t"), 
+#                                  est = c("groupewise","joint")))
+
+
+# Calculate MSE -> aly.res.q2
+res.q2 <- readRDS("/Users/wei/Documents/Projects/Grouped_t_copula/Output/Data/chapter3_df.FitMethod_Repeat10.rds") 
+
+
+
+# MSE+Bias+Var -> aly.q2, aly.q2.time
+aly.q2 <- array(NA, dim = c(length(ns),  length(df), 3, 2), 
+                 dimnames = list(n = ns,  
+                                 df = paste0('df',1:length(df)), 
+                                 metric = c('MSE', 'Bias', 'Var'),
+                                 est = c("groupewise","joint")))
+aly.q2.time <- array(NA,dim = c(length(ns),2),
+                  dimnames = list(n = ns,
+                                  est = c('groupewise','joint')))
+
+for (i in 1:length(df)){
+  # MSE
+  ma <- (res.q2[,,paste0('df',i),]-df[i])^2
+  aly.q2[, paste0("df", i), "MSE", ] = apply(ma, 3, rowMeans) 
+          # Keep dim3 est, left matrix n*rep, calculate rowMeans of the matrix. 
+  # bias
+  bias <- res.q2[,,paste0("df", i), ] - df[i]
+  aly.q2[, paste0("df", i), "Bias", ] <- apply(bias, c(1,3), mean) 
+          # Keep dim1 and dim3, collapse dim2(rep) using mean. 
+          # Difference is  rowMeans. 
+  # Variation
+  aly.q2[, paste0("df", i), "Var", ] <- apply(bias, c(1,3), var)
+          # Keep dim1 and dim3, collapse dim2(rep) using mean. 
+}
+
+aly.q2.time[,] <- apply(res.q2[,,"t",], 3, rowMeans)
+
+
+####################################################
+library(reshape2)
+df.plot <- data.frame(
+  expand.grid(
+    n   = dimnames(aly.q2)$n, 
+    df  = dimnames(aly.q2)$df,
+    est = dimnames(aly.q2)$est
+  ),
+  mse        = as.vector(aly.q2[,,'MSE',]),
+  bias.sq    = as.vector(aly.q2[,,'Bias',])^2,
+  var        = as.vector(aly.q2[,,'Var',]),
+  bias.share = as.vector(aly.q2[,,'Bias',]^2/aly.q2[,,'MSE',]),
+  var.share  = as.vector(aly.q2[,,'Var',]/aly.q2[,,'MSE',])
+)
+df.plot$n <- as.numeric(as.character(df.plot$n))
+
+library(ggplot2)
+# y_log10 is strange 
+
+# line plot 
+df.share <- reshape2::melt(df.plot,
+  id.vars = c("n","df","est"),
+  measure.vars = c("bias.share","var.share"),
+  variable.name = "component", value.name = "share"
+)
+df.share$n <- as.numeric(as.character(df.share$n))
+
+# stacked barplot 
+ggplot(df.share, aes(x = n, y = share, fill = component)) +
+  geom_bar(stat = "identity", position = "stack") +
+  facet_grid(est ~ df) +
+  # scale_y_log10() +
+  scale_y_continuous(limits = c(0, 1.2)) +  # or use expand = expansion(mult = c(0,0))) 
+  labs(y = "Proportion of MSE", fill = "",
+       x = paste("n =", paste(ns,collapse = ","))) +
+  theme_minimal()
+
+
+ggplot(df.share, aes(x = n, y = share, color = component, linetype = est)) +
+  geom_line(size = 1.2) +
+  facet_wrap(~df, scales = "free_y") +
+  # scale_y_continuous(trans = "logit") +
+  labs(y = "Proportion of MSE", x = "Sample size (n)") +
+  theme_minimal()
+
+
+
+
+```
+
+*Try to add a MES line to the stacked barplot -\>Too complicated to debug, hold or defer*
+
+```{r}
+# 
+# max_mse_value <- max(df.plot$mse, na.rm = TRUE)
+# scaling_factor <- max_mse_value * 1.1
+# 
+# ggplot(df.share, aes(x = n, y = share, fill = component)) +
+#   geom_bar(stat = "identity", position = "stack", width = 0.7) + # Added width for better bar appearance
+#   geom_line(data = df.plot, aes(x = n, y = mse / scaling_factor, group = 1),
+#             color = "blue", linewidth = 1) + # Plot scaled MSE values, choose a distinct color
+#   geom_point(data = df.plot, aes(x = n, y = mse / scaling_factor, group = 1),
+#              color = "blue", size = 2) + # Add points for clarity on the MSE line
+#   facet_grid(est ~ df) +
+#   scale_y_continuous(
+#     name = "Proportion of MSE", # Primary Y-axis label (left)
+#     limits = c(0, 1.2), # Adjust primary limits as needed
+#     sec.axis = sec_axis(
+#       trans = ~ . * scaling_factor, # Transformation: multiply scaled values back to original MSE
+#       name = "Mean Squared Error (MSE)" # Secondary Y-axis label (right)
+#     )
+#   ) +
+#   labs(
+#     fill = "",
+#     x = paste("n =", paste(ns, collapse = ", ")) # Use comma and space for readability
+#   ) +
+#   scale_fill_manual(values = c("bias.share" = "red", "var.share" = "turquoise"),
+#                     labels = c("Bias^2", "Var")) +
+#   theme_minimal() +
+#   theme(
+#     axis.title.y.right = element_text(color = "blue", margin = margin(l = 10)), # Color right axis title
+#     axis.text.y.right = element_text(color = "blue"), # Color right axis text
+#     axis.line.y.right = element_line(color = "blue") # Color right axis line
+#   )
+
+# 
+```
+
+*Conclusion:*
+
+1.  Joint-MLE renders smaller MSE in most times. the difference is bigger when estimated dof value is bigger.
+
+2.  Time consumption of joint-MLE grows almost linearly as ns grows, while for group-wise MLE, it's almost quite slow. (need help to describe better)
+
+3.  By decomposing MSE into bias and variation,
+
+-   Variance takes the majority part of MSE in both method. So if we can lower the var in estimation, it would significantly help reduce MSE.
+-   Bias square part is almost invisible in big sample cases. We want a futher study,
+-   The groupwise estimator has more visible bias in a few small-sample scenarios.
+
+4.  The bias--variance tradeoff is clear.
+
+-   When n is big, variance share tends to dominate MSE for both methods. And as we know the MSE is smaller than 50, we know that the estimate is limiting to unbiased.
+-   There is a limit, For example, when n=30 this is impossible. (why?)
+
+5.  dof value influence the choice of method.
+
+-   For 15 \<= dof \<= 30 we suggest group-wise MLE. This relates to the ns we have. Here dim = 4, I imagine the estimation is worse when dim is smaller.
+-   For 2 \<= dof \< 10, joint-MLE is better.
+-   For (10,15], it's don't know.
+
+Answer Q4, when dof \> 30, the algorithm thinks it is Gaussian and writes 30. In reality we are suspicious of the dof bigger than **X**. The joint-MLE naturally have a bigger bias against large dof value. In order to achieve high likelihood, it find somewhere in between. And this is going to overestimate this accordingly risk.
+
+**Does full-dim estimate the same?**
+
+## Q3: When is n big enough?
+
+for a "precise and stable" estimate.
+
+Theoretically, estimate is unbiased, converging with rate \sim 1/n. Variation converges in the same pace, var magnitude \sim 1/n. MSE = I^(-1)^ /n + B^2^ /n\^2, where var part dominates.
+
+Bias behavior:
+
+-   Empirically check if it decreases roughly linearly with 1/n.
+
+-   relative bias \<= 0.05, 0.1?
+
+Stable:
+
+-   CI,
+
+-   Consecutive relative change. Like Elbow plots
+
+For ns \<- c(50, 200, 500, 750, 1000, 1500,2000,2500,3000), every dataset we now have Rep = 10.
+
+```{r}
+# res.q2 <- array(, dim = c(length(ns), reps, length(df)+1, 2), 
+#                  dimnames = list(n = ns, rep = 1:reps, r = c('df1','df2','df3','df4',"t"), 
+#                                  est = c("groupewise","joint")))
+
+# Compute the bias
+new.rname = c(c('df1','df2','df3','df4',"t"),paste0("B", 1:length(df)))
+res.q2.new <- array(NA, dim = c(length(ns), reps, length(new.rname), 2),
+                    dimnames = list(n = ns, rep = 1:reps, 
+                                    r = new.rname,
+                                    est = c("groupewise", "joint")))
+
+res.q2.new[, , seq(1,length(df)+1), ] <- res.q2
+
+for (i in 1:length(df)){
+  # bias 
+  bias <- res.q2[,,paste0("df", i), ] - df[i]
+  res.q2.new[, , paste0("B", i), ] <- bias
+}
+
+####################
+# 1. Fit scaling law, have a try
+####################
+
+dt_bias <- as.data.table(as.data.frame.table(res.q2.new[as.character(ns[-1]), , paste0("B", 1:4), ], responseName = "bias_value"))
+setnames(dt_bias, c("n", "rep", "group", "method", "bias_value"))
+
+# Ensure the n column is numeric
+dt_bias[, n := as.numeric(as.character(n))]
+
+# --- 2. Calculate the mean of the absolute bias and the 1/n term ---
+summary_bias_dt <- dt_bias[, .(mean_abs_bias = mean(abs(bias_value), na.rm = TRUE)), by = .(n, group, method)]
+summary_bias_dt[, inv_n := 1/n]
+
+# --- 3. Plotting: Test the linear relationship ---
+ggplot(summary_bias_dt, aes(x = inv_n, y = mean_abs_bias)) +
+  geom_point() +
+  # Add a linear model fit line to test the relationship
+  geom_smooth(method = "lm", se = FALSE, color = "blue", linetype = "dashed") +
+  # Add a vertical dashed line at x=0 for visual reference
+  geom_vline(xintercept = 0, linetype = "dotted") +
+  facet_grid(method ~ group, scales = "free") +
+  labs(
+    y = "Mean Absolute Bias",
+    x = expression(1/n), # Use expression() for mathematical notation
+    title = "Testing Bias Convergence Rate (1/n)"
+  ) +
+  theme_minimal()
+
+####################
+# 2. Draw a band of bias, see relative bias 
+####################
+
+library(dplyr)
+library(tidyr)
+
+df_estimates_long <- as.data.frame.table(res.q2.new[ , , paste0("B", 1:4), ], # array to list
+                                         responseName = "value") %>%
+  rename(n = n, rep = rep, estimate_group = r, method = est) %>%
+  mutate(
+    n = as.numeric(as.character(n)),
+    value = as.numeric(as.character(value))
+  )
+
+# 2. Calculate empirical percentiles (quantiles)
+# We will get the median and the 2.5th and 97.5th percentiles to form the band.
+summary_df_estimates <- df_estimates_long %>%
+  group_by(n, estimate_group, method) %>%
+  summarise(
+    median_val = median(value, na.rm = TRUE), # Use median for a robust center line
+    mean_val = mean(value, na.rm = TRUE), # Use median for a robust center line
+    lower_band = quantile(value, probs = 0.025, na.rm = TRUE),
+    upper_band = quantile(value, probs = 0.975, na.rm = TRUE),
+    .groups = 'drop'
+  )
+
+# 3. Plot the bands and lines using ggplot2
+ggplot(summary_df_estimates, aes(x = n, y = median_val)) +
+  # Add the ribbon (band) for the empirical range
+  geom_ribbon(aes(ymin = lower_band, ymax = upper_band, fill = estimate_group), alpha = 0.2) +
+  # Add the line for the median value
+  geom_line(aes(color = estimate_group), linewidth = 1) +
+  geom_line(aes(x = n, y = mean_val), linetype = "dashed") +
+  # Use facet_grid to create separate plots for each estimation method and estimate type
+  facet_grid(method ~ estimate_group, scales = "free_y") +
+  labs(
+    y = "Estimated Value",
+    x = paste("n =", paste(dimnames(res.q2.new)$n, collapse = ", ")),
+    title = "Estimation Bias with Empirical 95% Bands",
+    color = "Group",
+    fill = "Group"
+  ) +
+  theme_minimal() +
+  theme(legend.position = "bottom")
+
+
+# 3. Draw Elbow plot 
+# --- 1. Data Preparation: Get mean values for plotting ---
+# Convert the relevant parts of the array to a data.table for efficient calculation.
+library(data.table)
+dt <- as.data.table(as.data.frame.table(res.q2.new[, , paste0("df", 1:4), ], responseName = "value"))
+setnames(dt, c("n", "rep", "Group", "method", "value"))
+
+# Ensure the n column is numeric
+dt[, n := as.numeric(as.character(n))]
+
+# Calculate the median for each n, Group, and method
+summary_dt <- dt[, .(median_val = median(value, na.rm = TRUE)), by = .(n, Group, method)]
+
+# --- 2. Calculation of Consecutive Relative Change ---
+# Sort the data by n within each group to ensure correct lag calculation
+setorder(summary_dt, method, Group, n)
+
+# Calculate the lagged median value and then the relative change
+summary_dt[, prev_median := shift(median_val, type = "lag"), by = .(method, Group)]
+summary_dt[, relative_change := (median_val - prev_median) / median_val]
+
+# Filter out the first row of each group, which has NA for relative change
+relative_change_df <- as.data.frame(summary_dt[!is.na(relative_change)])
+
+# --- 3. Plotting the results ---
+ggplot(relative_change_df, aes(x = n, y = relative_change, color = Group, group = Group)) +
+  geom_line(linewidth = 0.8) +
+  geom_point(size = 2) +
+  facet_grid(. ~ method) +
+  labs(
+    y = "Consecutive Relative Change",
+    x = "Sample Size (n)",
+    title = "Consecutive Relative Change of Estimation Against Sample Size",
+    color = "Median estimate"
+  ) +
+  theme_minimal()
+
+
+
+```
+
+```{r}
+# test if adding dimensions in the same group can help improve estimation 
+# Not neccesary 
+```
+
+## Q4
+
+```{r}
+
+```

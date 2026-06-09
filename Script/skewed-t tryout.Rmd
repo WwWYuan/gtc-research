@@ -1,0 +1,46 @@
+---
+title: "Skewed-t distribution R notebook tryout"
+output: html_notebook
+---
+
+*Italian*
+
+[Skewed-t distribution](https://search.r-project.org/CRAN/refmans/sn/html/dst.html)
+
+dst(x, location=0, scale=1, shape=0, df, log:if the density is given in log)
+
+Scale is about the Kurtosis of the distribution. $\omega > 1$, pile is higher than normal. 
+Alpha is the slant/skewed parameter. $\alpha>0$, mode > median > mean, mode to the right, and negatively skewed.  
+
+$\omega \Omega$
+
+```{r}
+x = seq(-4,4,by=0.1)
+pdf_st <- sn::dst(x=x, xi=0, omega=1, alpha=2, nu=3)
+pdf_st1 <- sn::dst(x=x, xi=0, omega=1, alpha=0, nu=3)
+pdf_n <- stats::dnorm(x, mean = 0, sd=1)
+#plot
+plot(x, pdf_st, type = 'l', col = 'red', lwd = 2)
+lines(x, pdf_st1, col = 'green', lty = 2)
+lines(x, pdf_n, col = 'yellow', lty = 2)
+legend('right',legend = c('skewed-t','st1', 'normal'), col = c('red', 'green', 'yellow'), lty = 1:2, lwd = 2:1)
+```
+
+```{r}
+library(nvmix)
+library(copula)
+
+## setting parameters
+dim = 4
+grouping = c(1,1,2,2)
+rho = 0.7 # correlation for scale matrix
+Sigma <- matrix(rep(rho, dim*dim), nrow=dim) 
+diag(Sigma) <- 1 
+
+a <- 2 
+add1 <- 7
+add2 <- 7
+dof <- c(a, a+add1) # different dof
+n = 1000000 # Sample size
+
+```

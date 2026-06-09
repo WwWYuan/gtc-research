@@ -1,0 +1,108 @@
+---
+title: "Draw plots notebook"
+output: html_notebook
+---
+
+*Insert Chunk* button *Cmd+Option+I*.
+
+```{r Environment setting}
+library(nvmix)
+library(copula)
+library(plot3D)
+library(ggplot2)
+library(MASS) #for fitdistr
+library(lmtest) #for lrtest
+library(FRAPO) #for tdc
+```
+
+### Copula setting: 
+$C^{\rho=0.5}_{\nu_1,\nu_2}$
+
+```{r Read data}
+TDC <- read.csv("Grouped_t_copula/Output/Data/TDC_gt.csv", header = TRUE)
+
+TDC <- TDC[,-1]
+rownames(TDC) = colnames(TDC) <- seq(1,20,by=0.5)
+
+```
+
+### Diff TDC
+
+```{r}
+df <- t(TDC[c('2','5','8','15'),])
+
+plot(rownames(df)[as.numeric(rownames(df))>=2], df[as.numeric(rownames(df))>=2,1], type = "l", col = "blue", ylab = "TDC", xlab = "v2 value", lwd = 1.5,
+     main = '')
+
+# Add other lines
+lines(rownames(df)[as.numeric(rownames(df))<=2], df[as.numeric(rownames(df))<=2,1], col = "blue", lwd = 1.5, lty = 6)
+      # lines(rownames(df), df[,2], col = "red", lwd = 1.5)
+lines(rownames(df)[as.numeric(rownames(df))<=5], df[as.numeric(rownames(df))<=5,2], col = "red", lwd = 1.5, lty = 6)
+lines(rownames(df)[as.numeric(rownames(df))>=5], df[as.numeric(rownames(df))>=5,2], col = "red", lwd = 1.5)
+lines(rownames(df)[as.numeric(rownames(df))<=8], df[as.numeric(rownames(df))<=8,3], col = "green", lwd = 1.5, lty = 6)
+lines(rownames(df)[as.numeric(rownames(df))>=8], df[as.numeric(rownames(df))>=8,3], col = "green", lwd = 1.5)
+lines(rownames(df)[as.numeric(rownames(df))<=15], df[as.numeric(rownames(df))<=15,4], col = "grey", lwd = 1.5, lty = 6)
+lines(rownames(df)[as.numeric(rownames(df))>=15], df[as.numeric(rownames(df))>=15,4], col = "grey", lwd = 1.5)
+max_y <- max(df[,1])
+max_x <- rownames(df)[which.max(df[,1])]
+points(max_x, max_y, pch = 16, col = "blue")  # Point at maximum y-value
+max_y <- max(df[,2])
+max_x <- rownames(df)[which.max(df[,2])]
+points(max_x, max_y, pch = 16, col = "red")
+max_y <- max(df[,3])
+max_x <- rownames(df)[which.max(df[,3])]
+points(max_x, max_y, pch = 16, col = "green") 
+max_y <- max(df[,4])
+max_x <- rownames(df)[which.max(df[,4])]
+points(max_x, max_y, pch = 16, col = "grey") 
+abline(v=2, col="blue",lty=3, lwd=0.5)
+abline(v=5, col="red",lty=3, lwd=0.5)
+abline(v=8, col="green",lty=3, lwd=0.5)
+abline(v=15, col="grey",lty=3, lwd=0.5)
+# Optional legend
+legend("topright", legend = c("v1 = 2", "v1 = 5", "v1 = 8", "v1 = 15"), col = c("blue", "red", "green","grey"), lty = 1.5)
+
+```
+
+Draw TDC vs $\rho$
+
+```{r}
+dim = 2 
+grouping = seq(1,dim)
+dof = list(c(2,2),c(2,5),c(2,8),c(2,15))
+
+rho <- seq(-0.9,0.9,by=0.1)
+
+Lam <- c()
+for (j in seq(length(dof))){
+  df <- dof[[j]]
+  lam <- c()
+  for (i in rho){
+    df <- dof[[j]]
+    
+    tryCatch({
+        lambda <- lambda_gStudent(df = df, scale = i)
+      },
+      error = function(e){
+        cat('df=',df,',rho=',i, "---ERROR :", conditionMessage(e), "\n")
+      })
+    
+    lam <- append(lam,lambda)
+  }
+  Lam <- cbind(Lam, lam)
+
+}
+
+```
+
+```{r}
+plot(rho, Lam[,1], type = "l", col = "blue", ylab = "TDC", xlab = "rho", lwd = 1.5,
+     main = '')
+
+# Add other lines
+lines(rho, Lam[,2], col = "red", lwd = 1.5)
+lines(rho, Lam[,3], col = "green", lwd = 1.5)
+lines(rho, Lam[,4], col = "grey", lwd = 1.5)
+
+legend("topleft", legend = c("v1=2, v2=2", "v1=2, v2=5", 'v1=2, v2=8', 'v1=2, v2=15'), col = c("blue", "red",'green','grey'), lty = 1.5)
+```

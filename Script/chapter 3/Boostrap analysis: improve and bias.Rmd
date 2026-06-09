@@ -1,0 +1,771 @@
+---
+title: "Bootstrap Analysis"
+output: html_document
+date: "2025-09-17"
+---
+
+```{r packages}
+library(nvmix)
+library(copula)
+library(boot)
+```
+
+# 
+
+# Problem: Bootstrap Estimated dofs are smaller than the true value
+
+## Diagnosis: reasons might be
+
+1.  Finite-sample bias of the joint MLE for ν. In small N/high-dim settings the bias can be non-negligible.
+2.  Bootstrap type / resampling problem --- nonparametric bootstrap from only 200 multivariate rows may not represent extreme tail behavior well; parametric bootstrap may behave differently.
+3.  Estimator regularization / implicit shrinkage when fitting jointly --- joint MLE might trade off fits across groups and effectively "shrinks" some ν estimates toward lower values to improve global likelihood. -\>SEE In chapter 3 estimation simultion tests.
+4.  Optimization issues --- optimizer gets stuck in local maxima or uses poor starting values; Hessian ill-conditioned yields biased SEs and unstable estimates. -\> NOT NOW
+5.  Sensitivity to starting values, or joint, groupewise-MLE
+
+```{r Settings}
+dim = 9
+dof = c(2,5,8,15)
+grp = c(1,1,2,2,3,3,4,4,4)
+rho = 0.7
+n = 200
+P <- matrix(rep(rho, dim**2), nrow=dim) 
+diag(P) <- 1 
+
+B = 200
+
+data.boot = readRDS("/Users/wei/Documents/Projects/Grouped_t_copula//Output/Data/Chapter3Bootstrap/2,2,5,5,8,8,15,15,15_B200_n200.rds")
+
+```
+
+## Quick check
+
+**Reason1**: Plot histograms of \\hat\\nu from MC repeated datasets and the nonparametric bootstrap distribution They should be similar if bootstrap is valid.
+
+```{r }
+R <- 200
+est_mat <- matrix(NA, nrow=R, ncol=4)
+for(r in 1:R){
+  dat <- rgStudentcopula(n, groupings = grp, df = dof, scale = P) 
+  fit <- fitgStudentcopula(u = dat, groupings = grp, scale = P, fit.method = "joint-MLE",control = list(maxit=1000), verbose = FALSE)                        # joint MLE
+  est_mat[r,] <- fit$df
+}
+colMeans(est_mat) - dof        # bias vector
+apply(est_mat,2, sd)           # sampling sd
+```
+
+-    **no** bias across independent sims (mean ≈ true), but bootstrap-averages from a single dataset are biased → bootstrap (nonparametric) is distorting or your single sample is atypical.
+
+**Reason1.2**: If there's a big difference, we know the sample size is small so that sample itself is somehow biased.
+
+There are 3 kinds of randomness and bias:
+
+1.  Finite-sample bias
+2.  MLE optimization bias
+3.  BOOTSTRAP bias
+
+I always thought that more data in the same group helps estimation, especially for group with big \\nu. We'll see here, is it really so?
+
+I check Copula1 C1 (2,2,5,5,8,8,15,15,15) with C2 (2,2,5,5,8,8,15). In script *Bootstrap Analysis_draw plot*, I want to see the difference.
+
+```{r}
+data.boot15 = readRDS('/Users/wei/Documents/Projects/Grouped_t_copula/Output/Data/Chapter3Bootstrap/2,2,5,5,8,8,15_B200_n200.rds') # random seed 1009
+data.boot151515 = readRDS('/Users/wei/Documents/Projects/Grouped_t_copula//Output/Data/Chapter3Bootstrap/2,2,5,5,8,8,15,15,15_B200_n200.rds') # random seed 2025
+
+colMeans(data.boot151515$t[,1:4]) - dof   # bias vector
+colMeans(data.boot15$t[,1:4]) - dof 
+apply(data.boot151515$t[,1:4],2, sd)
+apply(data.boot15$t[,1:4],2, sd)
+
+```
+
+-   No overall big difference. -\> If I want to make it clear, need more repeats. And say that no obvious change.
+
+**Reason 2**: parametric bootstrap
+
+```{r}
+# already have orig_fit from data
+# set.seed(1009)
+data <- rgStudentcopula(n, groupings = grp, df = dof, scale = P)
+
+orig_fit <- fitgStudentcopula(u = data, groupings = grp, scale = P, fit.method = "joint-MLE",control = list(maxit=1000), verbose = FALSE)$df
+B <- 50
+
+np_boot <- replicate(B, {
+  idx <- sample(1:N, N, replace=TRUE)
+  dat_b <- data[idx,]
+ fitgStudentcopula(u = dat_b, groupings = grp, scale = P, fit.method = "joint-MLE",control = list(maxit=1000), verbose = FALSE)$df
+})
+
+par_boot <- replicate(B, {
+  orig_fit
+  sim <- rgStudentcopula(N, groupings = grp, df = orig_fit, scale = P)
+  fitgStudentcopula(u = sim, groupings = grp, scale = P, fit.method = "joint-MLE",control = list(maxit=1000), verbose = FALSE)$df
+})
+
+cbind(rowMeans(np_boot), rowMeans(par_boot), orig_fit,dof)
+```
+
+**Reason3**: Test whether joint MLE causes downward estimation
+
+Yes, in group-wise MLE, we see this happening.
+
+**Reason 4**: Check the optimazer and Hessian diagnostics
+
+To detect optimization failure or flat likelihood. So for one data set, check the Hessian matrix, see if the optim() hase maxit warning.
+
+**Do**: Compute cumulative mean & SE plots and histograms, report Bootstrap SE and BCa intervals.
+
+# Analysis plots for Bootstrapped estimates
+
+Data get from script 'Ultra Boot Loop', I have output：
+
+\# Outputs (nested list) \# results[[copula_case]][[N]][[B]][[boot_method]][[optim_method]] contains:
+
+• res: original data, baseline estimate, bootstrap matrix, cumulative means/SDs \#
+
+• cml: summary statistics (mean, median, sd, bias, mse)
+
+```{r}
+copula_settings <- list(
+  list(name = "case1", dof = c(2,5,8,15),   groups = c(1,1,2,2,3,3,4,4,4)),
+  list(name = "case2", dof = c(2,5),        groups = c(1,1,2,2)),
+  list(name = "case3", dof = c(2,15),       groups = c(1,1,2,2)),
+  list(name = "case4", dof = c(2,5,10,30),  groups = c(1,1,2,2,3,3,4,4,4))
+)
+
+
+rho = 0.7
+B_list = c(200)
+N_list = c(200,500,1000)
+R = 100 # repeat time 
+boot_method = c("np", "param")
+optim_method = c("joint","group")
+
+
+results <- readRDS("/Users/wei/Documents/Projects/Grouped_t_copula/Output/Data/Chapter3Bootstrap/nested_Boot_TEST.rds")
+```
+
+## Bootstrap convergence plot:
+
+```{r}
+library(ggplot2)
+library(dplyr)
+library(tidyr)
+
+plot_bootstrap_convergence <- function(res, true_dof, orig_est, N, case, mode, boot_type) {
+  # res$cum_mean and res$cum_sd are matrices [n_groups x B]
+  df_mean <- as.data.frame(t(res$cum_mean))
+  df_sd   <- as.data.frame(t(res$cum_sd))
+  colnames(df_mean) <- paste0("grp", seq_along(true_dof))
+  colnames(df_sd)   <- paste0("grp", seq_along(true_dof))
+  df_mean$b <- df_sd$b <- 1:nrow(df_mean)
+  
+  df_long <- pivot_longer(df_mean, starts_with("grp"), names_to="group", values_to="cum_mean") %>%
+    left_join(pivot_longer(df_sd, starts_with("grp"), names_to="group", values_to="cum_sd"), 
+              by=c("b","group"))
+  
+  # Add true values & orig_est lines
+  true_df <- data.frame(group = paste0("grp", seq_along(true_dof)), true = true_dof, orig = orig_est)
+  
+  ggplot(df_long, aes(x=b, y=cum_mean, color=group)) +
+    geom_line() +
+    geom_ribbon(aes(ymin=cum_mean - 1.96*cum_sd/sqrt(b),
+                    ymax=cum_mean + 1.96*cum_sd/sqrt(b),
+                    fill=group),
+                alpha=0.2, color=NA) +
+    geom_hline(data=true_df, aes(yintercept=true, color=group), linetype="dashed") +
+    geom_hline(data=true_df, aes(yintercept=orig, color=group), linetype="dotted") +
+    labs(title=paste("Bootstrap convergence:", case, "N=", N, "mode=", mode, "boot=", boot_type),
+         x="Bootstrap iteration B", y="Cumulative mean ± SE band") +
+    theme_minimal()
+}
+
+k = 1
+res <- results[[paste0("case",k)]]$N200$B200$np$joint$res
+plot_bootstrap_convergence(res, true_dof=copula_settings[[k]]$dof, orig_est=res$t0, 
+                           N=200, case=paste0('case',k,', '), mode="joint, ", boot_type="np")
+```
+
+## Parametric vs Np Bootstrap
+
+```{r}
+plot_param_vs_np <- function(results_case, N, B, mode, true_dof) {
+  res_np <- results_case[[paste0("N",N)]][[paste0("B",B)]]$np[[mode]]$res
+  res_pm <- results_case[[paste0("N",N)]][[paste0("B",B)]]$param[[mode]]$res
+  
+  df_np <- as.data.frame(res_np$boot_mat)
+  df_pm <- as.data.frame(res_pm$boot_mat)
+  colnames(df_np) <- colnames(df_pm) <- paste0("grp", seq_along(true_dof))
+  
+  df_np$method <- "Nonparametric"
+  df_pm$method <- "Parametric"
+  
+  df_long <- bind_rows(df_np, df_pm) %>%
+    pivot_longer(cols=starts_with("grp"), names_to="group", values_to="estimate")
+  
+  true_df <- data.frame(group=paste0("grp", seq_along(true_dof)), true=true_dof)
+  
+  ggplot(df_long, aes(x=method, y=estimate, fill=method)) +
+    geom_boxplot(alpha=0.6, outlier.size=0.5) +
+    facet_wrap(~group, scales="free") +
+    geom_hline(data=true_df, aes(yintercept=true), color="red", linetype="dashed") +
+    labs(title=paste("Parametric vs Nonparametric Bootstrap (N=",N,", B=",B,", mode=",mode,")"),
+         y="Bootstrap estimates", x="Bootstrap method") +
+    theme_minimal()
+}
+
+k = 1
+plot_param_vs_np(results$case1, N=1000, B=200, mode="joint", true_dof=copula_settings[[k]]$dof)
+```
+
+Parametric bootstrap strongly depends on the first estimation. It reduces again the variation of bootstrapped estimation, but again, if we don't have a rather accurate first estimation it's inviting more chaos.
+
+So if we don't have enough
+
+## Joint vs Group-wise
+
+```{r}
+plot_joint_vs_group <- function(results_case, N, B, boot_type, true_dof) {
+  res_joint <- results_case[[paste0("N",N)]][[paste0("B",B)]][[boot_type]]$joint$res
+  res_group <- results_case[[paste0("N",N)]][[paste0("B",B)]][[boot_type]]$group$res
+  
+  df_joint <- as.data.frame(res_joint$boot_mat)
+  df_group <- as.data.frame(res_group$boot_mat)
+  colnames(df_joint) <- colnames(df_group) <- paste0("grp", seq_along(true_dof))
+  
+  df_joint$mode <- "Joint MLE"
+  df_group$mode <- "Groupwise MLE"
+  
+  df_long <- bind_rows(df_joint, df_group) %>%
+    pivot_longer(cols=starts_with("grp"), names_to="group", values_to="estimate")
+  
+  true_df <- data.frame(group=paste0("grp", seq_along(true_dof)), true=true_dof)
+  
+  ggplot(df_long, aes(x=mode, y=estimate, fill=mode)) +
+    geom_boxplot(alpha=0.6, outlier.size=0.5) +
+    facet_wrap(~group, scales="free") +
+    geom_hline(data=true_df, aes(yintercept=true), color="red", linetype="dashed") +
+    labs(title=paste("Joint vs Groupwise Bootstrap (N=",N,", B=",B,", boot=",boot_type,")"),
+         y="Bootstrap estimates", x="Optimization mode") +
+    theme_minimal()
+}
+k = 4
+plot_joint_vs_group(results$case4, N=200, B=200, boot_type="np", true_dof=copula_settings[[k]]$dof)
+```
+
+```{r}
+compare_shrinkage <- function(results_case, N, B, boot_type, true_dof) {
+  joint_est <- colMeans(results_case[[paste0("N",N)]][[paste0("B",B)]][[boot_type]]$joint$res$boot_mat, na.rm=TRUE)
+  group_est <- colMeans(results_case[[paste0("N",N)]][[paste0("B",B)]][[boot_type]]$group$res$boot_mat, na.rm=TRUE)
+  
+  data.frame(group=1:length(true_dof),
+             true=true_dof,
+             joint_est=joint_est,
+             group_est=group_est,
+             shrinkage = joint_est - group_est)
+}
+
+df_shrink <- compare_shrinkage(results$case4, N=200, B=200, boot_type="np", true_dof=c(2,5,10,30))
+
+ggplot(df_shrink, aes(x=true, y=shrinkage)) +
+  geom_point(size=3, color="steelblue") +
+  geom_hline(yintercept=0, linetype="dashed") +
+  labs(title="Implicit shrinkage in joint estimation (Case 1, N=1000)",
+       x="True degrees of freedom", y="Shrinkage (joint - groupwise)") +
+  theme_minimal()
+```
+
+# Other Experiments
+
+### 95% empirical band
+
+```{r}
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+
+boot_mat <- results$case1[["N200"]][["B200"]]$np$joint$res$boot_mat
+dim(boot_mat)
+# Should be B x p (e.g., 200 x number of df parameters)
+
+# JUST COMPUTE CI
+# ci <- apply(boot_mat, 2, quantile, probs = c(0.025, 0.975), na.rm = TRUE)
+# colnames(ci) <- paste0("df", 1:ncol(boot_mat))
+# ci
+
+# Prepare tidy data
+boot_df <- as.data.frame(boot_mat)
+boot_df <- boot_df %>% 
+  pivot_longer(cols = everything(), names_to = "df", values_to = "estimate")
+
+# Compute CI
+ci_df <- boot_df %>%
+  group_by(df) %>%
+  summarise(
+    lower = quantile(estimate, 0.025, na.rm = TRUE),
+    upper = quantile(estimate, 0.975, na.rm = TRUE),
+    mean = mean(estimate, na.rm = TRUE)
+  )
+
+# Plot
+ggplot(boot_df, aes(x = df, y = estimate)) +
+  geom_violin(fill = "skyblue", alpha = 0.5) +
+  # geom_errorbar(
+  #   data = ci_df,
+  #   aes(ymin = lower, ymax = upper),
+  #   width = 0.2,
+  #   color = "red",
+  #   size = 1.2
+  # ) +
+  geom_point(
+    data = ci_df,
+    aes(y = mean),
+    color = "black",
+    size = 2
+  ) +
+  labs(
+    title = "95% Empirical Confidence Bands (Bootstrap)",
+    subtitle = "Case 1: N = 200, B = 200, Bootstrap = NP, Method = Joint",
+    x = "Degree of Freedom Parameter",
+    y = "Estimated Value"
+  ) +
+  theme_minimal(base_size = 14)
+```
+
+```{r}
+k=1
+res <- results[[paste0("case",k)]][["N500"]][["B200"]]$np$joint$res
+boot_mat <- res$boot_mat
+cum_mean <- res$cum_mean
+cum_sd <- res$cum_sd
+true_dof <- c(2, 5, 8, 15)  # for case1
+
+B <- nrow(boot_mat)
+
+dof = 4
+ci_df <- data.frame(
+  b = 1:B,
+  mean = cum_mean[dof, 1:B],
+  lower = sapply(1:B, function(i) quantile(boot_mat[1:i, dof], 0.025, na.rm = TRUE)),
+  upper = sapply(1:B, function(i) quantile(boot_mat[1:i, dof], 0.975, na.rm = TRUE))
+)
+
+
+
+ggplot(ci_df, aes(x = b)) +
+  geom_ribbon(aes(ymin = lower, ymax = upper), fill = "skyblue", alpha = 0.4) +
+  geom_line(aes(y = mean), color = "blue", size = 1) +
+  geom_hline(yintercept = true_dof[dof], linetype = "dashed", color = "red") +
+  labs(
+    title = "Empirical 95% Confidence Band of Bootstrap Estimation",
+    subtitle = "Case1 | N=200 | B=200 | Boot=np | Method=joint | df1",
+    x = "Number of Bootstrap Samples (B)",
+    y = "Estimated df"
+  ) +
+  theme_minimal(base_size = 14)
+
+
+###############################
+## Plot for all 4 dims together
+library(purrr)
+
+ci_all <- map_dfr(1:ncol(boot_mat), function(j) {
+  data.frame(
+    b = 1:B,
+    df_name = paste0("df", j),
+    mean = cum_mean[j, 1:B],
+    lower = sapply(1:B, function(i) quantile(boot_mat[1:i, j], 0.025, na.rm = TRUE)),
+    upper = sapply(1:B, function(i) quantile(boot_mat[1:i, j], 0.975, na.rm = TRUE))
+  )
+})
+
+
+ggplot(ci_all, aes(x = b, color = df_name, fill = df_name)) +
+  geom_ribbon(aes(ymin = lower, ymax = upper), alpha = 0.2, color = NA) +
+  geom_line(aes(y = mean), size = 1) +
+  geom_hline(aes(yintercept = true_dof[as.numeric(gsub("df", "", df_name))]),
+             linetype = "dashed", color = "black") +
+  labs(title = "Empirical 95% Confidence Bands Across dfs",
+       x = "Bootstrap Replicates (B)",
+       y = "Estimated df") +
+  theme_minimal(base_size = 14)
+```
+
+Not as pretty as "Bootstrap convergence Plot".
+
+95% confidence band make the estimation better.
+
+### BCa estsimator
+
+For case 2,3,4 both very useful, and it is not complicated.
+
+For case1 N=200 doesn't work so well. But for N=500 and N=1000, work perfect.
+
+-   Use 100% bootstrap band.
+
+-   Median is better when I look at it in all 4 cases. Need some discussion and why. resilience to outliner, which occurs often when N is small.
+
+-   BCa is very good except for case1, because dof3 the orig_est is very different from the average. This can happen.
+
+```{r}
+# extract
+k=1
+res    <- results[[paste0("case",k)]][["N1000"]][["B200"]]$np$joint$res
+cml    <- results[[paste0("case",k)]][["N1000"]][["B200"]]$np$joint$cml
+true_dof <- copula_settings[[k]]$dof 
+orig_est   <- res$t0            # original estimate (vector of df1..df4)
+boot   <- res$boot_mat      # B x p matrix (B rows, p params)
+B      <- nrow(boot)
+
+
+# Compute empirical 95% intervals per df parameter
+quant_95 <- t(apply(boot, 2, quantile, probs = c(0.025, 0.975), na.rm = TRUE))
+colnames(quant_95) <- c("lower95", "upper95")
+
+# Compute mean and median of points within the 95% band
+mean_inband <- numeric(ncol(boot))
+median_inband <- numeric(ncol(boot))
+
+for (i in seq_len(ncol(boot))) {
+  x <- boot[, i]
+  x_inband <- x[x >= quant_95[i, 1] & x <= quant_95[i, 2]]
+  mean_inband[i] <- mean(x_inband, na.rm = TRUE)
+  median_inband[i] <- median(x_inband, na.rm = TRUE)
+}
+
+# Compute bias and bias-corrected estimates
+bias_est <- cml$mean_boot - orig_est
+bias_corrected <- orig_est - bias_est   # = 2*orig_est - mean_boot
+# bias and bias-corrected estimate
+bias_est <- mean_boot - orig
+bc_est   <- orig - bias_est          # same as 2*orig - mean_boot
+
+# Assemble a table
+comparison_table <- data.frame(
+  Parameter = paste0("df", seq_along(orig_est)),
+  # True_dof = true_dof,
+  # Orig_Est = orig_est,
+  Mean_Boot = cml$mean_boot,
+  Median_Boot = cml$median_boot,
+  Mean_in95 = mean_inband,
+  Median_in95 = median_inband,
+  # Lower95 = quant_95[,1],
+  # Upper95 = quant_95[,2],
+  # Bias = bias_est,
+  Bias_Corrected = bias_corrected
+)
+
+print(comparison_table, digits = 4)
+
+# If I want to save it 
+# results$case1[["N200"]][["B200"]]$np$joint$cml$comparison <- comparison_table
+# results$case1[["N200"]][["B200"]]$np$joint$cml$bias_corrected <- bias_corrected
+# saveRDS(results, "/Users/wei/Documents/Projects/Grouped_t_copula/Output/Data/Chapter3Bootstrap/nested_Boot_TEST_withBias.rds")
+```
+
+So we need to draw plot with 100% band, mean_BOOT, median_boot, bias_corrected, true_dof.
+
+Median and bias_corrected are both fine. Leave it here.
+
+I need to make another Ultra loop for case 1. see if it has something to do with the initial dataset. -\> DOING.
+
+# Final drawing for text
+
+Bootstrap convergence plot here with confidence band is messy here. I draw a violin plot for it, showing the mean, median, true and
+
+```{r}
+{r}
+# seed 2025+i New
+results2 = readRDS("/Users/wei/Documents/Projects/Grouped_t_copula//Output/Data/Chapter3Bootstrap/2,5,8,15_Newseed_Test.rds")
+
+# seed 1009+i
+results1 <- readRDS("/Users/wei/Documents/Projects/Grouped_t_copula/Output/Data/Chapter3Bootstrap/nested_Boot_TEST.rds")
+```
+
+```{r}
+# Extract the relevant data
+k = 1
+res_case <- results[[paste0("case",k)]][["N500"]][["B200"]]$np$joint$res
+cml_case <- results[[paste0("case",k)]][["N500"]][["B200"]]$np$joint$cml
+
+boot_mat <- res_case$boot_mat     # 200 x 4
+orig_est <- res_case$t0           # original estimate
+true_dof <- copula_settings[[1]]$dof 
+
+B <- nrow(boot_mat)
+p <- ncol(boot_mat)  # number of df parameters
+
+
+# Create a tidy dataframe with ribbon info
+ci_all <- map_dfr(1:p, function(j) {
+  data.frame(
+    b = 1:B,
+    df_name = paste0("df", j),
+    mean = apply(boot_mat[1:B, j, drop = FALSE], 2, mean),  # running mean
+    lower = sapply(1:B, function(i) quantile(boot_mat[1:i, j], 0.025, na.rm=TRUE)),
+    upper = sapply(1:B, function(i) quantile(boot_mat[1:i, j], 0.975, na.rm=TRUE))
+  )
+})
+
+# Bias-corrected estimates
+bias_corrected <- 2*orig_est - cml_case$mean_boot
+
+lines_df <- data.frame(
+  df_name = rep(paste0("df", 1:p), each = 4),
+  line_type = rep(c("True", "Mean", "Median", "BiasCorrected"), times = p),
+  y = c(rbind(true_dof, cml_case$mean_boot, cml_case$median_boot, bias_corrected))
+)
+
+
+
+ggplot(ci_all, aes(x = b, color = df_name, fill = df_name)) +
+  geom_ribbon(aes(ymin = lower, ymax = upper), alpha = 0.2, color = NA) +
+  geom_line(aes(y = mean), size = 1) +
+  # geom_hline(data = lines_df, aes(yintercept = y, linetype = line_type, color = df_name), size = 0.8) +
+  labs(
+    title = "Empirical 95% Confidence Band of Bootstrap Estimates (Case1, N=200, np, joint)",
+    x = "Number of Bootstrap Replicates (B)",
+    y = "Estimated df"
+  ) +
+  theme_minimal(base_size = 14) +
+  scale_color_brewer(palette = "Set1") +
+  scale_fill_brewer(palette = "Set1") +
+  scale_linetype_manual(values = c("True"="dashed","Mean"="solid","Median"="dotted","BiasCorrected"="dotdash"))
+```
+
+Too messy, I make a violin plot.
+
+Also, the value of mean/ median / BCa is wrong, cuz it uses cml_case.
+
+```{r}
+# Extract results
+k = 1
+res_case <- results2[[paste0("case",k)]][["N200"]][["B200"]]$np$joint$res
+cml_case <- results2[[paste0("case",k)]][["N200"]][["B200"]]$np$joint$cml
+
+B = 200
+set.seed(123)  # optional, for reproducibility
+numbers <- sample(1:200, B, replace = FALSE)
+
+boot_mat <- res_case$boot_mat[numbers,]
+true_dof <- copula_settings[[k]]$dof
+orig_est <- res_case$t0
+bias_corrected <- 2 * orig_est - colMeans(boot_mat)
+
+df_violin <- as.data.frame(boot_mat)
+colnames(df_violin) <- paste0("df", 1:4)
+
+# Long format for ggplot
+df_long <- df_violin %>%
+  pivot_longer(cols = everything(),
+               names_to = "Parameter",
+               values_to = "Estimate")
+ref_lines <- data.frame(
+  Parameter = rep(paste0("df", 1:4), each = 4),
+  Type = rep(c("True", "Mean", "Median", "BiasCorrected"), times = 4),
+  Value = c(rbind(true_dof,
+                  colMeans(boot_mat),
+                  apply(boot_mat, 2, median),
+                  bias_corrected))
+)
+
+
+ggplot(df_long, aes(x = Parameter, y = Estimate, fill = Parameter)) +
+  geom_violin(trim = TRUE, alpha = 0.5, color = "black") +
+  geom_point(data = ref_lines,
+             aes(y = Value, shape = Type, color = Type),
+             size = 3, position = position_nudge(x = 0.15)) +
+  scale_shape_manual(values = c(
+    "True" = 16,          # solid circle
+    "Mean" = 17,          # triangle
+    "Median" = 15,        # square
+    "BiasCorrected" = 18  # diamond
+  )) +
+  scale_color_manual(values = c(
+    "True" = "red",
+    "Mean" = "blue",
+    "Median" = "darkgreen",
+    "BiasCorrected" = "purple"
+  )) +
+  labs(
+    title = "Bootstrap Distribution of Estimated grouped-t copula (N=1000, B=200, np, joint)",
+    x = "Degrees of Freedom Parameter",
+    y = "Estimated Value"
+  ) +
+  theme_minimal(base_size = 14) +
+  theme(legend.position = "top")
+```
+
+```{r}
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+library(patchwork)
+
+k <- 1
+res_case <- results2[[paste0("case", k)]][["N500"]][["B200"]]$np$joint$res
+true_dof <- copula_settings[[k]]$dof
+orig_est <- res_case$t0
+
+# Define bootstrap sizes
+B_values <- c(50, 100, 200)
+
+# Prepare combined data for all B
+all_df_long <- lapply(B_values, function(B) {
+  set.seed(123)
+  idx <- sample(1:200, B, replace = FALSE)
+  boot_mat <- res_case$boot_mat[idx, ]
+  bias_corrected <- 2 * orig_est - colMeans(boot_mat)
+
+  df_violin <- as.data.frame(boot_mat)
+  colnames(df_violin) <- paste0("df", 1:4)
+
+  df_long <- df_violin %>%
+    pivot_longer(cols = everything(),
+                 names_to = "Parameter",
+                 values_to = "Estimate") %>%
+    mutate(B_label = paste0("B = ", B))
+
+  ref_lines <- data.frame(
+    Parameter = rep(paste0("df", 1:4), each = 4),
+    Type = rep(c("True", "Mean", "Median", "BiasCorrected"), times = 4),
+    Value = c(rbind(
+      true_dof,
+      colMeans(boot_mat),
+      apply(boot_mat, 2, median),
+      bias_corrected
+    )),
+    B_label = paste0("B = ", B)
+  )
+
+  list(df_long = df_long, ref_lines = ref_lines)
+})
+
+# Combine all data
+df_long_all <- bind_rows(lapply(all_df_long, `[[`, "df_long"))
+ref_lines_all <- bind_rows(lapply(all_df_long, `[[`, "ref_lines"))
+
+# ---- Plot ----
+ggplot(df_long_all, aes(x = Parameter, y = Estimate, fill = Parameter)) +
+  geom_violin(trim = TRUE, alpha = 0.5, color = "black") +
+  geom_point(
+    data = ref_lines_all,
+    aes(y = Value, shape = Type, color = Type),
+    size = 3,
+    position = position_nudge(x = 0.15)
+  ) +
+  scale_shape_manual(values = c(
+    "True" = 16,
+    "Mean" = 17,
+    "Median" = 15,
+    "BiasCorrected" = 18
+  )) +
+  scale_color_manual(values = c(
+    "True" = "red",
+    "Mean" = "blue",
+    "Median" = "darkgreen",
+    "BiasCorrected" = "purple"
+  )) +
+  facet_wrap(~B_label, ncol = 3) +
+  labs(
+    title = "Bootstrap Distribution of Estimated dof (N=200, np, joint)",
+    subtitle = "Comparison across bootstrap sizes (B)",
+    x = "Degrees of Freedom Parameter",
+    y = "Estimated Value"
+  ) +
+  theme_minimal(base_size = 14) +
+  theme(legend.position = "top")
+```
+
+```{r}
+k = 1
+res_case <- results1[[paste0("case",k)]][["N500"]][["B200"]]$np$joint$res
+cml_case <- results1[[paste0("case",k)]][["N500"]][["B200"]]$np$joint$cml
+
+boot_mat <- res_case$boot_mat
+true_dof <- copula_settings[[k]]$dof
+orig_est <- res_case$t0
+
+B <- nrow(boot_mat)
+df_names <- paste0("dof", 1:length(true_dof))
+
+# Initialize storage
+stats_list <- vector("list", length(true_dof))
+names(stats_list) <- df_names
+
+for (j in seq_along(true_dof)) {
+  x <- boot_mat[, j]
+  true_val <- true_dof[j]
+  
+  stats_df <- data.frame(
+    B      = 1:B,
+    Mean   = sapply(1:B, function(b) mean(x[1:b], na.rm = TRUE)),
+    Median = sapply(1:B, function(b) median(x[1:b], na.rm = TRUE)),
+    SD     = sapply(1:B, function(b) sd(x[1:b], na.rm = TRUE)),
+    MSE    = sapply(1:B, function(b) mean((x[1:b] - true_val)^2, na.rm = TRUE)),
+    # Bias_Median   = sapply(1:B, function(b) median(x[1:b] - true_val)),
+    Bias   = sapply(1:B, function(b) mean(x[1:b] - true_val))
+  )
+  
+  # Compute BCa estimator for full sample
+  stats_df$BCa <- 2 * orig_est[j] - stats_df$Mean
+  
+  stats_list[[j]] <- stats_df
+}
+
+plot_df <- bind_rows(lapply(seq_along(stats_list), function(i) {
+  stats_list[[i]] %>%
+    mutate(Parameter = df_names[i])
+}))
+
+ggplot(plot_df, aes(x = B)) +
+  geom_line(aes(y = Mean, color = "Mean"), linewidth = 1) +
+  geom_line(aes(y = Median, color = "Median"), linewidth = 1, linetype = "dashed") +
+  # geom_line(aes(y = Bias + true_dof[as.numeric(sub("df", "", Parameter))],
+  # color = "Bias-corrected Mean"), linewidth = 0.9, linetype = "dotdash") +
+  geom_line(aes(y = BCa, color = "BCa"), linewidth = 1.2) +
+  geom_line(aes(y = true_dof[as.numeric(sub("df", "", Parameter))],
+                color = "True"), linewidth = 1, linetype = "solid") +
+  # geom_line(aes(y = MSE, color = "MSE"), linewidth = 0.8, linetype = "dotted") +
+  facet_wrap(~Parameter, scales = "free_y", ncol = 2) +
+  scale_color_manual(values = c(
+    "True" = "red",
+    "Mean" = "blue",
+    "Median" = "darkgreen",
+    # "Bias-corrected Mean" = "orange",
+    "BCa" = "purple",
+    "MSE" = "black"
+  )) +
+  labs(
+    title = "Bootstrap Convergence of df Estimates (Case1, N=200, np, joint)",
+    x = "Number of Bootstrap Samples (B)",
+    y = "Estimator / Statistic Value",
+    color = "Statistic"
+  ) +
+  theme_minimal(base_size = 14) +
+  theme(legend.position = "bottom")
+
+
+##### another plot 
+true_vals <- data.frame(
+  Parameter = paste0("dof", 1:4),
+  True = true_dof
+)
+
+plot_df %>%
+  pivot_longer(cols = c(MSE, SD, Bias),
+               names_to = "Metric", values_to = "Value") %>%
+  ggplot(aes(x = B, y = Value, color = Metric)) +
+  geom_line(linewidth = 1) +
+  geom_hline(
+    yintercept = 0,
+    aes(yintercept = True),
+    color = "black",
+    linetype = "dashed",
+    linewidth = 0.8
+  ) +
+  facet_wrap(~Parameter, scales = "free_y", ncol = 2) +
+  labs(title = "Analysis of Bootstrap Mean Statistic vs. B",
+       x = "Bootstrap Sample Size (B)", y = "Metric Value") +
+  theme_minimal(base_size = 14)
+```

@@ -1,0 +1,1027 @@
+\chapter{ Group selection method}
+\label{chapter:Group selection method}
+\textcolor{blue}{Revise this introduction in the end!}
+To have a certain kind of group of variables, is basically to first quantify the distance of the variables, and then put the close ones together as a group. 
+
+Based on different approach to define similarites,  Method 1 sees the pre-estimated dof (with wrong group structure) as distance, and Method 3 utilizes transformed asymmetry ratio as a measure of distance between pair-wise variables. In the process, bootstrap method is used to enhance the performance of our estimation. 
+Then, both of them uses hierarchical clustering to construct the group structure. In the end, we choose the best number of group according to some criterion.   
+
+In this Chapter,  we'll introduce hierarchical clustering first, explaining how it work and why we choose it. Then, introduce Method 1\cite{brin2018unsupervised}, 2 and 3, with algorithms and examples to show how it works.  In the end, we'll discuss the sensitivity and stability of these 3 methods. 
+
+\section{Agglomerative clustering and problem setting}
+
+Among the common unsupervised clustering method like k-means, KNN and others, hierarchical clustering is chosen for our case, because it is natural and intuitive, visualized through dendrograms, not only provide a structural overview of variable relationships but also allow flexibility for combination of human decision-making. 
+Instead of determining the group number ahead, hierarchical clustering allows flexible number of group choice by providing  a structure of variables. 
+
+We'll first introduce hierarchical clustering method in Section \ref{ch: Hierarchical clustering}: agglomerative and divisive clustering. Explain the algorithm (especially agglomerative), advantages and potential limitation. Then 
+In Section \ref{ch: Problem setting and metrics} we'll reframe our problem into this setting. Explain choices in agglomerative clustering in detail,    like distance metric, linkage criterion, and the number of groups. They are commonly used in the 2 methods, therefore is explained firstly. 
+
+
+
+
+\subsection{Hierarchical clustering}
+\label{ch: Hierarchical clustering}
+In this section we'll introduce how hierarchical clustering works. From the basic work flow,  the key points/metrics in the concept, pros and cons. 
+
+\subsubsection{Basic idea and flow chart}
+Hierarchical clustering is a basic cluster method, building a hierarchy of variables by successively merging or splitting data points based on their similarity. 
+This technique is particularly useful when the number of clusters is not predefined, allowing users to explore data structure at multiple levels.  
+
+There are two main ways of constructing such hierarchical structure: agglomerative and divisive. Agglomerative clustering is a bottom-up approach, assuming each variable is in its own cluster first, and gradually merge them  together. Whereas divisive is a top-down approach which  first considers all points as one cluster and then split them recursively.
+
+In order to measure the point-to-point distance and inter-cluster distance, we'll choose a \textbf{distance metric} and \textbf{linkage criteria} ahead. The most commonly used distance metric is Euclidean distance, and the distance between point $\mathbf{x}, \mathbf{y}$ is $d(\mathbf{x}, \mathbf{y})$, and the distance of  cluster $C_1$ and $C_2$ is calculated by linkage criteria , noted as $d(C_1, C_2)$. 
+In the end, we can draw a tree plot based on the distances,  which only has 2 branches on the same node, and it is called \textbf{dendrogram}. The sooner two items merge together, the closer they are. And the length of  line represents the relative distance between the items, the shorter then line is, the closer they are. We can see the relatively kinness of variables intuitives by it. An example is dendrogram is Plot \ref{fig:Hierarchical cluster} . 
+
+
+The steps of both approaches are presented on simple example below.  
+
+If we have a dataset of 9 points, set S=(A, B, C, D, E ,F, G, H, I), the key steps of agglomerative clustering are as follows: 
+\begin{enumerate}
+\item Choose a proper distance metric and  linkage criteria that suites the model best. 
+\item Consider every point as a separate cluster, that is ((A), (B), (C), (D), (E) ,(F), (G), (H), (I)), calculate the pairwise distance of points, and form a distance matrix of the set. 
+\item Merge the closest clusters, for example here we first merge cluster (A) and (B) into cluster (A, B). Now we have a set of 9 clusters S' = ((A,B),(C), (D), (E) ,(F), (G), (H), (I)). 
+\item Update the distance matrix by updating recalculating the distance between each cluster (we still use distance metric for single element cluster, for clusters with more than one element, we use the linkage criterion).  
+\item Repeat step 3 and 4 until every point are in the same cluster, that is S = (A, B, C, D, E, F, G, H, I). 
+\item Draw dendrogram plot based on the order of merging and the distances we calculated between clusters.
+
+
+\end{enumerate}
+
+And for the divisive clustering, key steps are:
+\begin{enumerate}
+\item Choose a proper distance metric and  linkage criteria.
+\item Consider all the points are from the same cluster, that is we have one big cluster S = ((A, B, C, D, E, F, G, H, I)).
+\item Split the cluster into two dissimilar or heterogeneous clusters by k-means or other criteria. For instance now we have S'=((A, B, C), ( D, E, F, G, H, I)). 
+\item Choose the guest cluster now to split into two clusters. For example we choose the second one here. 
+\item Repeat step 3 and 4 until every point are in the same cluster, that is ((A), (B), (C), (D), (E) ,(F), (G), (H), (I)). 
+\item Draw dendrogram plot based on the order of splitting the clusters.
+\end{enumerate}
+
+ Fig \ref{fig:Hierarchical cluster} is an illustration of hierarchical clustering. Agglomeratively, we  merge groups; divisively, the big cluster with all variables are divided layer by layer. 
+
+In this thesis, agglomerative hierarchical clustering is mainly used, 
+hence we'll limit the discussion to it in the following sections.  
+
+\begin{figure}[htp!]
+\centering
+    \includegraphics[width=0.75\textwidth]{figures/chapter4-group selection/Gemini_Generated_agglomerative_vs_devisive.png}
+    \caption{ Illustration of hierarchical clustering method: agglomerative and divisive.}
+\label{fig:Hierarchical cluster}
+\end{figure}
+
+The choice of distance metric as well as linkage criterion can have impact on the result of the clustering, where distance metric decides point-wise similarity, whereas the linkage criterion influences the shape of the clusters. 
+We have multiple choices for distance metric, some common choices are Euclidean distance, Canbarra, Manhattan distance, Minkowski distance and so on. For the linkage criterion, we also have a lot of well-established criterion like single linkage, complete linkage and Ward's method, which are at our disposal according to the nature of our problem. The definition and choice of these are discussed thoroughly later in section \ref{ch: Problem setting and metrics}. 
+
+Based on the dendrogram we can decide where to cut the tree and have the final group structure. Luckily hierarchical clustering gives us this freedom of choice but also it is a decision left for us. Criterion to choose best model are introduced  in our problem setting section \ref{ch: Problem setting and metrics}. 
+
+\subsubsection{Advantages and disadvanteges}
+Compared to other common clustering methods, hierarchy clustering is that it is \textbf{intuitive and straightforward}, as we can see the step by step merge/division of variables. With tree-like dendrogram, it's easy to understand the structure even for a people who don't understand the mechanism. Beyond, it's very \textbf{flexible} when deciding the number of groups. For methods like KNN, the number of groups is pre-determined before clustering, and it needs to exhaust all the possibilities to attain the optimal $K^*$. But with the dendrogram, researchers can cut the tree wherever they want. 
+
+However, this flexibility comes with \textbf{computational complexity}: its quadratic time complexity $ O(N^2)$ makes it less suitable for large datasets, whereas $ O(nd+kn)$ for kNN with specific number of group k (Luckily our research is targeting on datasets with small N). 
+Another drawback is the \textbf{irreversibility} of dendrogram: the merges/divisions made earlier stages are irreversible, which can lead to less optimal final result. 
+
+
+\subsection{Problem setting and clustering metrics}
+\label{ch: Problem setting and metrics}
+
+To apply agglomerative clustering on our goal, I rephrase the clustering problem in grouped-t copula setting. And discuss some important criterion choices in agglomerative clustering. 
+
+Assume we have a dataset $\textit{D}$, $|\textit{D}|=$ N, drawn from a d-dimensional grouped-t copula $C^{gt}_{\nu, \Sigma}$ , where $\Sigma_{d*d}$ is a semi-positive definite scale matrix of this copula, $\boldsymbol{\nu} = (\nu_1,..., \nu_1, \nu_2,\dots, \nu_m)$  is the degrees of freedom of the copula (if $\nu_i$ and $\nu_j$  are from the same group, then $\nu_i = \nu_j$, $i,j \in \{1, \dots, d\}$). 
+The problem is to estimate $\boldsymbol{\nu}$ directly from dataset $\textit{D}$. 
+
+
+Define\textbf{ group structure} $S$ as a d-dimensional vetor.  $\mathbf{S}= (1,...,1,2,\dots,2,\dots K)$ is the same as subnote of W in construction of grouped-t copula \ref{eq: construction gt}. 
+It represents how the variables are weaved together.  m is the number of groups, $K\leq d$ ;    variable i belongs to group $S[i]$ . If  $\mathbf{S} = 1:d$, each variable is in a different group. If $S[1] = S[2] = \dots = S[d] =1$, this copula has only one group hence is a t copula.  
+Based on $S$, we're able to re-estimate dof more accurate, have $\hat{\boldsymbol{\nu}}^* = (\hat{\nu_1}^*,..., \hat{\nu_1}^*, \hat{\nu_2}^*,\dots, \hat{\nu_K}^*)$ . 
+
+These are three distinct layers conceptually in our problem:
+\begin{itemize}
+\item Recovering S
+    \item Choosing K
+    \item Estimating $\boldsymbol{\nu}$ given S
+
+\end{itemize}
+
+
+
+Now we'll discuss the choices of distance metric, linkage criteria and the number of groups K in detail. 
+
+
+This notation forces the variables to be reordered in X. 
+Why not $X=(X_1,.X_2, ...,X_n) $, G={1,..K}- groups
+Group structure S(i)=G(j) - Variable $X_i $ belongs to group G(j)
+G={1} there is only one group then S(i)=1 for all i and the copula is the Student -t copula. 
+Now estimation of $\nu^*$ also does not need to be ordered. 
+$\nu^*_i  =  \nu^*_{G(j)} $. 
+
+\rule{\linewidth}{0.2mm}
+% \vfill
+\vspace{3mm}
+
+
+\textbf{Distance metric}
+\subsubsection{\textcolor{white}{Distance metric}}
+ To compute the point-to-point distance, we need a distance metric. This distance is used when the cluster only contains one element. 
+ 
+ The most commonly-used distance metric is the Euclidean, other than that, different types of distances can be chosen depending on the type of observations. 
+ For example, cosine distance calculates the cosine angle of 2 vetors, focusing on angular difference and ignores the magnitude. Therfore, it is widely used on some physical scenario. 
+ Minkowski distance is a generalized distance in $L^p$ space, which is useful in real analysis. 
+
+ In our problem, we'll look into Euclidean distance, Manhattan distance and Canberra distance. These three distance metrics are defined and explained in the following Table \ref{tab:distance_metrics}. 
+Assume  $(\mathbf{x},\mathbf{y})$ are two d-dimensional observations 
+from the sample, then:
+\begin{table}[htp!]
+\centering
+\resizebox{\textwidth}{!}{
+\begin{tabular}{|l|l|p{6cm}|}
+\hline
+\textbf{Distance Name} & \textbf{Mathematical Representation} & \textbf{Highlight} \\ \hline
+Euclidean Distance & 
+$d(\mathbf{x}, \mathbf{y}) = \sqrt{\sum_{i=1}^d (x_i - y_i)^2}$ & 
+Measures straight-line distance; sensitive to scale. \\ \hline
+
+Manhattan Distance & 
+$d(\mathbf{x}, \mathbf{y}) = \sum_{i=1}^d |x_i - y_i|$ & 
+Measures "city block" distance; less sensitive to outliers. \\ \hline
+
+Canberra Distance & 
+$d(\mathbf{x}, \mathbf{y}) = \sum_{i=1}^d \frac{|x_i - y_i|}{|x_i| + |y_i|}$ & 
+Gives higher importance to smaller values; sensitive near zero. \\ \hline
+
+\end{tabular}
+}
+\caption{ Distance metrics for our experiment}
+\label{tab:distance_metrics}
+\end{table}
+
+In them we notice that Canberra distance is a special one, it is more sensitive for smaller numbers. For example, if $|x_i - y_i|=0.1 $ for all $i \in (1,\cdots, d)$, under Euclidean space $|\mathbf{x}-\mathbf{y}|_{Euclidean} = \sqrt{0.01d}$ for all $\mathbf{x}, \mathbf{y} \in [0,1]$. However $|\mathbf{x}- \mathbf{y}|_{Canb}$ is more sensitive to smaller points, for example, if
+$0 <\mathbf{x}, \mathbf{y} < 1/2$ then $d_{canb} > 0.1d$. If $1/2<\mathbf{x}, \mathbf{y}<1 $, we have  $d'_{canb} < 0.1d$. 
+
+This character coincides with the property of dof of GTC:  when dof is small,  the value of copula is more sensitive to the change of $\mathbf{\nu}$.  On the contrary, when dof is bigger, for example $\mathbf{\nu} > 30$,  the increase of dof does not influence the distribution of GTC so much anymore. And this is the reason paper \cite{brin2018unsupervised} chose this metric in their computation. 
+
+These three potential distances are used and evaluated in the following chapter. 
+
+% To have a look at this distance clearer, a plot is made to demonstate how Canberra distance looks like for independent sample of rv $X_1\text{ and } X_2$, where $X_1 \sim N(u_1, 1),X_2 \sim N(u_2, 1) $, and sample size is 1000 .  In this plot\ref{fig:Canberra dist}, x-axis is the changing value of $u_1$, and y-axis representing $u_2$, z-axis is the corresponding Canberra distance. 
+% \begin{figure}[htp!]
+% \centering
+%     \includegraphics[width=0.6\textwidth]{figures/Canberra metric.png}
+%     \caption{ Illustration of Canberra distance between random samples from $N(u_1,1)$ and $N(u_2,1)$.}
+% \label{fig:Canberra dist}
+% \end{figure}
+% From the plot, we can clearly see that the distance when $u_1, u_2$ are small is bigger than when they're big. Also, for a fixed $u_2$, we could observe that the Canberra distance's changing rate along $u_1$ is declining, which is also what we could like to see for the distance estimation of dof. 
+
+
+\rule{\linewidth}{0.2mm}
+% \vfill
+\vspace{3mm}
+
+
+\textbf{Linkage criterion}
+    \subsubsection{\textcolor{white}{Linkage criterion}}
+When a cluster contains more than one element, we need another way to measure the distance between clusters. Here comes the linkage criteria. Like the distance metric, we can define or choose this criteria according to the nature of our dataset. And among the common linkage criterion, we choose the following 3 as candidates to serve our purpose. 
+
+Assume  $(C_1,C_2)$ are two clusters, and at least one cluster contains more than one element, that is $|C_i| \geq 2$ . Then:
+
+\begin{table}[htp!]
+\centering
+\resizebox{\textwidth}{!}{
+\begin{tabular}{|l|l|p{6cm}|}
+\hline
+\textbf{Linkage Criterion} & \textbf{Mathematical Representation} & \textbf{Highlight} \\ \hline
+% Single Linkage & 
+% $d(C_1, C_2) = \min_{\mathbf{x} \in C_1, \mathbf{y} \in C_2} d(\mathbf{x}, \mathbf{y})$ & 
+% Merges clusters based on the shortest distance; can form chain-like clusters. \\ \hline
+
+Complete Linkage & 
+$d(C_1, C_2) = \max_{\mathbf{x} \in C_1, \mathbf{y} \in C_2} d(\mathbf{x}, \mathbf{y})$ & 
+Merges clusters based on the farthest distance; produces compact clusters. \\ \hline
+
+Average Linkage & 
+$d(C_1, C_2) = \frac{1}{|C_1| |C_2|} \sum_{\mathbf{x} \in C_1} \sum_{\mathbf{y} \in C_2} d(\mathbf{x}, \mathbf{y})$ & 
+Uses the average pairwise distance; balances compactness and chaining. \\ \hline
+
+% Centroid Linkage & 
+% $d(C_1, C_2) = d(\mathbf{m}_1, \mathbf{m}_2)$, where \( \mathbf{m}_i \) is the centroid of \( C_i \) & 
+% Measures distance between centroids; 
+% efficient for spherical clusters. \\ \hline
+
+Ward’s Method & 
+$d(C_1, C_2) = \Delta E$& 
+Minimizes increase in total variance;  ideal for compact clusters.\\ \hline
+
+\end{tabular}
+}
+\caption{ Linkage criteria  for our experiment}
+\label{tab:linkage_criteria}
+\end{table}
+For Ward linkage criterion: 
+\[
+\Delta( C_1, C_2 )=\sum_{x_i \in C_1 \cup C_2} | | \overrightarrow{x_{i}}-\overrightarrow{m}_{C_1 \cup C_2} | |^{2}-\sum_{i \in C_1} | | \overrightarrow{x_{i}}-\overrightarrow{m}_{C_1} | |^{2}-\sum_{i \in C_2} | | \overrightarrow{x_{i}}-\overrightarrow{m}_{C_2} | |^{2}=\frac{|C_1||C_2|} {|C_1|+|C_2|} | | \overrightarrow{m}_{C_1}-\overrightarrow{m}_{C_2} | |^{2}
+\]
+where:
+\begin{itemize}
+    \item $m_{C_i}, i =(1,2)$ are the centroids (means) of clusters $C_1, C_2$ respectively;
+    \item $C_1 \cup C_2 $ is the new merged cluster;
+    \item $|C_1|$ and $|C_2|$ are the sizes (number of points) of clusters$ C_1 $and$ C_2$;
+    \item $||\cdot||$ is the Euclidean distance. 
+\end{itemize}
+
+In short, complete linkage is measuring the biggest distance of points in different clusters. It is simple but very sensitive to outliers. 
+Average linkage calculates the average distance of every pair of points from different clusters. 
+Ward's method utilizes the centroids, and try to minimize the increase of  variation if the 2 clusters are merged. If 2 clusters are identical, then the increase of variation is 0. 
+Because of the utilization of centroid, it is suitable for compact clusters. 
+But it is also computationally intensive for large datasets, as it involves recomputing centroids and variances at each step. 
+
+\rule{\linewidth}{0.2mm}
+% \vfill
+\vspace{3mm}
+
+
+\textbf{Number of groups}
+
+\subsubsection{\textcolor{white}{Number of groups}}
+To determine the number of groups (K), some utilize the innate property of data \cite{daul2003grouped}: the geology partition of the variables; some turn to expert opinion: consult an expert and deciede. 
+The first paper\cite{brin2018unsupervised} tried to obtain K from data proposed the Ball-Hall Index without giving a specific reason.  
+Other than these, all the existing materials require the number of groups in advance, even for the estimation package, K, as well as the group structure S are necessities. 
+
+In hierarchical clustering, the number of groups (K) is usually decided by how good the model with parameter k fits the original sample. 
+What people usually do is to compute a  goodness of fit criteria (loss) for all K choice (from 1 to d), then choose the K that minimizes loss. 
+
+Therefore, K depends largely on the criteria choice and on the data we have. 
+Different criterion measure loss in different ways: some penalize over-fitting, some aim to minimize sum of square. We need to choose the best criteria according to our problem. 
+Besides, randomness in sample and sample size also influence the choice of K. 
+If we only have a small size dataset, the original number of group might not be in favor of most statistical measures. 
+
+Following we'll introduce some criterion we tested: 
+
+
+
+\begin{enumerate}
+    \item  \textbf{WCSS-based metrics:}  
+WCSS is the short for \textbf{ within-cluster sum of squares}. 
+To put it formally, for each choice of $K$ (number of groups), we denote $n_{k}$ the cardinal of group $k$ . $C_{k}$ is the set of data points that blongs to group k. We denote the centroid of the $k^{th}$ group by $\boldsymbol{\mu}^{( k )}$, and its coordinate is $\boldsymbol{\mu}^{( k )} = \frac{1} {n_{k}} \sum_{x \in C_{k}} x $ .
+\[
+WCSS^K = \sum_{k=1}^K \sum_{x \in I_{k}} ||\mathbf{x}-\mathbf{\mu}^{(k)} ||^2
+\]
+\textbf{Ball-Hall Index} is an adjustment of WCSS, instead of summing up all the in-cluster sum of squares, it computes the average of  in-cluster distance. It is used in paper \cite{brin2018unsupervised}. Following is the definition \cite{desgraupes2013clustering}: 
+$$
+I_{B H}^{K}=\frac{1} {K} \sum_{k=1}^{K} \frac{1} {n_{k}} \sum_{i \in I_{K}} \| \mathbf{x}_i-\mu^{( k )} \|^2
+$$
+These two metrics are using the same logic to measure goodness of model -- the compactness of every cluster. 
+Generally they have the same trend on the same dataset.  When the clusters all have the same size ($n_k = N/K$), $\frac{1}{N}WCSS^{K} = I_{BK}^K $. 
+
+Difference is that WCSS is monotonically decreasing, and Ball-Hall Index might not because it also takes the number K into account.  In our preminary experimentation, these two metrics show the same trend in our setting,  therefore in the following discuss, we'll use WCSS only.  
+
+\textbf{Knee point / Elbow point}:
+For each K, we usually compute every $WCSS^k$ and plot  the value against K, and look for the "knee point" on the graph. 
+The knee point ,also what is usually called an elbow point,  is a crucial point where the curve bends or flatens out. It means from this point on, the increase of K doesn't decrease WCSS so much as before. 
+
+An common knee plot looks like plot \ref{fig:elbow plot},  the optimal number of groups is the turning point, which is circled out in the figure. Usually this point can be easily spotted by human eyes. However, sometimes there's no clear turning point, the line is a smoother line, a commonly used way to decide K is to look for the point that is furthest away from the straight line that pass through the first point and the last point. 
+
+Mathematically, we put it as: 
+\[
+K^* = argmax_k \left( \frac{|ax_k+by_k+c|}{\sqrt{a^2+b^2}} \right) 
+\]
+where $ax+by+c = 0$ is the equation of the line connecting first point and last point., and $(x_k,y_k)$ is the point $(k,WCSS^k)$. An illustration of  a simple knee/elbow plot is show blow \ref{fig:elbow plot}
+:\begin{figure}[htp!]
+\centering
+    \includegraphics[width=0.6\textwidth]{figures/chapter4-group selection/elbow plot illustration.png}
+    \caption{ Illustration of Elbow plot}
+\label{fig:elbow plot}
+\end{figure}
+
+
+
+ \item \textbf{Likelihood or related metrics}: 
+
+\textbf{AIC}  (Akaike information criterion) . AIC($X_k$) = $2k-2ln(L(X_k))$, where X is the data, $\hat{L}(X_k)$ is the log-likelihood of fitted model on the data, k is the number of parameters in the model. AIC is the information loss of the fitted model, penalizing the number of parameters. Model with smaller AIC is better under this criteria. 
+
+\textbf{BIC} (Bayesian information criterion).  BIC($X_k$) = $k\ln{n}-2ln(L(X_k))$, in which the notations are the same as AIC, and n is the size of data. Except the number of parameter, BIC also penalizes the size the data we used in fitting. Model with smaller BIC is better under this criteria. 
+
+Usually we look for the K that minimize the AIC or BIC loss. 
+$$
+K^* = argmax_k min(AIC)
+$$
+
+\item \textbf{Other metrics:}
+There are also other commonly used metrics in deciding the best K, like silhouette score, pure likelihood, and integrated complete likelihood. The mentioned 3 are tried on small sample on our copula example, but neither of them gives good result. 
+
+
+\end{enumerate}
+% \textbf{Integrated Completed Likelihood} (ICL)
+% ICL is defined as:
+
+
+% \[
+% \text{ICL} = \text{BIC} + \sum_{i=1}^n \log \pi_{z_i},
+% \]
+
+% where the Bayesian Information Criterion (BIC) is given by:
+% \[
+% \text{BIC} = -2\ln (\hat{L}) + k \ln n,
+% \]
+% and:
+
+% • $\hat{L}$  : Maximized likelihood of the model,
+
+% • k : Number of free parameters,
+
+% • n : Number of observations,
+
+% • $\pi_{z_i}$ : Posterior probability of observation i being assigned to cluster $z_i$ .
+
+
+% In the end, the number of groups 
+
+
+
+% \textbf{Cophenetic Correlation Coefficient}
+
+% The cophenetic distance between two variables is the height of the dendrogram at which they merge into the same cluster. 
+
+% This coefficient computes the correlation between the cophenetic distances of the true and estimated dendrograms.
+
+% For two dendrograms, let \( c_{ij}^{\text{true}} \) and \( c_{ij}^{\text{estimated}} \) represent the cophenetic distances between variables \( i \) and \( j \) in the true and estimated dendrograms, respectively. The cophenetic correlation coefficient is defined as:
+
+% \[
+% \text{Cophenetic Correlation} = \frac{\sum_{i<j} (c_{ij}^{\text{true}} - \bar{c}_{\text{true}})(c_{ij}^{\text{estimated}} - \bar{c}_{\text{estimated}})}{\sqrt{\sum_{i<j} (c_{ij}^{\text{true}} - \bar{c}_{\text{true}})^2} \sqrt{\sum_{i<j} (c_{ij}^{\text{estimated}} - \bar{c}_{\text{estimated}})^2}},
+% \]
+
+% where:
+% \begin{itemize}
+%     \item \( c_{ij} \): Cophenetic distance between variables \( i \) and \( j \),
+%     \item \( \bar{c}_{\text{true}} \): Mean cophenetic distance for the true dendrogram,
+%     \item \( \bar{c}_{\text{estimated}} \): Mean cophenetic distance for the estimated dendrogram.
+% \end{itemize}
+
+% The cophenetic correlation coefficient ranges from \(-1\) to \(1\), where:
+% \begin{itemize}
+%     \item A value close to \(1\) indicates high similarity between the two dendrograms,
+%     \item A value close to \(0\) indicates no similarity,
+%     \item A negative value indicates an inverse relationship between the dendrogram structures.
+% \end{itemize}
+
+% It's easy to compute and interprets similarity between hierarchical structures
+% and quite sensitive to small differences in the dendrogram structure.
+% The sensitivity can be good or bad. We'll need to see. 
+
+
+
+
+
+
+
+\section{Evaluation metric}
+
+ \textbf{ARI }: Adjusted Rand Index. This index measures the similarity between 2 group structure. ARI = 1 when 2 structures are the same, and ARI = 0 when they're totally different.  
+ \TODO{Add explaination}
+
+
+
+
+
+\vspace{3mm}
+In the following part, I'll explain 3 methods with examples. Method 1 is from \cite{brin2018unsupervised}, we can use it as the baseline method. Method 2 and 3 are originals, Method 2 uses consensus matrix to offer more stability but subject to too much computation, and Method 3 provides an exploratory method to use when N is rather big. 
+\begin{itemize}
+    \item Method 1: Implement the pipeline using $\hat{\nu}$-based distances
+    \item Method 2: Replace the distance construction with a $\hat{\nu}$-based consensus matrix
+    \item Method 3: Replace it with asymmetry-based dissimilarity 
+\end{itemize}
+The following figure \ref{fig:Pipeline CH4} shows the 4 stages of our solution. The following methods are mainly different in Stage2, and we're trying to find the best K selection criteria in the way. 
+
+\begin{figure}[htp!]
+\centering
+    \includegraphics[width=0.9\textwidth]{figures/chapter4-group selection/Ch4 Pipeline-2026-02-01-212813.png}
+    \caption{Could be revised later.}
+\label{fig:Pipeline CH4}
+\end{figure}
+\section{Method 1- Agglomeritive Clustering Based on estimated $\hat{\boldsymbol{\nu}}$ }
+
+
+Clustering could have been made on the estimated $\hat{\boldsymbol{\nu}}$ itself. If we assume that each variable is a single variable group \cite{luo2012bayesian}, then estimated $\hat{\boldsymbol{\nu}} = (\hat{\nu}_1, \hat{\nu}_2, \dots, \hat{\nu}_d)$ can be used as the coordinates of these variables,  and agglomerative clustering can be applied upon it. 
+
+Enlighted by literature \cite{brin2018unsupervised},  one can cluster on just one estimation , but if we've done Bootstrapped estimates already, it would be more stable and consistent if we cluster on the distribution of estimate. 
+
+Bootstrap estimators can largely reduce the MSE of dofs estimation especially when the number of observations is small. We  reaffirmed this conclusion in \ref{chapter:estimation},  and showed that under what circumstance Bootstrap is worthwhile. 
+
+Since the bootstrap estimation of $\nu_i$ is natrually a cluster, if the true $\nu_i = \nu_j$, then $\hat{\nu}_i \approx \hat{\nu}_j$, and $C_i$ and $C_j$ would be close to each other, hence merge early in the dendrogram. 
+Based on this idea, agglomerative clustering is implemented on the bootstrap estimates, algorithm is stated in \ref{alg: Method 1}, 2 examples of usage (with and without bootstrap)  are given and results are discussed. 
+
+\subsection{Algorithm 1}
+See algorithm \ref{alg: Method 1}.
+
+\begin{algorithm}
+\caption{Method 1- Agglomeritive Clustering Based on estimated Dof $\hat{\boldsymbol{\nu}}$ }
+\label{alg: Method 1}
+\begin{algorithmic}[1]
+
+\Require Sample data $U = (U_1, \dots, U_d) \in [0,1]^{n \times d}$, Number of bootstrap replications $B$ (optional, set $B=1$ for single run).
+\Ensure Estimated group structure $S$, Final estimated parameters $\hat{\boldsymbol{\nu}}^*$.
+
+\State \textbf{Step 1: Input \& preprocessing}
+\State Estimate scale matrix $\hat{\Sigma}$ via Kendall's tau approximation.
+\State (Optional) Apply eigenvalue correction if $\hat{\Sigma}$ is not positive semi-definite.
+\State Initialize group structure assumption $S^{(0)} = \{1, 2, \dots, d\}$ (each variable is a unique group).
+\For{$b = 1, \dots, B$ }
+    \State Generate bootstrap sample $U^{(b)}$ by resampling $n$ rows of $U$ with replacement.
+\EndFor
+\State \textbf{Step 2: Estimate \& Aggregation}
+
+\For{$b = 1, \dots, B$ }
+    \State Estimate degrees of freedom vector $\hat{\boldsymbol{\nu}}^{(b)} = (\hat{\nu}_1, \dots, \hat{\nu}_d)'$ using MLE (assuming structure $S^{(0)}$ and fixed $\hat{\Sigma}$).
+\EndFor
+    \State Store matrix $D^* = (\hat{\boldsymbol{\nu}}^{(1)}, \hat{\boldsymbol{\nu}}^{(2)}, \dots, \hat{\boldsymbol{\nu}}^{(B)}   )^T $.
+\EndFor
+\State \textbf{Step 3: Clustering}
+\TODO{To complete this algo}
+\State \textbf{Step 4: Selection \& Refinement}
+\State Perform Agglomerative Hierarchical Clustering on $D^*$ (using Ward's linkage).
+\State Construct the dendrogram $\mathcal{T}$.
+\State \
+
+\State \textbf{Step 5: Selection and Final Estimation}
+\State Determine optimal number of groups $K^*$ using validity index ( WCSS, or AIC/BIC).
+\State Cut $\mathcal{T}$ at $K^*$ to obtain optimal group assignment vector $S^*$.
+\State Re-estimate final degrees of freedom $\hat{\boldsymbol{\nu}}^*$ using 2-step MLE conditioned on $S^*$.
+\State \
+
+\Return $S^*$, $\hat{\boldsymbol{\nu}}^*$
+
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Example1: Clustering when B=1 }
+
+%explain the simulation setting
+Generate samples from a 8-dimension grouped-t copula $C^{\rho}_{\boldsymbol{\nu}}(x_1, \cdots, x_{8})$, where $\rho=0.7, \boldsymbol{\nu} =  (2,5,5,10,10,30,30,30)$. 
+Generate samples of various sizes, N = 100, 200, 300, 400, 500, 700, 900, 1100, 1300, 1600 and 2000. 
+
+Then, the following steps the same as mentioned in Algorithm\ref{alg:clustering_method} , they are: 
+\begin{enumerate}
+    \item Treat each variable as a different cluster, estimate the copula then we have $\hat{\mathbf{\nu}}=(\hat{\nu_1},\hat{\nu_2},\cdots, \hat{\nu_d})$. 
+    \item Apply agglomerative clustering method and build a dendrogram based on $\hat{\mathbf{\nu}}$ . 
+    \item Choose a proper number of groups K*. 
+    \item Evaluate the outcome of our method. 
+\end{enumerate}
+
+
+Following, the result from every step is shown, and we 're going to discuss the result. 
+
+\textbf{Step1: pre-processing and first estimation $\hat{\boldsymbol{\nu}} =(\hat{\nu}_1,\hat{\nu}_2,\dots, \hat{\nu}_d)$}
+\begin{figure}[htp!]
+\centering
+    \includegraphics[width=0.8\textwidth]{figures/chapter4-group selection/N vs prediction_dim8_SingleElementGroup.png}
+    \caption{Estimates of stimulated copula $C^{0.7}_{\boldsymbol{\nu}}$ with group structure $(1,2,3,4,5,6,7)$.  X axis is the number of sample used in estimation, Y-axis is the estimated value. Different color represents different variable. }
+\label{fig:single MLE dof estimation, full-dim}
+\end{figure}
+From  Fig \ref{fig:single MLE dof estimation, full-dim}, we can see that: 
+\begin{itemize}
+    \item For N, the best estimation comes when $300 \leq N \leq 1000$. When N is bigger or smaller, the confidence band is bigger. 
+    \item The estimation of $\nu_1$ is the stablest one, statistical mean is stable and the confidence band is narrow. 
+    $\nu_2$ and $\nu_3$ are less stable with a rather narrow confidence bands; but for $\nu_4= \nu_5=10$ and $\nu_6= \nu_7= \nu_8=30$ there are big fluctuations of mean with wide confidence band. The result accord with the assumption that the estimation of higher estimated values tends to be worser than that of lower values.
+    \item Roughly speaking, we can separate the $\nu_1$ (the red line) out immediately, and then, $(\nu_2,\nu_3,\nu_4,\nu_5)$ are a group, in the last ($\nu_6,\nu_7,\nu_8$) are a group. 
+    \item Around $N = 700$ and $ N=1000$, the estimation suddenly gives abnormal results.
+\end{itemize}
+
+
+
+
+
+% \textbf{step 1:} The result of estimation is shown in the following plot. Different colors represent the different dimensions, X-axis is the number of N, and Y-axis is the one-time estimation value this variable under assumption that grouping is $(1,2,3,4,5,6,7)$. 
+
+% \begin{figure}[htp!]
+% \centering
+%     \includegraphics[width=0.6\textwidth]{figures/chapter4-group selection/N vs prediction1 .png}
+%     \caption{ of stimation of copula $C^{0.7}_{\boldsymbol{\nu}}$  where $\nu = (2,2,5,5,10,10,30)$, with group structure $(1,2,3,4,5,6,7)$. Different color represents different variable, X-axis is the number of data points for estimation, and Y-axis stands for the estimation value. }
+% \label{fig:single MLE dof estimation, full-dim}
+% \end{figure}
+
+% We see from fig\ref{fig:single MLE dof estimation, full-dim} that, the estimation of  variables is indeed unstable and inaccurate. Although 
+% the estimation is stabler and more accurate when dof value is small, for example when dof = 2, overall the performance is not so good. 
+
+% For $N \geq 1100 (N/d \geq 157)$, the estimation becomes rather stable comopared to previous. To cope with more the lack of data points and generate enough data for a rather stable initial estimation, we'll explore more about Bootstrap method in chapter \ref{ch: bootstrap}. 
+
+% We observe an interesting result: Though the actual dof of  $\nu_3$ and $\nu_4$ are the same, the estimation are quite different for theses 2 variables, and the value of $\hat{\nu_3}$ and $\hat{\nu_4}$ are flipped for some estimations (same pattern also spotted for $\hat{\nu_1}$ and $\hat{\nu_2}$ ). 
+% One way to explain is that they're truly from the same group so that they can be inter-exchanged without influencing other variables, another possible way of explanation is that the randomness at the beginning of algorithm led them to different ways. 
+
+
+%  different linkage criterion, distance metric
+\textbf{Step 2 \& 3: aggregation \& Clustering}Based on the result of dof estimation, we use agglomerative clustering to group the variables. Here we only have 1 estimation for each variable (1 observation for clustering), therefore the distance metric and linkage criterion are at first point-wise discrete distance.
+
+According to paper \cite{brin2018unsupervised}, the best combination of distance metric and linkage criterion is Canberra distance combined with Ward criterion. Here we want to verify this choice, and from distance introduced above in table \ref{tab:distance_metrics} and linkage criterion in table \ref{tab:linkage_criteria}, we use Eucleadian, Manhattan and Canberra distance; single, complete, centroid and Ward's method to cross check the performance in our case. ( In 1-observation clustering, the Euclidean and Manhattan distance result in the same value, so in the following experiments for single-MLE, Manhattan distance is left out.)
+
+To compare the effect of different distance metrics, we cluster the variables with the same linkage criterion - Ward method.  In plot\ref{fig:compare distance metric} we see the ... \textcolor{blue}{ADD}
+Canberra distance enlarges the estimation for small value dof, making it easier to split the same group when $\nu$ is small. 
+
+
+\begin{figure}[htp!]
+\centering
+    \includegraphics[width=0.5\textwidth]{figures/chapter4-group selection/Place holder.png}
+    \caption{ Agglomerative variable clustering  with copula with $\nu = (2,2,5,5,10,10,30)$. Different distance metrics, similar linkage criteria(Ward method).}
+\label{fig:compare distance metric}
+\end{figure}
+
+
+
+To compare the linkage criterion, we fix the distance metric to Euclidean, and try to see the influence of linkage criterion. From the common linkage criterion in table\ref{tab:linkage_criteria}, I choose from single, complete, Centroid and Ward's method to have a look.  Result is shown in plot \ref{fig: compr linkage criterion N=1100}. 
+\begin{figure}[htp!]
+\centering
+    \includegraphics[width=0.5\textwidth]{figures/chapter4-group selection/Place holder.png}
+    \caption{ Agglomerative variable clustering  with copula with $\nu = (2,2,5,5,10,10,30)$ when N = 200. Same distance metric(Euclidean distance) with different linkage criterion.  }
+\label{fig: compr linkage criterion N=1100}
+\end{figure}
+
+
+For the single linkage is a rather loose metric and more likely to assign similar variables in the same group, providing not enough distinction;  centroid linkage assumes the distriction of points from the same group is from a spherical shape, which is not true in our case. 
+
+The complete linkage and Ward method render better result. It is even more clear if we look at the dendrogram done when N=1300. Single and centroid linkage put $(\hat{\nu_3})$ as a single variable group, as Ward method and complete linkage group $(\hat{\nu_3})$ with  $(\hat{\nu_4},\hat{\nu_5} )$. 
+\textcolor{blue}{more discussion}
+
+
+
+\textbf{Step 4: Choosing the number of groups K \& Re-estimation}
+\label{ch: choose K}
+ 
+ AIC, BIC, WCSS and Ball-Hall Index is plot in the following plot for the above experiment. Different colors are different metrics, X-axis is the number of group we choose, and left Y-axis is for WCSS (for Elbow method) and WCMS (for Ball-Hall index), right Y-axis is for the AIC and BIC. 
+
+
+
+\begin{figure}[htp!]
+\centering
+    \includegraphics[width=0.9\textwidth]{figures/chapter4-group selection/Optimal K comparison.png}
+    \caption{ Metrics calculated for copula $C^{0.7}_{\boldsymbol{\nu}}$  where $\nu = (2,2,5,5,10,10,30)$, N=1100, for different K number. Different colors are different metrics considered.  }
+\label{fig:choose k}
+\end{figure}
+
+ From this plot, we can see that BIC penelizes more than AIC, but in the big trend, they look the same.  K = 3 is the choice given by AIC and BIC, and the grouping accordinly is $(1,1,2,2,3,3,3)$. 
+
+ Once the group number is determined, we can cut the dendrogram and have the grouping structure immediately. For example if we choose K = 3 in this case, then the grouping structure for N = 1100 is $(1,1,2,2,3,3,3)$, each number represents the group to which the variable belongs. 
+
+Then re-estimate the dofs with the estimated grouping structure. Plot \ref{fig:re-estimate dof single-MLE} shows the re-estimated dofs with the estimated grouping. 
+\begin{figure}[htp!]
+\centering
+    \includegraphics[width=0.6\textwidth]{figures/chapter4-group selection/estimatoin with estimated grouping k=3.png}
+    \caption{ Dof stimation of copula $C^{0.7}_{\boldsymbol{\nu}}$  where $\nu = (2,2,5,5,10,10,30)$, with group structure $(1,1,2,2,3,3,3)$.}
+\label{fig:re-estimate dof single-MLE}
+\end{figure}
+Obviously, the value is more stable and more accurate, with the estimated group structure. 
+
+\textbf{ Why inaccurate estimation could result in right grouping? }
+
+\begin{itemize}
+    \item hierarchical clustering (especially with Ward's linkage) is based on \textbf{relative distances}, not absolute values.
+    \item Look at Figure \ref{fig: single MLE dof estimation, full-dim} (around N=1100). Even though the values are wrong (e.g., $ν^6,ν^7 are \sim 8$, not 30), they are still clustered together and are relatively far from the (1,2) cluster and the (3,4,5) cluster. The grouping algorithm "correctly" sees three distinct "chunks" of $\nu$ values, even if the "chunk" themselves are in the wrong place. This is a key strength of clustering.
+\end{itemize}
+
+\textbf{Why does a closer grouping help the estimation? }
+
+ In principle, we can estimate the dof of every dimension seperately and still be accurate. 
+But in reality, because lack of data and the uncertainty in estimation, the estimated dof sucks as showed. However, if we have a preliminary grouping, and then estimate it based on the grouping result, the estimation itself is much more accurate (as long as the grouping). 
+The reason maybe: 
+\begin{itemize}
+    \item More data for estimation in the same group. Less parameter to estimate. 
+    \item No implicit regularization done by joint-MLE. 
+    \item Better usage of correlation matrix info. 
+\end{itemize}
+
+
+\subsection{Example 2: Clustering on bootstrapped estimation distribution B = 200  } 
+Generate samples from a 9-dimension grouped-t copula $C^{\rho}_{\boldsymbol{\nu}}(x_1, \cdots, x_{9})$, where $\rho=0.7, \boldsymbol{\nu} =  (2,2,5,5,10,10,30,30,30)$. 
+Generate samples of N = 200, and set bootstrap iteration time to B=200, because we know from chaper 3 that 200 is a rather small N for stable estimate, and B = 200 is enough for a stable bootstrap estimate. 
+
+Then, the following steps the same as mentioned in algorithm. 
+\begin{enumerate}
+    \item Bootstrap B times of the original data, for every Bootstrap replica: 
+    \begin{enumerate}
+        \item For replica $S^{(b)}$, Treat each variable as a different cluster, estimate the copula then we have $\hat{\mathbf{\nu}}^{(b)}=(\hat{\nu_1}^{(b)},\hat{\nu_2}^{(b)},\cdots, \hat{\nu_d}^{(b)})$. 
+        \item Collect all the ${\hat{\boldsymbol{\nu}}}^{(b)}$ together, it is a sample of d-dimension variable $\hat{\mathbf{\nu}}$, sample size B. 
+    \end{enumerate}
+    \item Apply agglomerative clustering method on $D^* = (\hat{\boldsymbol{\nu}}^{(1)}, \hat{\boldsymbol{\nu}}^{(2)}, \dots, \hat{\boldsymbol{\nu}}^{(B)}   )^T $.. 
+    \item Choose a proper number of groups $K^*$ and re-estimate. 
+\end{enumerate}
+
+\begin{figure}[htp!]
+    \centering
+    \includegraphics[width=0.8\linewidth]{figures/chapter4-group selection/bootstrap clulster eucl+ward example.png}
+    \caption{Cluster on a sample N=200, bootstrap B=200. }
+    \label{fig:placeholder}
+\end{figure}
+ I  choose euclidean distance as distance metric. Canberra distance stretch the difference when dofs are small, as a result  $\hat{\nu}_1 \neq \hat{\nu}_2$ and the difference is enlarged and are clustered to 2 separate group. On contrary, Euclidean distance suits our estimation good. 
+
+ For linkage criteria, the 2 criterion mentioned in table \ref{tab:linkage_criteria}  are tried, because they're the best according to Example 1. Complete criteria and Ward's Method are both good, we notice that they're suitable for compact clusters . 
+ % Average criteria, however, tends to mix the variables together, especially for $\nu_3, \dots, \nu_9$. I think this is because the estimation results are close, and cluster distributions overlap a lot. This situation make average criteria hard to tell the difference. \TODO{express it clearer!}
+
+
+Then for choosing K, as explained in problem setting,  I used WCSS related and likelihood related metrics. For WCSS,  sum WCSS and mean WCSS are calculated, for likelihood, the model related AIC and BIC lines moving with different K are plotted. 
+\begin{figure}[htp!]
+    \centering
+    \includegraphics[width=0.8\linewidth]{figures/chapter4-group selection/bootstrap cluster best K metric.png}
+    \caption{Enter Caption}
+    \label{fig:placeholder}
+\end{figure}
+As we can see from the plot, for sum and mean WCSS, mean WCSS moves smoother, but in all the trend and key points where WCSS has biggest drop are the same (in this plot, K = 2, 5). For AIC and BIC, we can see that the trend agrees with each other again. 
+BIC value is bigger than AIC, cuz it penalizes not only on parameter numbers but also on the sample size. Given that we generally are lack of sample and they agrees on the trend, we'll choose AIC as the metric. 
+
+
+In this example, the best K from min(AIC) is 5, and best K for knee point sum WCSS is 2. I think WCSS related method greedy reduction of within-group variance, so that it tends to prefer more groups when clusters are subtle (splitting similar $\nu$  into separate clusters reduces WCSS). However, AIC penalizes number of parameters (fewer groups → fewer $\nu$ parameters), so prefers parsimonious model.   WCSS detects structure presence; AIC asks is the improved fit worth extra parameters? 
+
+Yet unable to see who is better, but we'll test them both across 20 samples and use ARI to see, which metric / linkage criteria combination is better. 
+
+The best model is decided by 
+
+\[{\arg\max}_{m} \mathbb{E}_b [\text{ARI}_{s,m,b}]\]
+where m is  model, b for Bootstrap iterations, and s indicates the smaple. 
+
+
+So, for the 20 samples (S), minAIC and knee point of sum WCSS are calculated with complete linkage and Ward's Method. Here we have 4 models and 4 best K results (2*2) for each sample, and compute the ARI between the estimated best K* and the real group structure. The result is shown in the following plot: 
+
+\begin{figure}[htp!]
+    \centering
+    \includegraphics[width=0.8\linewidth]{figures/chapter4-group selection/BestK across 20 samples_ cluster on distribution.png}
+    \caption{Enter Caption}
+    \label{fig:placeholder}
+\end{figure}
+From this plot, we see the dots are the best K estimations across samples, and the box shows 25\% to 75\% quantiles and the median value of best K. The pink boxes are where sum WCSS is used as the  metric to decide best K, and blue boxes are where AIC chooses the best K. 
+Left 2 boxes are modeled by complete linkage and the right 2 by Ward's Method.
+Here we can see clearly that AIC chooses K with smaller variance, and closer to the real value K = 4. This means that choosing AIC, we can expect a stabler result across randomness in sample. 
+
+However, the right K doesn't mean we've recovered the right group structure. A structure of K = 4 might also looks like (1, 4, 1, 2, 3, 4, 4, 2, 2), which is totally different from the original, while a structure with K = 5 might have a closer similarity (1, 1, 2, 2, 3, 4, 5, 5, 5). 
+Therefore, we compute the ARI to see if the resulted group structure is close enough to the original. The higher ARI is , the closer the grouping looks like the original. 
+
+The result is shown as below: 
+\begin{figure}[htp!]
+    \centering
+    \includegraphics[width=0.7\linewidth]{figures/chapter4-group selection/ARI for 20 bootstrap samples_ cluster on distribution copy.png}
+    \caption{Enter Caption}
+    \label{fig:placeholder}
+\end{figure}
+
+Across the 20 samples, ARI shows it clearly that the best K chosen by minimum AIC criteria have a higher score than chosen by knee point of sum WCSS, regardless of the linkage criteria. This together with the last plot about stability, we're able to say that min AIC is a better criteria for us. 
+
+There's no significant difference in the choice of these 2 linkage criterion, Ward's Methods shows a slightly smaller variance and higher average score across samples.  I  think this is reasonable, because both complete linkage and Ward's Methods are suitable for compact groups.  Ward's Method has a tighter assumption of centroid, gaussian like distribution, and it requires more computation. Given here we don't have too much data points to cluster ( B), Ward's Methods remains relative fast. 
+
+So we suggest in the following computation, we'll directly apply euclidean distance and Ward's method as default in agglomerative clustering, and apply minimum AIC as criteria to choose best K. 
+
+
+
+\section{Method 2 - Agglomerative Clustering on  Consensus Matrix}
+
+
+%explain the setting
+Generate samples from a 9-dimension grouped-t copula $C^{\rho}_{\boldsymbol{\nu}}(x_1, \cdots, x_{9})$， exactly the same as before so that we can have a rough comparison. 
+
+Steps , they are: 
+\begin{enumerate}
+    \item Estimate dof $\hat{\boldsymbol{\nu}}_0$ of the sample S, with group structure $(1,2,3,\dots, 9)$. 
+    \item Bootstrap sample $S$ for B times, and have replicas $S^{(b)}$ for $b = 1, \dots, B$. Estimate $\hat{\boldsymbol{\nu}}^{(b)}$ for every $S^{(b)}$. 
+    \item Apply agglomerative clustering for $K=k,  k = 1,2,\dots, 9$ on each $\hat{\boldsymbol{\nu}}^{(b)}$, and record the group structure for each replica. 
+    \item For each k, compute the frequency where $U_i$ ,$U_j $ in the same group: $f_{i,j}^{(k)} = \#\left((U_i \in C_m) \cap (U_j \in C_m)\right)/B $, $m = 1, \dots, k$. The $m*m $ matrix $F^{(k)} = {f_{i,j}}$ is the \textbf{frequency }matrix for K=k, which represent the similarity of   $U_i$ and $U_j $ under assumption K=k. 
+    \item Compute $D^{(k)} =$ dist( $ F^{(k)}$). It computes the distance between 2 rows in matrix $ F^{(k)}$.
+    \item Apply agglomerative clustering on $D^{(k)}$. Cut the tree at K = k, then we have the best structure under K = k, denote it as $S^{(k)}, k = 1, \dots, 9.$
+    \item Find K* by the minimum AIC and have corresponding $S^{(K^*)}$.
+\end{enumerate}
+
+
+After Step 4, we'll have consensus matrix and a heatmap to see how the variables are connected with each other. If $F^{(k)}_{i,j}$ is close 1(red in the heatmap), it means $U_i$ and $U_j$ are frequently considered as 1 group under this K=k assumption. 
+Note that $F^{(k)}$ is a similarity matrix instead of  a real distance matrix, because it doesn't satisfy the 4 axioms (non-negativity, symmetry, identity of indecernibles and triangle inequality), so we convert it into distance between variables in step 5. 
+And the distance between $U_i$ and $U_j$ are computed based on how often they're simutaniously considered to be in the same group with another variable. 
+
+
+\textbf{Advantage}:
+\begin{enumerate}
+    \item $S^{(k)} \text{ for } k = 1, \dots, 9$ is not nested, hence the structure is more flexible. 
+    \item More stable than Method 1, especially for smaller N sample. Not sensitive to the randomness of original sample. 
+\end{enumerate}
+
+\textbf{Disadvantage}:
+\begin{enumerate}
+    \item More computation cuz did clustering B+1 times. Luckily, cluster is fast. 
+    \item The structure in the end is not as intuitive as method 1.
+\end{enumerate}
+
+\subsection{Algorithm 2} 
+See algorithm \ref{alg: Method 2}.
+
+\begin{algorithm}
+\caption{Method 2- Agglomeritive Clustering Based Consensus Matrix}
+\label{alg: Method 2}
+\begin{algorithmic}[1]
+
+\Require Sample data $U = (U_1, \dots, U_d) \in [0,1]^{n \times d}$, Number of bootstrap replications $B$ (optional, set $B=1$ for single run).
+\Ensure Estimated group structure $S$, Final estimated parameters $\hat{\boldsymbol{\nu}}^*$.
+
+\State \textbf{Step 1: Initialization}
+\State Estimate scale matrix $\hat{\Sigma}$ via Kendall's tau approximation.
+\State (Optional) Apply eigenvalue correction if $\hat{\Sigma}$ is not positive semi-definite.
+\State Initialize group structure assumption $S^{(0)} = \{1, 2, \dots, d\}$ (each variable is a unique group).
+\State \
+
+\State \textbf{Step 2: Bootstrap Parameter Estimation \& Dissimilarity}
+\For{$b = 1, \dots, B$ }
+    \State Generate bootstrap sample $U^{(b)}$ by resampling $n$ rows of $U$ with replacement.
+    \State Estimate degrees of freedom vector $\hat{\boldsymbol{\nu}}^{(b)} = (\hat{\nu}_1, \dots, \hat{\nu}_d)'$ using MLE (assuming structure $S^{(0)}$ and fixed $\hat{\Sigma}$).
+    \For{$i=1$ to $d$, $j=1$ to $d$}
+        \If{$i = j$}
+    %         \State $d_{ij}^{(b)} \leftarrow 0$
+    %     \Else
+    %         \State Compute distance between parameters:
+    %         \State $d_{ij}^{(b)} \leftarrow \text{Euclidean}(\hat{\nu}_i^{(b)}, \hat{\nu}_j^{(b)}) = (\sum(\hat{\nu}_i^{(b)}- \hat{\nu}_j^{(b)})^2)^{1/2}$
+    %     \EndIf
+    % \EndFor
+    % \State Store matrix $D^{(b)} = \{d_{ij}^{(b)}\}$.
+xxx\TODO{WRITE}
+% \EndFor
+% \State \
+
+% \State \textbf{Step 3: Aggregation}
+% \If{$B > 1$}
+%     \State Construct the consensus dissimilarity matrix $D^*$:
+%     \For{$i,j \in (1,d)$ }
+%         \State $D^*_{ij} \leftarrow \text{median} \{ d_{ij}^{(1)}, d_{ij}^{(2)}, \dots, d_{ij}^{(B)} \}$
+%         \State \textcolor{blue}{\Comment{Median aggregates the pairwise distances across bootstrap samples.}}
+%     \EndFor
+% \Else
+%     \State $D^* \leftarrow D^{(1)}$
+% \EndIf
+% \State \
+
+% \State \textbf{Step 4: Clustering}
+% \State Perform Agglomerative Hierarchical Clustering on $D^*$ (using Ward's linkage).
+% \State Construct the dendrogram $\mathcal{T}$.
+% \State \
+
+\State \textbf{Step 5: Selection and Final Estimation}
+\State Determine optimal number of groups $K^*$ using validity index (e.g., Ball-Hall, Elbow, or AIC/BIC).
+\State Cut $\mathcal{T}$ at $K^*$ to obtain optimal group assignment vector $S^*$.
+\State Re-estimate final degrees of freedom $\hat{\boldsymbol{\nu}}^*$ using 2-step MLE conditioned on $S^*$.
+\State \
+
+\Return $S^*$, $\hat{\boldsymbol{\nu}}^*$
+
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Example}
+Generate samples (the same as Example 2) from a 9-dimension grouped-t copula $C^{\rho}_{\boldsymbol{\nu}}(x_1, \cdots, x_{9})$, where $\rho=0.7, \boldsymbol{\nu} =  (2,2,5,5,10,10,30,30,30)$. 
+Generate samples of N = 200, and set bootstrap iteration time to B=200, because we know from chaper 3 that 200 is a rather small N for stable estimate, and B = 200 is enough for a stable bootstrap estimate. For repetition,  random seed is set to be 1021. 
+
+Following fig \ref{fig:heatmap for consensus matrix}is the heatmap of matrix $F^{(4)}$ and $F^{(2)}$ for this sample. 
+
+From these 2 figures,  we can see that when K is proper, we'll have a clean consensus matrix, while when K is not proper, the partition is messy. If K is too small, as in the plot(b),  there would be a big chunk of red, leaving more unlearned information. If K is too big, variable with the same dof would be assigned to different groups now and then, the heatmap would also looks messy. 
+\begin{figure}[htp!]
+\centering
+\begin{subfigure}[b]{0.49\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/chapter4-group selection/heatmap for consensus clustering, 1 sample.png}
+        \caption{K=4}
+        \label{fig:AR_0.99 v1v2}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{.49\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/chapter4-group selection/heatmap K =3 for consensus clustering, 1 sample.png}
+        \caption{K=3}
+        \label{fig:AR_0.50 v1v2}
+    \end{subfigure}
+\caption{Consensus matrix heatmap. The darker the block is, the more frequent these 2 variables are clustered together under assumption K=k. Dendrogram for rows and columns are on the sides. }
+\label{fig:heatmap for consensus matrix}
+\end{figure}
+
+The accordingly group structures of K = 4 and 3 would be \ref{fig: dendrogram for consensus example}: 
+
+\begin{figure}[htp!]
+\centering
+\begin{subfigure}[b]{0.49\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/chapter4-group selection/dendrgram K =4 for consensus clustering, 1 sample.png}
+        \caption{}
+        \label{fig:AR_0.99 v1v2}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{.49\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/chapter4-group selection/dendrgram K =3 for consensus clustering, 1 sample.png}
+        \caption{}
+        \label{fig: dendrogram for consensus example}
+    \end{subfigure}
+\end{figure}
+
+Run all $K = 1, 2, \dots 9$, then we choose K* with the minimum AIC loss (knee point for WCSS is also tested, but the result is not as good as min AIC). In this example case, K* = 4, and it perfectly recovers the original group structure. 
+
+We run the same process on the 20 different samples. All the samples keeps the same parameter as the example one, only different random seed. The best K distribution across samples \ref{fig:distrbt for K - consensus cluster} and ARI box plot for them \ref{fig:ARI for bootstrap - consensus cluster} are shown in the following figure. 
+\begin{figure}[htp!]
+\centering
+\begin{subfigure}[b]{0.49\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/chapter4-group selection/distribution of K for Consensus cluster.png}
+        \caption{}
+        \label{fig:distrbt for K - consensus cluster}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{.49\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/chapter4-group selection/ARI for 20 bootstrap samples_ consensus cluster .png}
+        \caption{}
+        \label{fig:ARI for bootstrap - consensus cluster}
+    \end{subfigure}
+\end{figure}
+
+Clearly, this method is better than Method 1. However, it took more time and computation. \TODO{GPT help me write more. }
+
+
+ \section{Method 3 - Agglomerative clustering based on Asymmetry Ratio Based Distance}
+
+% thoughts, intuition 
+Method 1 uses a the Canberra distance of full-dim GTC model as the distance to formulate the grouping. 
+Here we noticed that asymmetry ratio is also a measure that is unique for GTC and changes as the dof changes. 
+
+AR at q = 0.99 ($\zeta_{0.99}$) is not a good idea as a distance measurement, because it is not monotonically increasing, $\zeta_{0.5}$ is a better idea in this sense, although neither of them satisfies the axioms of  distance in space: 1) identity of indiscernibles ( x+0 = x), 2) symmetric (d(x,y) = d(y,x)), 3) triangle inequality ( $|x-y|+|y-z| \geq  |x-z|$). 
+Therefore, it is not a strict distance measurement, but can be seen as a measure of dissimilarity among variables. 
+
+% Some transforms are made to $\zeta_{0.5}$,then 
+% Based on this pair wise estimation, then we have 
+% 没写完
+
+\subsection{Algorithm 3}
+\begin{algorithm}[H]
+\caption{Bootstrap-Enhanced Asymmetry-Based Clustering}
+\label{alg:ar_clustering}
+\begin{algorithmic}[1]
+\Require Sample data $U = (U_1, \dots, U_d) \in [0,1]^{n \times d}$, Number of bootstrap replications $B$, Threshold quantile $q$ (default $q=0.5$).
+\Ensure Estimated group structure $S$.
+\State \textbf{Step 1: Bootstrap Dissimilarity Calculation}
+\For{$b = 1, \dots, B$ }
+    \State Generate bootstrap sample $U^{(b)}$ by resampling rows of $U$ with replacement.
+        \State Compute empirical probabilities:
+        \State $P_{ij} \leftarrow \frac{1}{n} \sum_{k=1}^{n} \mathbb{I}(U^{(b)}_{k,j} > U^{(b)}_{k,i} > q)$
+        \State $P_{ji} \leftarrow \frac{1}{n} \sum_{k=1}^{n} \mathbb{I}(U^{(b)}_{k,i} > U^{(b)}_{k,j} > q)$
+        \State Calculate Asymmetry Ratio: $\hat{\zeta}_{ij} \leftarrow P_{ij} / P_{ji}$
+        \State \Comment{Apply log-transform for symmetry and monotonicity}
+        \State Compute Dissimilarity: $d_{ij}^{(b)} \leftarrow |\ln(\hat{\zeta}_{ij}-1)|$
+
+    \State Get matrix $D^{(b)} = \{d_{ij}^{(b)}\}$. 
+\EndFor
+\State \textbf{Step 2: Estimation \& Aggregation} \TODO{check the validity of this aggregation}
+\State Construct the stable dissimilarity matrix $D^*$:
+\For{$i,j \in (1,d)$ }
+    \State $D^*_{ij} \leftarrow \text{median} \{ d_{ij}^{(1)}, d_{ij}^{(2)}, \dots, d_{ij}^{(B)} \}$ \textcolor{blue}{Maybe there is another better way to use bootstrap here, but I first implement this way.}
+\EndFor
+\State \textbf{Step 3: Clustering} 
+\State Perform Agglomerative Hierarchical Clustering on $D^*$ (e.g., using Canbarra distance and Ward's linkage).
+\State Construct the dendrogram $\mathcal{T}$.
+\State \textbf{Step 4: Selection \& Re-estimation}
+\State Determine optimal number of groups $K^*$ using validity index (e.g., Ball-Hall or Elbow).
+\State Cut $\mathcal{T}$ at $K^*$ to obtain group assignment vector $S$.
+\State Estimate $\hat{\boldsymbol{\nu}}$ with $S$. 
+\State 
+
+\Return $S$, $\hat{\boldsymbol{\nu}}$
+
+\end{algorithmic}
+\end{algorithm}
+
+
+
+\textbf{AR $\zeta_{0,5,ij}$ + log transformation}
+
+\begin{figure}[htp!]
+\centering
+    \begin{subfigure}[b]{0.49\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/chapter4-group selection/AR_0.99_v1v2.png}
+        \caption{}
+        \label{fig:AR_0.99 v1v2}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{.49\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/chapter4-group selection/AR_0.50_v1v2.png}
+        \caption{}
+        \label{fig:AR_0.50 v1v2}
+    \end{subfigure}
+\caption{$\zeta_{0.99}$ (left)of grouped-t copula $C_{\nu_1,\nu_2}^{\rho=0.7}$ (right) as a function of $\nu_2$, for $\nu_1=2,5,8,15$. X-axis is the degrees of freedom for $\nu_2$, y-axis The horizontal line marks $\zeta_q = 1$. Dots marks where $\nu_1 = \nu_2$ , that the grouped-t copula is actually a t copula here. }
+\label{fig:AR v1v2}
+\end{figure}
+
+\subsection{Example}
+
+
+
+
+\section{Evaluation of Metrics}
+% rewrite with GPT
+\textcolor{blue}{Write later, while doing the experiment, to see what criterion I am using in the end.} -> possible to put in next session. 
+\subsection{Sensititvity of B}
+
+
+
+Here, one way is to measure the difference between resulted group structure and the original one. We see use the \textbf{confusion table, error category 1, 2, and mutual information} to see the distribution of variables, and compare it with the original setting.
+
+
+Finally, for the important application of GTC in financial risk topic, we also measure the\textbf{ VaR and ES} of the estimated model, original model, and if mis-specified the t model. From here, we'll see the special advantage of GTC. 
+
+In the following section, we'll prove that, the re-estimated dofs is always better than the first time estimation; try to give the conditions when should we use which kind of method. 
+
+
+\subsection{Discussion}
+compare accuracy, complexity. confusion matrix. 
+N, d, m (record the time, execution time graph) 
+
+
+
+
+% In the literature \cite{brin2018unsupervised}, agglomerative clustering with Canberra distance and Ward linkage criterion have been employed as a clustering metric due to its unique properties. Canberra distance magnifies distances between distant points while compressing distances between closer ones, aligning well with the behavior of degrees of freedom (dofs); Ward linkage criterion minimizes the variance of  within group members. These property will be illustrated in detail in the following sections, including visual plots to demonstrate its effect. Beyond that, Bootstrap  help reduce the mean square error(MSE) of estimations. 
+
+% Building upon this foundation, I thought other measures of dissimilarity could be used based on the Bootstrap estimators. And in the implementation of this method, I found that it is time-comsuming for Bootstrap and estimation (for a recommended 1000 Bootstrap-replicas, it could take more than hours to complete the task for a dataset of 200 points). Therefore, I also would like to explore if there's an easier way. 
+% we propose two alternative dissimilarity metrics for hierarchical clustering: 
+
+% \begin{enumerate}
+%     \item \textbf{Overlapping Probability of Bootstrapped Estimations}: This metric quantifies the overlap between bootstrapped estimates of different variables, capturing the degree of similarity or distinction among variables. Additionally, we introduce a greedy algorithm/decision tree \textcolor{blue}{Change later} framework to...
+%     \item \textbf{Transformed Asymmetry Ratio}: This metric, applied directly to the original data, measures asymmetry between samples and transforms it into a distance measure suitable for hierarchical clustering. 
+
+% \end{enumerate}
+
+% In the following, we first detail the Bootstrap-based agglomerative clustering and its application using Canberra distance and Ward linkage criterion.
+% We then present two original methods, conducting experiments on simulated datasets to evaluate their performance. Through these experiments, we analyze the advantages and limitations of each approach, highlighting the potential benefits of our innovative metrics in enhancing clustering accuracy and interpretability.
+
+
+
+
+
+
+
+
+% \subsection{Different distance metrics}
+
+
+% \subsubsection{Overlapping of distribution as a distance}
+% The key idea is, instead of grouping the agglomerative tree from d individual groups, we can also first consider the model as a t copula and then cut it gradually into smaller branches. 
+
+% Kullback-Leibler divergence (also an entropy）
+% Bhattacharyya distance 
+% \[
+% \mathrm{D}_{\mathrm{B}} ( \mathrm{P}, \mathrm{Q} )=-\operatorname{l n} ( \mathrm{B C} ( \mathrm{P}, \mathrm{Q} ) )=-\operatorname{l n} \! \left( \sum_{\mathrm{i}} \sqrt{\mathrm{P} ( \mathrm{i} ) \mathrm{Q} ( \mathrm{i} )} \right)
+% \]
+% Normal distribution: 
+% \begin{figure}[htp!]
+% \centering
+%     \includegraphics[width=0.6\textwidth]{figures/OverlapDistr Illustration.png}
+%     \caption{ Illustration of Canberra distance between random samples from $N(u_1,1)$ and $N(u_2,1)$.}
+% \label{fig:Canberra dist}
+% \end{figure}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+% \section{Comparison on simulated data and analysis} 
+
+
+% Let's first compare the dendrogram resulted from the mentioned distance. 
+% All the three distance are compared under the same random dataset. 
+
+% \textbf{Data}:
+% \begin{itemize}
+%     \item Data: $X \sim C^{gt}_{\nu, \Sigma}, \nu = (2,2,5,5,10,10,30)', \Sigma $ is a  7x7 matrix with 1 on the diagonal line and all other entries equal 0.7. 
+%     \item  Sampole number: n=200. Bootstrap number B=200. 
+% \end{itemize}
+
+% \textbf{Result from Manhattan distance}: 
+% \begin{figure}[htp!]
+% \centering
+%     \includegraphics[width=0.6\textwidth]{figures/chapter4-group selection/Place holder.png}
+%     \caption{}
+% \label{fig:dendrogram}
+% \end{figure}
+
+
+
+
+
+% \textbf{Result from Overlap probability:}
+% First cut: 
+% \begin{figure}[htp!]
+% \centering
+%     \includegraphics[width=0.6\textwidth]{figures/chapter4-group selection/(2,2,5,5,10,10),B=200.png}
+%     \caption{ Distribution of Bootstrapped estimation of $\nu$ in  $C_{\nu,\rho=0.7}^{gt}$ . The line number of }
+% \label{fig:distr of nu}
+% \end{figure}
+
+
+

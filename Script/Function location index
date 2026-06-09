@@ -1,0 +1,7 @@
+Functions location:
+
+Test of Exchangeability for a Bivariate Copula: exchTest() in "copula" package
+Likelihood ratio test for bivariate grouped-t copula: in file './Script/Functions/AIC_BIC_LRtest_gtCopula.R'
+AIC for grouped-t copula: in file './Script/Functions/AIC_BIC_LRtest_gtCopula.R'
+BIC for grouped-t copula: in file './Script/Functions/AIC_BIC_LRtest_gtCopula.R'
+Elliptical symmetry test: different test methods in pakacge "ellipticalsymmetry"

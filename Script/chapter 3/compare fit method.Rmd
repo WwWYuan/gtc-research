@@ -1,0 +1,157 @@
+---
+title: "R Notebook"
+output: html_notebook
+---
+
+Try the maxit = 0. Group-wise estimation. And joint estimation.
+
+Compare. N = 200, 1000, 3000 v = (2,2,5,5,10,10,10,30,30,30) rho = 0.7
+
+fit with grouping.origin. Repeat 10 times.
+
+```{r}
+library(nvmix)
+
+d <- 10
+mu <- rep(0,d) 
+rho <- 0.7 
+sigma <- matrix(rep(rho, d*d), nrow=d) 
+diag(sigma) <- 1 
+dof = c(2,5,10,30)
+groupings.orign = c(1,1,2,2,3,3,3,4,4,4)
+
+# result1 nlist  c(100,  200,  300,  400,  500,  700,  900, 1100, 1300, 1600, 2000)
+nlist <- c(200, 1000,3000)
+
+# B <- 50
+B <- 10
+groupings.now = seq(1,d)
+
+# Define column names dynamically
+cols_names <- setNames(lapply(1:4, function(x) numeric()), paste0("v",c(1:length(unique(groupings.orign)))))
+result2 <- data.frame(N = integer(),
+                      fit_method = character(),
+                      cols_names,
+                      maxll = numeric(),
+                      elapsed_T = numeric()
+)
+
+# Fix true scale. Only compare the fit-method
+func <- function(data, groupings){
+  start_time <- Sys.time()
+  model.joint <- fitgStudentcopula(data, groupings = groupings, scale = sigma,
+                                   fit.method = "joint-MLE",
+                                   control = list(max.iter.rqmc = 1000))
+  end_time <- Sys.time()
+  elapsed_times.joint <- as.numeric(difftime(end_time, start_time, units = "sec"))
+
+  start_time <- Sys.time()
+  model.groupwise <- fitgStudentcopula(data, groupings = groupings, scale = sigma,
+                                   fit.method = "groupewise-MLE",
+                                   control = list(max.iter.rqmc = 3000))
+  end_time <- Sys.time()
+  elapsed_times.groupwise <- as.numeric(difftime(end_time, start_time, units = "sec"))
+
+  start_time <- Sys.time()
+  model.initial <- fitgStudentcopula(data, groupings = groupings, scale = sigma,
+                                   fit.method = "joint-MLE", 
+                                   control = list(max.iter.rqmc = 1))
+  end_time <- Sys.time()
+  elapsed_times.initial <- as.numeric(difftime(end_time, start_time, units = "sec"))
+  
+  return(list(
+           c(model.joint$df,model.joint$max.ll, elapsed_times.joint),
+           c(model.groupwise$df, model.groupwise$max.ll, elapsed_times.groupwise),
+           c(model.initial$df, model.initial$max.ll, elapsed_times.initial)
+           )
+         )
+}
+
+```
+
+```{r}
+
+for (n in nlist){
+  cat(paste0("Begin N=",n))
+  data <- rgStudentcopula(n, groupings = groupings.orign, df = dof, scale = sigma)
+  cat('generate data done')
+  # b <- ifelse(n <= 2000, B[1], ifelse(n <= 3000, B[2], B[3]))
+  
+  i <- 0
+  while (i < B+1) {
+    result1 <- func(data, groupings.orign)
+    # result2 <- rbind(result2,c(n,"joint",result1[[1]]))
+    # result2 <- rbind(result2,c(n,"groupwise",result1[[2]]))
+    result2 <- rbind(result2,c(n,"initial",result1[[3]]))
+    cat('\n loop_',i+1,' is done.')
+    i = i+1
+  }
+  # write.csv(result2, file = "/Users/wei/Documents/Projects/Grouped_t_copula/Output/10dimGTC_CompareFitMethod_v=(2,2,5,5,10,10,10,30,30,30)_repeatMLE_B=10_N=(200, 1000,3000).csv", row.names = TRUE)
+  write.csv(result2, file = "/Users/wei/Documents/Projects/Grouped_t_copula/Output/10dimGTC_CompareFitMethod_v=(2,2,5,5,10,10,10,30,30,30)_repeatMLE_B=10_N=(200, 1000,3000)_inital_ReCalculation.csv", row.names = TRUE)
+  cat(paste0('\n ############## N =', n,'is Done. ##################'))
+}
+
+```
+
+```{r read result from document}
+
+r1 <- read.csv("/Users/wei/Documents/Projects/Grouped_t_copula/Output/10dimGTC_CompareFitMethod_v=(2,2,5,5,10,10,10,30,30,30)_repeatMLE_B=10_N=(200, 1000,3000).csv", row.names = 1)
+colnames(r1) <- c('N', 'fit_method', paste0("v", c(1:4)), 'max.ll','elapsed_T')
+
+# Check the result
+head(r1)
+```
+
+```{r plot same n, different fit.method comparison}
+n = nlist[1]
+df <- r1[r1$N==n,]
+
+df_long <- df %>%
+  pivot_longer(cols = starts_with("v"), names_to = "Variable", values_to = "Estimate")
+
+
+summary_df <- df_long %>%
+  group_by(fit_method, Variable) %>%
+  summarise(
+    mean_est = mean(Estimate),
+    median_est = median(Estimate),
+    lower_CI = quantile(Estimate, 0.025),  # 2.5% percentile
+    upper_CI = quantile(Estimate, 0.975)   # 97.5% percentile
+  )
+
+
+
+ggplot(df_long[df_long$N==200,], 
+       aes(x = Variable, y = Estimate, fill = as.factor(fit_method))) + 
+  geom_violin(position = position_dodge(0.8), alpha = 0.7) +  # Dodging for sample comparison
+  # geom_boxplot(position = position_dodge(0.8), alpha = 0.7) +
+  labs(title = paste0("Comparison of Violin Plots for different fitting method, N=",n),
+       x = "Variable", y = "Value", fill = "Fitting method") + 
+  scale_fill_manual(values = c("joint" = "skyblue", "groupwise" = "orange", "initial" = "green")) +  # Custom colors
+  theme_minimal()
+
+
+```
+
+```{r}
+
+r1_plus <- read.csv("/Users/wei/Documents/Projects/Grouped_t_copula/Output/10dimGTC_CompareFitMethod_v=(2,2,5,5,10,10,10,30,30,30)_repeatMLE_B=10_N=(200, 1000,3000)_inital_ReCalculation.csv", row.names = 1)
+colnames(r1_plus) <- c('N', 'fit_method', paste0("v", c(1:4)), 'max.ll','elapsed_T')
+
+r1_ <- r1[r1$fit_method!="initial",]
+r1 <- rbind(r1_, r1_plus)
+
+selected_rows <- r1[r1$fit_method %in% c("groupwise", "initial"),]
+df_long <- selected_rows %>%
+  pivot_longer(cols = starts_with("v"), names_to = "Variable", values_to = "Estimate")
+
+ggplot(df_long[df_long$N==200,], 
+       aes(x = Variable, y = Estimate, fill = as.factor(fit_method))) + 
+  geom_violin(position = position_dodge(0.8), alpha = 0.7) +  # Dodging for sample comparison
+  # geom_boxplot(position = position_dodge(0.8), alpha = 0.7) +
+  labs(title = paste0("Comparison of Violin Plots for different fitting method, N=",n),
+       x = "Variable", y = "Value", fill = "Fitting method") + 
+  scale_fill_manual(values = c("joint" = "skyblue", "groupwise" = "orange", "initial" = "green")) +  # Custom colors
+  theme_minimal()
+
+```

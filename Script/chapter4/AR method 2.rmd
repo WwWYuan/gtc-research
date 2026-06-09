@@ -1,0 +1,184 @@
+---
+title: "AR method 2: aggregation of the results of multiple runs"
+output: html_notebook
+---
+
+
+```{r}
+library(nvmix)
+library(dplyr)
+library(ggplot2)
+library(ggdendro)
+library(pheatmap) # Consensus Heatmap
+source("/Users/wei/Documents/Projects/Grouped_t_copula/Script/chapter4/AR method pipline script.R")
+```
+
+## 1 run without bootstrapping, just simulate -> AR -> D -> cluster
+ Access outputs individually if needed
+ result$AR   — empirical AR matrix
+ result$D    — dissimilarity matrix 
+ result$hc   — hclust object
+
+
+```{r}
+# Set parameters
+set.seed(2026)
+
+dof_true <- c(2, 2, 5, 5, 8, 8, 15, 15, 15)
+d        <- length(dof_true)
+Sigma    <- matrix(0.70, nrow = d, ncol = d)
+diag(Sigma) <- 1
+# ========
+# Alternative: random positive-definite matrix
+# ========
+# set.seed(43)
+# A        <- matrix(rnorm(9 * 9), nrow = 9)
+# Sigma    <- A %*% t(A)
+# # Normalise to correlation matrix (optional, recommended for copulas)
+# D_scale  <- diag(1 / sqrt(diag(Sigma)))
+# Sigma    <- D_scale %*% Sigma %*% D_scale
+# 
+# round(Sigma, 3)
+
+
+# Run 1 time without bootstrapping, just simulate -> AR -> D -> cluster, 
+#  D = (|log(zeta_{ij})| +|log(zeta_{ji})|)/2
+
+result <- grouped_t_AR_pipeline(
+  n       = 2500,        # Set N
+  dof_vec = dof_true, 
+  Sigma   = Sigma,
+  nm      = "D1",       # Set dissimilarity matrix
+  q       = 0.5,
+  method  = "complete"   # for hclust, e.g. "complete", "average"
+)
+
+
+```
+D4 works better than D3. Why? 
+
+
+### Compare Different Dissimilarity Formulas
+D1 vs D3: Does symmetric help? 
+D2 vs D3: What does log() help? 
+D3 vs D4: Log fuc emphasises small zeta values. Use it. The same? 
+
+
+## Bootstrap + Consensus Clustering Pipeline 
+
+```{r}
+# ============================================================
+# MAIN PIPELINE: For 1 run without bootstrapping, just simulate -> AR -> D -> cluster
+# ============================================================
+
+#' Full pipeline: simulate -> AR matrix -> D matrix -> cluster
+var_labs <- paste0("X", seq_len(d), "(", dof_true, ")")
+
+consensus <- bootstrap_consensus_pipeline(
+  U        = result$U,        # From the previous step,
+  K        = 4,          # 4 true groups: {2,2}, {5,5}, {8,8}, {15,15,15}
+  B        = 40,
+  q        = 0.5,         # \zeta_{q}
+  d_funcs = list(D1 = D_formulas$D1,D2 = D_formulas$D2),  # List of dissimilarity formulas to compare 
+  method   = "complete",  
+  var_labs = var_labs 
+)
+
+
+```
+Access outputs
+consensus$M_D3       — frequency matrix from D3
+consensus$hc_cons_D3  — consensus dendrogram from D3
+
+
+
+
+## Choose K
+I calculate min.AIC for each model, 
+
+```{r}
+results_df_CCC <- readRDS("/Users/wei/Documents/Projects/Grouped_t_copula/Output/Data/Chapter4/Bootstrap_Evaluation_Results_CCC.rds")
+
+
+
+# 3. Compute the Average ARI for each combination 
+summary_ari <- aggregate(ARI ~  metric, 
+                         data = results_df_CCC, 
+                         FUN = function(x) c(mean = mean(x),median = median(x), sd = sd(x)))
+
+
+print("Final Performance Summary (Average ARI over 20 samples):")
+show(summary_ari)
+
+rr <- results_df_CCC[ results_df_CCC$metric=="min.AIC",]
+boxplot(ARI ~ metric, data = rr, 
+        main = "ARI Distribution over 20 Bootstrap Samples",
+        col = c("lightblue"), 
+        las = 2) # las=2 rotates the labels so they fit
+```
+
+
+
+```{r}
+true_K <- 4 
+
+# 2. Create the plot
+rr <- results_df_CCC[ results_df_CCC$metric=="min.AIC",]
+ggplot(rr, aes(x = metric, y = best_K, fill = metric)) +
+  # Add a boxplot to show the median and quartiles
+  geom_violin(alpha = 0.5, outlier.shape = NA) + 
+  # Add jittered points to see the individual 20 samples
+  geom_jitter(width = 0.2, height = 0.1, alpha = 0.7) +
+  # Create separate panels for 'complete' and 'ward.D2'
+  facet_wrap(~model) +
+  # Add a horizontal dashed line for the Ground Truth
+  geom_hline(yintercept = true_K, linetype = "dashed", color = "red", size = 1) +
+  annotate("text", x = 1.5, y = true_K + 0.5, label = "True K = 4", color = "red") +
+  # Styling
+  labs(title = "Distribution of Best K across 20 Bootstrap Samples",
+       # subtitle = "Comparison of Linkage Methods and Evaluation Metrics",
+       x = "Evaluation Metric",
+       y = "Selected Number of Clusters (K)") +
+  theme_minimal() +
+  theme(legend.position = "none")
+```
+
+
+
+
+## Bootstrap + median of AR 
+
+```{r}
+U, K, B = 200,
+                                         q = 0.5, method = "average",
+                                         var_labs = NULL) {
+  d <- ncol(U)
+  if (is.null(var_labs)) var_labs <- paste0("X", seq_len(d))
+  
+  # Storage: d x B label matrices
+  labels1_mat <- matrix(NA, nrow = d, ncol = B)
+  labels2_mat <- matrix(NA, nrow = d, ncol = B)
+  
+  cat("Running", B, "bootstrap iterations...\n")
+  for (b in seq_len(B)) {
+    if (b %% 50 == 0) cat("  iteration", b, "/", B, "\n")
+    boot      <- bootstrap_one(U, K, q, method)
+    labels1_mat[, b] <- boot$labels1
+    labels2_mat[, b] <- boot$labels2
+  }
+  
+  # Build consensus matrices
+  cat("Building consensus matrices...\n")
+  M1 <- build_consensus_matrix(labels1_mat)
+  M2 <- build_consensus_matrix(labels2_mat)
+  rownames(M1) <- colnames(M1) <- var_labs
+  rownames(M2) <- colnames(M2) <- var_labs
+  
+  # Plot
+  cat("Plotting D1 consensus symmetric (|log(zeta)|)...\n")
+  hc_cons1 <- plot_consensus(M1, K,
+                             title = expression(D[1] ~ "|log(" * zeta[0.5] * ")|"))
+  
+  cat("Plotting D2 consensus (|log(zeta)|)...\n")
+  hc_cons2 <- plot_consensus(M2, K,
+                             title = expression(D[2] ~ "log(" * zeta[0.5] * ")"))
