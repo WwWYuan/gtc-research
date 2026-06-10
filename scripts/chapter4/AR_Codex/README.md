@@ -2,6 +2,12 @@
 
 Experimental module for asymmetry-ratio variants of Method 3 in the grouped-t copula reconstruction project.
 
+## V2 Status
+
+V2 uses `SPEC.md` as the authoritative specification. It promotes the old absolute-deviation prototype `V02 = abs(zeta - 1)` to benchmark, runs full mode with `N = 1000`, `B = 100`, and `replicates = 20`, records both BIC and Knee-WCSS group structures, and adds a separate random-rho unit-ball experiment.
+
+The ready-to-run goal prompt is in `GOAL_v2_prompt.md`.
+
 ## Purpose
 
 This folder isolates the AR_Codex exploration from the existing project implementation. It will:

@@ -95,6 +95,42 @@ Add timestamped notes answering:
 
 Record idea, motivation, expected benefit, and whether to test now or later.
 
+## AR_Codex V2
+
+### V2 Goal
+
+Run a second AR_Codex iteration with `N = 1000`, `B = 100`, `replicates = 20`, BIC and Knee-WCSS K-selection, and `V02 = abs(zeta - 1)` as the benchmark. Compare `V01`-`V04` first, then active methods `V01`, `V02`, `V03`, `V04`, `V05`, `V07`, `V09a`, and `V09b`. Exclude `V06`, `V08`, and `V10` from V2 active runs.
+
+### V2 Git Strategy
+
+- Starting branch for V2: `ar-codex/final-comparison`.
+- Documentation branch: `ar-codex/v2-spec`.
+- Implementation branches:
+  - `ar-codex/v2-core-variants`
+  - `ar-codex/v2-v09-bootstrap`
+  - `ar-codex/v2-random-rho`
+  - `ar-codex/v2-final`
+
+### V2 Checklist
+
+- [x] Rewrite `SPEC.md` for V2.
+- [x] Add `GOAL_v2_prompt.md`.
+- [x] Update README with V2 status.
+- [ ] Configure full mode as `N = 1000`, `B = 100`, `replicates = 20`.
+- [ ] Implement BIC and Knee-WCSS dual K-selection outputs.
+- [ ] Record `S_true`, benchmark V02 group structures, `S_oracle`, `S_star_bic`, and `S_star_knee`.
+- [ ] Run V01-V04 core comparison.
+- [ ] Run full active comparison with `V01`, `V02`, `V03`, `V04`, `V05`, `V07`, `V09a`, and `V09b`.
+- [ ] Ensure `V06`, `V08`, and `V10` are absent from V2 summaries.
+- [ ] Implement V09b bootstrap probability with `epsilon = 0.1`.
+- [ ] Run random-rho unit-ball experiment for `V05`, `V07`, and `C02_V05_V07`.
+- [ ] Generate V2 final report.
+
+### V2 TODO / Open Questions
+
+- If `V09b` is too noisy or ineffective with `epsilon = 0.1`, test a larger epsilon.
+- If BIC fitting is too expensive at full settings, keep the failure observable in result files and record the exact bottleneck before changing scope.
+
 ### 2026-06-10 03:08:10 CEST Setup Inventory
 
 - What changed? Wrote `logs/codebase_inventory.txt` with Method 3, simulation, label, metric, K-selection, and Method 1/2 inventory.
