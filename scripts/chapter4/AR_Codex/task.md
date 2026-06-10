@@ -46,13 +46,13 @@ Test 10 individual asymmetry-ratio-based improvements to Method 3 for grouped-t 
 ## Combined Method
 
 - [x] Analyze individual variant performance
-- [ ] Select components for combined method based on evidence
-- [ ] Implement combined method
-- [ ] Quick test combined method
+- [x] Select components for combined method based on evidence
+- [x] Implement combined method
+- [x] Quick test combined method
 - [ ] Full run combined method
 - [ ] Compare with benchmark and individual variants
 - [ ] Compare with Method 1 and Method 2 if available
-- Notes: combined method must wait until individual results are available.
+- Notes: C01 combines V07 correlation-aware region choice, V09 exchangeability score, and V05 multi-q reliability weighting; V08 is excluded because it changes the clustering geometry.
 
 ## Result Analysis Checklist
 
@@ -193,3 +193,21 @@ Record idea, motivation, expected benefit, and whether to test now or later.
 - What passed? Evidence outputs saved to `scripts/chapter4/AR_Codex/results/individual_variants`.
 - What failed? No analysis failure; top evidence variant is `V07`.
 - What assumptions were made? Combined-method design will favor positive delta ARI first, then oracle ARI and separation.
+
+### 2026-06-10 03:16:40 CEST Combined Method Stage Start
+
+- Git status before stage:
+  ## ar-codex/combined-method
+   M scripts/chapter4/AR_Codex/R/ar_combined_method.R
+   M scripts/chapter4/AR_Codex/scripts/04_run_combined_method.R
+- Branch target: `ar-codex/combined-method`.
+- Included components: V07 region choice, V09 exchangeability score, V05 multi-q reliability weighting.
+- Excluded components: V08 latent score geometry, V10 slower profile, weaker direct transforms.
+
+### 2026-06-10 03:16:42 CEST Combined Method Complete
+
+- What changed? Implemented and ran C01 combined method in `quick` mode.
+- What was tested? C01 uses correlation-aware regions, exchangeability scoring, multi-q inverse-variance weighting, and median bootstrap aggregation.
+- What passed? Saved combined CSV/RDS outputs under `scripts/chapter4/AR_Codex/results/combined` and plots under `scripts/chapter4/AR_Codex/plots/combined`.
+- What failed? Failure rows: 0.
+- What assumptions were made? V08 was not included because its latent-score geometry is a separate model rather than a pairwise-distance component.
