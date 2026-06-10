@@ -1,0 +1,18 @@
+AR_Codex Codebase Inventory
+===========================
+
+Status: placeholder created during setup preparation.
+
+Next stage must inspect and document:
+- current Method 3 implementation;
+- simulation data generator;
+- true group-label storage;
+- ARI/metrics functions;
+- Method 1 and Method 2 runners if available;
+- K-selection rule for Method 3;
+- reusable functions and expected inputs/outputs;
+- missing dependencies and ambiguous assumptions.
+
+Initial notes:
+- Existing project guidance says reusable chapter 4 code is under uppercase Script/chapter4/.
+- User-requested isolated experiment location is lowercase scripts/chapter4/AR_Codex/.
