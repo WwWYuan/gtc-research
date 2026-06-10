@@ -132,7 +132,7 @@ Run a second AR_Codex iteration with `N = 1000`, `B = 100`, `replicates = 20`, B
 - If `V09b` is too noisy or ineffective with `epsilon = 0.1`, test a larger epsilon.
 - If BIC fitting is too expensive at full settings, keep the failure observable in result files and record the exact bottleneck before changing scope.
 - Quick mode skips BIC fitting by default because grouped-t BIC fitting is too slow for smoke tests; set `AR_CODEX_RUN_BIC=true` to force BIC in quick mode. Full mode runs BIC by default.
-- BIC fitting in the random-rho quick smoke test stayed CPU-bound for more than 30 minutes after the fixed-Sigma stages completed, so V2 now bounds each `AIC_BIC()` call with `AR_CODEX_BIC_TIMEOUT_SEC` and records timed-out/failed BIC values as `NA`.
+- BIC fitting in the random-rho quick smoke test stayed CPU-bound for more than 30 minutes after the fixed-Sigma stages completed, so V2 now bounds each `AIC_BIC()` call with `AR_CODEX_BIC_TIMEOUT_SEC` and records timed-out/failed BIC values as `NA`. Full mode defaults to a 30-second cap per BIC fit; override with `AR_CODEX_BIC_TIMEOUT_SEC` if a longer production run is desired.
 
 ### 2026-06-10 03:08:10 CEST Setup Inventory
 
@@ -1194,3 +1194,11 @@ Run a second AR_Codex iteration with `N = 1000`, `B = 100`, `replicates = 20`, B
 - What passed? Saved outputs under `scripts/chapter4/AR_Codex/results/random_rho` and plots under `scripts/chapter4/AR_Codex/plots/random_rho`.
 - What failed? Failure rows: 0.
 - What assumptions were made? Unit-ball Gram matrices are eigen-repaired to positive-definite correlation matrices before simulation.
+
+### 2026-06-10 18:44:21 CEST Setup Inventory
+
+- What changed? Wrote `logs/codebase_inventory.txt` with Method 3, simulation, label, metric, K-selection, and Method 1/2 inventory.
+- What was tested? Script completed from project root.
+- What passed? Inventory file generated under AR_Codex logs.
+- What failed? No reusable Method 1 runner found; Method 2 exists mainly as exploratory Rmd/script outputs.
+- What assumptions were made? Median-bootstrap Method 3 with D1/complete linkage is the benchmark wrapper target.

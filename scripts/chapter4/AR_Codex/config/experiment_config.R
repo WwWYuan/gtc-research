@@ -41,7 +41,7 @@ AR_CODEX_RUN_BIC <- if (is.na(AR_CODEX_RUN_BIC_ENV)) {
 }
 AR_CODEX_BIC_TIMEOUT_SEC <- as.numeric(Sys.getenv(
   "AR_CODEX_BIC_TIMEOUT_SEC",
-  unset = if (AR_CODEX_QUICK_TEST) "60" else "300"
+  unset = if (AR_CODEX_QUICK_TEST) "60" else "30"
 ))
 if (!is.finite(AR_CODEX_BIC_TIMEOUT_SEC) || AR_CODEX_BIC_TIMEOUT_SEC <= 0) {
   AR_CODEX_BIC_TIMEOUT_SEC <- Inf

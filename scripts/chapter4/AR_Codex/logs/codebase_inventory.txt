@@ -1,38 +1,8 @@
 AR_Codex codebase inventory
-Generated: 2026-06-10 18:35:24 CEST
+Generated: 2026-06-10 18:44:21 CEST
 
 Git status before setup-stage execution:
 ## ar-codex/v2-final
- M scripts/chapter4/AR_Codex/R/ar_clustering.R
- M scripts/chapter4/AR_Codex/config/experiment_config.R
- M scripts/chapter4/AR_Codex/logs/codebase_inventory.txt
- M scripts/chapter4/AR_Codex/results/benchmark/benchmark_coclustering_bic.csv
- M scripts/chapter4/AR_Codex/results/benchmark/benchmark_replicates.csv
- M scripts/chapter4/AR_Codex/results/benchmark/benchmark_summary.csv
- M scripts/chapter4/AR_Codex/results/comparison/AR_Codex_V2_report.md
- M scripts/chapter4/AR_Codex/results/comparison/v2_all_coclustering_long.csv
- M scripts/chapter4/AR_Codex/results/comparison/v2_all_distance_separation.csv
- M scripts/chapter4/AR_Codex/results/comparison/v2_all_mean_distances_long.csv
- M scripts/chapter4/AR_Codex/results/comparison/v2_all_method_replicates.csv
- M scripts/chapter4/AR_Codex/results/comparison/v2_all_method_summary.csv
- M scripts/chapter4/AR_Codex/results/comparison/v2_benchmark_replicates.csv
- M scripts/chapter4/AR_Codex/results/comparison/v2_benchmark_summary.csv
- M scripts/chapter4/AR_Codex/results/individual_variants/individual_evidence_analysis.csv
- M scripts/chapter4/AR_Codex/results/individual_variants/individual_evidence_analysis.md
- M scripts/chapter4/AR_Codex/results/individual_variants/individual_variant_coclustering_long.csv
- M scripts/chapter4/AR_Codex/results/individual_variants/individual_variant_distance_separation.csv
- M scripts/chapter4/AR_Codex/results/individual_variants/individual_variant_mean_distances_long.csv
- M scripts/chapter4/AR_Codex/results/individual_variants/individual_variant_replicates.csv
- M scripts/chapter4/AR_Codex/results/individual_variants/individual_variant_summary.csv
- M scripts/chapter4/AR_Codex/results/individual_variants/v2_core_variants_coclustering_long.csv
- M scripts/chapter4/AR_Codex/results/individual_variants/v2_core_variants_distance_separation.csv
- M scripts/chapter4/AR_Codex/results/individual_variants/v2_core_variants_mean_distances_long.csv
- M scripts/chapter4/AR_Codex/results/individual_variants/v2_core_variants_replicates.csv
- M scripts/chapter4/AR_Codex/results/individual_variants/v2_core_variants_summary.csv
- M scripts/chapter4/AR_Codex/results/random_rho/AR_Codex_V2_random_rho_report.md
- M scripts/chapter4/AR_Codex/results/random_rho/random_rho_replicates.csv
- M scripts/chapter4/AR_Codex/results/random_rho/random_rho_summary.csv
- M scripts/chapter4/AR_Codex/task.md
 
 Relevant files:
 - Script/chapter4/AR method pipline script.R: exists; 13827 bytes; 415 lines
