@@ -10,22 +10,35 @@ AR_CODEX_PATHS <- list(
   results_individual = file.path(AR_CODEX_ROOT, "results", "individual_variants"),
   results_combined = file.path(AR_CODEX_ROOT, "results", "combined"),
   results_comparison = file.path(AR_CODEX_ROOT, "results", "comparison"),
+  results_random_rho = file.path(AR_CODEX_ROOT, "results", "random_rho"),
   plots_benchmark = file.path(AR_CODEX_ROOT, "plots", "benchmark"),
   plots_individual = file.path(AR_CODEX_ROOT, "plots", "individual_variants"),
   plots_combined = file.path(AR_CODEX_ROOT, "plots", "combined"),
-  plots_comparison = file.path(AR_CODEX_ROOT, "plots", "comparison")
+  plots_comparison = file.path(AR_CODEX_ROOT, "plots", "comparison"),
+  plots_random_rho = file.path(AR_CODEX_ROOT, "plots", "random_rho")
 )
 
 AR_CODEX_SEED <- 20260610L
 AR_CODEX_RUN_MODE <- Sys.getenv("AR_CODEX_RUN_MODE", unset = "full")
 AR_CODEX_QUICK_TEST <- identical(tolower(AR_CODEX_RUN_MODE), "quick")
 
-AR_CODEX_VARIANTS <- sprintf("V%02d", 1:10)
+AR_CODEX_CORE_VARIANTS <- c("V01", "V02", "V03", "V04")
+AR_CODEX_ACTIVE_VARIANTS <- c("V01", "V02", "V03", "V04", "V05", "V07", "V09a", "V09b")
+AR_CODEX_INACTIVE_VARIANTS <- c("V06", "V08", "V10")
+AR_CODEX_RANDOM_RHO_METHODS <- c("V05", "V07", "C02_V05_V07")
+AR_CODEX_VARIANTS <- AR_CODEX_ACTIVE_VARIANTS
+AR_CODEX_BENCHMARK_METHOD <- "V02"
 
 AR_CODEX_Q_GRID <- c(0.5, 0.6, 0.7, 0.8, 0.85, 0.9)
 AR_CODEX_PSEUDOCOUNT <- 0.5
 AR_CODEX_EPSILON <- 1e-8
-AR_CODEX_RUN_AIC <- FALSE
+AR_CODEX_V09B_EPSILON <- 0.1
+AR_CODEX_RUN_BIC_ENV <- Sys.getenv("AR_CODEX_RUN_BIC", unset = NA_character_)
+AR_CODEX_RUN_BIC <- if (is.na(AR_CODEX_RUN_BIC_ENV)) {
+  !AR_CODEX_QUICK_TEST
+} else {
+  identical(tolower(AR_CODEX_RUN_BIC_ENV), "true")
+}
 
 AR_CODEX_DOF_TRUE <- c(2, 2, 5, 5, 8, 8, 15, 15, 15)
 AR_CODEX_TRUE_LABELS <- as.integer(factor(AR_CODEX_DOF_TRUE, levels = unique(AR_CODEX_DOF_TRUE)))
@@ -47,15 +60,17 @@ AR_CODEX_SETTINGS <- if (AR_CODEX_QUICK_TEST) {
 } else {
   list(
     run_mode = "full",
-    n = 250L,
-    reps = 5L,
-    B = 15L,
+    n = 1000L,
+    reps = 20L,
+    B = 100L,
     q = 0.5,
     K_range = 2:7,
     benchmark_nm = "D1",
     linkage = "complete"
   )
 }
+
+AR_CODEX_RANDOM_RHO_SETTINGS <- AR_CODEX_SETTINGS
 
 ar_codex_ensure_directories <- function(paths = AR_CODEX_PATHS) {
   invisible(lapply(paths, dir.create, recursive = TRUE, showWarnings = FALSE))

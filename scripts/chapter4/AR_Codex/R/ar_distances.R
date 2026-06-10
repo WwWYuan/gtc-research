@@ -2,6 +2,7 @@
 
 ar_codex_variant_distance_once <- function(U, variant_id, q = 0.5, q_grid = c(0.5),
                                            a = 0.5, epsilon = 1e-8) {
+  variant_id <- if (identical(variant_id, "V09a")) "V09" else variant_id
   d <- ncol(U)
   count_objects <- list()
   extra <- list()
@@ -106,7 +107,55 @@ ar_codex_variant_distance_once <- function(U, variant_id, q = 0.5, q_grid = c(0.
   c(list(D = D, diagnostics = diagnostics), extra)
 }
 
-ar_codex_bootstrap_variant_distance <- function(U, variant_id, settings, q_grid, a, epsilon) {
+ar_codex_log_ratio_matrix_once <- function(U, q = 0.5, a = 0.5, region = "existing") {
+  cnt <- ar_codex_count_matrices(U, q = q, region = region)
+  ell <- ar_codex_safe_log_ratio(cnt$A, cnt$B, a = a)
+  diag(ell) <- 0
+  list(ell = ell, counts = cnt)
+}
+
+ar_codex_bootstrap_v09b_distance <- function(U, settings, a, epsilon, threshold) {
+  n <- nrow(U)
+  d <- ncol(U)
+  ell_array <- array(NA_real_, dim = c(d, d, settings$B))
+  diagnostics <- vector("list", settings$B)
+
+  for (b in seq_len(settings$B)) {
+    idx <- sample(seq_len(n), n, replace = TRUE)
+    one <- ar_codex_log_ratio_matrix_once(U[idx, , drop = FALSE], q = settings$q, a = a)
+    ell_array[, , b] <- one$ell
+    diagnostics[[b]] <- ar_codex_counts_diagnostics(list(one$counts))
+  }
+
+  S <- apply(abs(ell_array) < threshold, c(1, 2), mean, na.rm = TRUE)
+  D <- 1 - S
+  diag(S) <- 1
+  diag(D) <- 0
+  D <- ar_codex_symmetrise_distance(D)
+
+  original <- ar_codex_log_ratio_matrix_once(U, q = settings$q, a = a)
+  list(
+    D = D,
+    S_bootstrap = S,
+    ell_bootstrap = ell_array,
+    diagnostics = list(
+      zero_count = sum(vapply(diagnostics, function(x) x$zero_count, numeric(1))),
+      nan_count = sum(vapply(diagnostics, function(x) x$nan_count, numeric(1))) + sum(!is.finite(D))
+    ),
+    original = list(
+      D = D,
+      S_bootstrap = S,
+      ell = original$ell,
+      diagnostics = ar_codex_counts_diagnostics(list(original$counts))
+    )
+  )
+}
+
+ar_codex_bootstrap_variant_distance <- function(U, variant_id, settings, q_grid, a, epsilon,
+                                                v09b_threshold = 0.1) {
+  if (identical(variant_id, "V09b")) {
+    return(ar_codex_bootstrap_v09b_distance(U, settings, a, epsilon, v09b_threshold))
+  }
   n <- nrow(U)
   d <- ncol(U)
   D_array <- array(NA_real_, dim = c(d, d, settings$B))

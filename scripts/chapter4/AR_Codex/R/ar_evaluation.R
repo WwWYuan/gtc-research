@@ -5,7 +5,7 @@ ar_codex_generate_U <- function(rep_id, settings, dof_true, Sigma, seed) {
   sim_grouped_t_copula(settings$n, dof_true, Sigma)
 }
 
-ar_codex_run_benchmark_on_U <- function(U, dof_true, true_labels, settings, run_aic = FALSE) {
+ar_codex_run_benchmark_on_U <- function(U, dof_true, true_labels, settings, run_bic = TRUE) {
   t0 <- proc.time()
   D_star <- compute_D_star(
     U,
@@ -16,10 +16,11 @@ ar_codex_run_benchmark_on_U <- function(U, dof_true, true_labels, settings, run_
   )
   rownames(D_star) <- colnames(D_star) <- paste0("X", seq_len(ncol(U)))
   hc <- hclust(as.dist(D_star), method = settings$linkage)
-  sel <- ar_codex_select_k(D_star, hc, U, settings$K_range, run_aic = run_aic)
-  labels <- cutree(hc, k = sel$K_knee)
+  sel <- ar_codex_select_k(D_star, hc, U, settings$K_range, run_bic = run_bic)
+  labels <- ar_codex_cutree_or_na(hc, sel$K_knee, ncol(U))
+  labels_bic <- ar_codex_cutree_or_na(hc, sel$K_bic, ncol(U))
   true_K <- length(unique(true_labels))
-  oracle_labels <- cutree(hc, k = true_K)
+  oracle_labels <- ar_codex_cutree_or_na(hc, true_K, ncol(U))
   elapsed <- (proc.time() - t0)[["elapsed"]]
 
   sep <- ar_codex_distance_separation(D_star, true_labels)
@@ -31,13 +32,19 @@ ar_codex_run_benchmark_on_U <- function(U, dof_true, true_labels, settings, run_
     D = D_star,
     hc = hc,
     selected_K = sel$K_knee,
-    K_aic = sel$K_aic,
+    K_knee = sel$K_knee,
+    K_bic = sel$K_bic,
+    K_aic = NA_integer_,
     labels = labels,
+    labels_bic = labels_bic,
     oracle_labels = oracle_labels,
     ARI = mclust::adjustedRandIndex(labels, true_labels),
+    ARI_knee = mclust::adjustedRandIndex(labels, true_labels),
+    ARI_bic = if (anyNA(labels_bic)) NA_real_ else mclust::adjustedRandIndex(labels_bic, true_labels),
     oracle_ARI = mclust::adjustedRandIndex(oracle_labels, true_labels),
     wcss_vals = sel$wcss_vals,
-    aic_vals = sel$aic_vals,
+    bic_vals = sel$bic_vals,
+    aic_vals = rep(NA_real_, length(sel$K_range)),
     runtime_sec = elapsed,
     nan_count = sum(!is.finite(D_star)),
     zero_count = 0L,
@@ -45,11 +52,36 @@ ar_codex_run_benchmark_on_U <- function(U, dof_true, true_labels, settings, run_
     within_mean = within_mean,
     between_mean = between_mean,
     separation = between_mean - within_mean,
+    S_true = as.integer(true_labels),
+    S_oracle = oracle_labels,
+    S_star_knee = labels,
+    S_star_bic = labels_bic,
     distance_long = sep
   )
 }
 
+ar_codex_group_string <- function(x) {
+  if (length(x) == 0L || all(is.na(x))) return(NA_character_)
+  paste(as.integer(x), collapse = " ")
+}
+
+ar_codex_add_group_outputs <- function(result, true_labels) {
+  result$S_true <- as.integer(true_labels)
+  result$S_oracle <- result$oracle_labels
+  result$S_star_knee <- result$labels
+  if (is.null(result$S_star_bic)) result$S_star_bic <- result$labels_bic
+  result
+}
+
 ar_codex_result_row <- function(rep_id, result, settings) {
+  K_knee <- if (!is.null(result$K_knee)) result$K_knee else result$selected_K
+  K_bic <- if (!is.null(result$K_bic)) result$K_bic else result$K_aic
+  ARI_knee <- if (!is.null(result$ARI_knee)) result$ARI_knee else result$ARI
+  ARI_bic <- if (!is.null(result$ARI_bic)) result$ARI_bic else NA_real_
+  S_true <- if (!is.null(result$S_true)) result$S_true else integer()
+  S_oracle <- if (!is.null(result$S_oracle)) result$S_oracle else result$oracle_labels
+  S_star_knee <- if (!is.null(result$S_star_knee)) result$S_star_knee else result$labels
+  S_star_bic <- if (!is.null(result$S_star_bic)) result$S_star_bic else rep(NA_integer_, length(S_star_knee))
   data.frame(
     method = result$method,
     rep = rep_id,
@@ -57,9 +89,13 @@ ar_codex_result_row <- function(rep_id, result, settings) {
     n = settings$n,
     B = settings$B,
     q = settings$q,
-    selected_K = result$selected_K,
-    K_aic = result$K_aic,
-    ARI = result$ARI,
+    selected_K = K_knee,
+    K_knee = K_knee,
+    K_bic = K_bic,
+    K_aic = NA_integer_,
+    ARI = ARI_knee,
+    ARI_knee = ARI_knee,
+    ARI_bic = ARI_bic,
     oracle_ARI = result$oracle_ARI,
     runtime_sec = result$runtime_sec,
     failure = result$failure,
@@ -68,20 +104,31 @@ ar_codex_result_row <- function(rep_id, result, settings) {
     within_mean = result$within_mean,
     between_mean = result$between_mean,
     separation = result$separation,
+    S_true = ar_codex_group_string(S_true),
+    S_oracle = ar_codex_group_string(S_oracle),
+    S_star_knee = ar_codex_group_string(S_star_knee),
+    S_star_bic = ar_codex_group_string(S_star_bic),
     stringsAsFactors = FALSE
   )
 }
 
 ar_codex_summarise_results <- function(rows) {
-  stats <- aggregate(
-    cbind(ARI, oracle_ARI, runtime_sec, nan_count, separation) ~ method,
-    data = rows,
-    FUN = function(x) c(mean = mean(x, na.rm = TRUE), sd = stats::sd(x, na.rm = TRUE))
+  metrics <- intersect(
+    c("ARI", "ARI_knee", "ARI_bic", "oracle_ARI", "runtime_sec", "nan_count", "separation"),
+    names(rows)
   )
-  out <- data.frame(method = stats$method)
-  for (nm in names(stats)[-1]) {
-    out[[paste0(nm, "_mean")]] <- stats[[nm]][, "mean"]
-    out[[paste0(nm, "_sd")]] <- stats[[nm]][, "sd"]
+  methods <- unique(rows$method)
+  out <- data.frame(method = methods, stringsAsFactors = FALSE)
+  for (metric in metrics) {
+    means <- numeric(length(methods))
+    sds <- numeric(length(methods))
+    for (idx in seq_along(methods)) {
+      x <- rows[[metric]][rows$method == methods[idx]]
+      means[idx] <- if (all(is.na(x))) NA_real_ else mean(x, na.rm = TRUE)
+      sds[idx] <- if (sum(!is.na(x)) <= 1L) NA_real_ else stats::sd(x, na.rm = TRUE)
+    }
+    out[[paste0(metric, "_mean")]] <- means
+    out[[paste0(metric, "_sd")]] <- sds
   }
   failures <- aggregate(failure ~ method, data = rows, FUN = mean)
   names(failures)[2] <- "failure_rate"
@@ -93,10 +140,15 @@ ar_codex_failure_result <- function(method, dim, message = NA_character_) {
     method = method,
     D = matrix(NA_real_, dim, dim),
     selected_K = NA_integer_,
+    K_knee = NA_integer_,
+    K_bic = NA_integer_,
     K_aic = NA_integer_,
     labels = rep(NA_integer_, dim),
+    labels_bic = rep(NA_integer_, dim),
     oracle_labels = rep(NA_integer_, dim),
     ARI = NA_real_,
+    ARI_knee = NA_real_,
+    ARI_bic = NA_real_,
     oracle_ARI = NA_real_,
     runtime_sec = NA_real_,
     nan_count = NA_integer_,
@@ -105,6 +157,10 @@ ar_codex_failure_result <- function(method, dim, message = NA_character_) {
     within_mean = NA_real_,
     between_mean = NA_real_,
     separation = NA_real_,
+    S_true = rep(NA_integer_, dim),
+    S_oracle = rep(NA_integer_, dim),
+    S_star_knee = rep(NA_integer_, dim),
+    S_star_bic = rep(NA_integer_, dim),
     distance_long = data.frame(pair_type = character(), distance = numeric()),
     error = message
   )

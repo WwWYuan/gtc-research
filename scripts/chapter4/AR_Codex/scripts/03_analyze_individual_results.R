@@ -12,16 +12,17 @@ if (!file.exists(individual_path)) stop("Missing individual summary: ", individu
 
 benchmark <- utils::read.csv(benchmark_path, check.names = FALSE)
 individual <- utils::read.csv(individual_path, check.names = FALSE)
-bench_ari <- benchmark$ARI_mean[match("M3_benchmark", benchmark$method)]
+bench_ari <- benchmark$ARI_knee_mean[match(AR_CODEX_BENCHMARK_METHOD, benchmark$method)]
 bench_sep <- benchmark$separation_mean[match("M3_benchmark", benchmark$method)]
+if (is.na(bench_sep)) bench_sep <- benchmark$separation_mean[match(AR_CODEX_BENCHMARK_METHOD, benchmark$method)]
 
 analysis <- individual
-analysis$delta_ARI_vs_benchmark <- analysis$ARI_mean - bench_ari
+analysis$delta_ARI_vs_benchmark <- analysis$ARI_knee_mean - bench_ari
 analysis$delta_separation_vs_benchmark <- analysis$separation_mean - bench_sep
 analysis$evidence_score <- analysis$delta_ARI_vs_benchmark +
   0.25 * analysis$delta_separation_vs_benchmark -
   0.05 * analysis$failure_rate
-analysis <- analysis[order(-analysis$evidence_score, -analysis$ARI_mean), ]
+analysis <- analysis[order(-analysis$evidence_score, -analysis$ARI_knee_mean), ]
 analysis$supported_component <- analysis$delta_ARI_vs_benchmark >= 0 |
   analysis$oracle_ARI_mean >= bench_ari |
   analysis$delta_separation_vs_benchmark > 0
@@ -36,8 +37,8 @@ evidence_lines <- c(
   sprintf("Benchmark distance separation mean: %.4f", bench_sep),
   "",
   "Top ranked variants by evidence score:",
-  paste(sprintf("- %s: ARI mean %.4f, oracle ARI %.4f, separation %.4f, delta ARI %.4f",
-                top$method, top$ARI_mean, top$oracle_ARI_mean, top$separation_mean,
+  paste(sprintf("- %s: ARI_knee mean %.4f, ARI_bic mean %.4f, oracle ARI %.4f, separation %.4f, delta ARI %.4f",
+                top$method, top$ARI_knee_mean, top$ARI_bic_mean, top$oracle_ARI_mean, top$separation_mean,
                 top$delta_ARI_vs_benchmark), collapse = "\n"),
   "",
   "Supported components for combined-method consideration:",
@@ -52,7 +53,7 @@ ar_codex_log_message("03_analyze_individual_results.R completed individual evide
 ar_codex_append_task_note(
   "Individual Evidence Analysis",
   c(
-    "- What changed? Ranked V01-V10 against the Method 3 benchmark using ARI, oracle ARI, distance separation, and failure rate.",
+    sprintf("- What changed? Ranked V2 active variants against benchmark `%s` using ARI_knee, ARI_bic, oracle ARI, distance separation, and failure rate.", AR_CODEX_BENCHMARK_METHOD),
     "- What was tested? Read benchmark and individual summary CSVs and wrote evidence CSV/Markdown.",
     sprintf("- What passed? Evidence outputs saved to `%s`.", AR_CODEX_PATHS$results_individual),
     sprintf("- What failed? No analysis failure; top evidence variant is `%s`.", analysis$method[1]),

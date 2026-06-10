@@ -68,7 +68,7 @@ for (rep_id in seq_len(AR_CODEX_SETTINGS$reps)) {
       q_grid = AR_CODEX_Q_GRID,
       a = AR_CODEX_PSEUDOCOUNT,
       epsilon = AR_CODEX_EPSILON,
-      run_aic = AR_CODEX_RUN_AIC
+      run_bic = AR_CODEX_RUN_BIC
     ),
     error = function(e) ar_codex_failure_result("C01_combined", AR_CODEX_DIM, conditionMessage(e))
   )

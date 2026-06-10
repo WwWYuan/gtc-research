@@ -1,33 +1,37 @@
 # Clustering and K-selection wrappers.
 
-ar_codex_select_k <- function(D, hc, U, K_range, run_aic = FALSE) {
+ar_codex_select_k <- function(D, hc, U, K_range, run_bic = TRUE) {
   D_vec <- D[lower.tri(D)]
   wcss_vals <- numeric(length(K_range))
-  aic_vals <- rep(NA_real_, length(K_range))
+  bic_vals <- rep(NA_real_, length(K_range))
 
   for (idx in seq_along(K_range)) {
     k <- K_range[idx]
     wb <- WCSS_BallHall(D_vec, k, hc)
     wcss_vals[idx] <- wb["Total_WCSS"]
-    if (isTRUE(run_aic)) {
+    if (isTRUE(run_bic)) {
       ab <- tryCatch(
-        AIC_BIC(U, k, nrow(U), hc),
+        suppressWarnings(suppressMessages({
+          out <- NULL
+          utils::capture.output(out <- AIC_BIC(U, k, nrow(U), hc))
+          out
+        })),
         error = function(e) c(AIC = NA_real_, BIC = NA_real_)
       )
-      aic_vals[idx] <- ab["AIC"]
+      bic_vals[idx] <- ab["BIC"]
     }
   }
 
   knee_res <- find_knee(K_range, wcss_vals)
   K_knee <- knee_res$K_opt
-  valid_aic <- !is.na(aic_vals)
-  K_aic <- if (any(valid_aic)) K_range[valid_aic][which.min(aic_vals[valid_aic])] else NA_integer_
+  valid_bic <- !is.na(bic_vals)
+  K_bic <- if (any(valid_bic)) K_range[valid_bic][which.min(bic_vals[valid_bic])] else NA_integer_
 
   list(
     K_knee = K_knee,
-    K_aic = K_aic,
+    K_bic = K_bic,
     wcss_vals = wcss_vals,
-    aic_vals = aic_vals,
+    bic_vals = bic_vals,
     K_range = K_range,
     knee_res = knee_res
   )
@@ -55,4 +59,9 @@ ar_codex_coclustering_matrix <- function(label_list) {
   }
   if (!used) return(M * NA_real_)
   M / used
+}
+
+ar_codex_cutree_or_na <- function(hc, k, d) {
+  if (length(k) != 1L || is.na(k)) return(rep(NA_integer_, d))
+  as.integer(cutree(hc, k = k))
 }

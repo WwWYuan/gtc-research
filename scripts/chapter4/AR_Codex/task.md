@@ -116,20 +116,22 @@ Run a second AR_Codex iteration with `N = 1000`, `B = 100`, `replicates = 20`, B
 - [x] Rewrite `SPEC.md` for V2.
 - [x] Add `GOAL_v2_prompt.md`.
 - [x] Update README with V2 status.
-- [ ] Configure full mode as `N = 1000`, `B = 100`, `replicates = 20`.
-- [ ] Implement BIC and Knee-WCSS dual K-selection outputs.
-- [ ] Record `S_true`, benchmark V02 group structures, `S_oracle`, `S_star_bic`, and `S_star_knee`.
-- [ ] Run V01-V04 core comparison.
-- [ ] Run full active comparison with `V01`, `V02`, `V03`, `V04`, `V05`, `V07`, `V09a`, and `V09b`.
-- [ ] Ensure `V06`, `V08`, and `V10` are absent from V2 summaries.
-- [ ] Implement V09b bootstrap probability with `epsilon = 0.1`.
-- [ ] Run random-rho unit-ball experiment for `V05`, `V07`, and `C02_V05_V07`.
-- [ ] Generate V2 final report.
+- [x] Configure full mode as `N = 1000`, `B = 100`, `replicates = 20`.
+- [x] Implement BIC and Knee-WCSS dual K-selection outputs.
+- [x] Record `S_true`, benchmark V02 group structures, `S_oracle`, `S_star_bic`, and `S_star_knee`.
+- [x] Run V01-V04 core comparison in quick validation.
+- [x] Run active comparison with `V01`, `V02`, `V03`, `V04`, `V05`, `V07`, `V09a`, and `V09b` in quick validation.
+- [x] Ensure `V06`, `V08`, and `V10` are absent from V2 summaries.
+- [x] Implement V09b bootstrap probability with `epsilon = 0.1`.
+- [x] Run random-rho unit-ball experiment for `V05`, `V07`, and `C02_V05_V07` in quick validation.
+- [x] Generate V2 final report in quick validation.
+- [ ] Run full production V2 pipeline with default full-mode BIC enabled.
 
 ### V2 TODO / Open Questions
 
 - If `V09b` is too noisy or ineffective with `epsilon = 0.1`, test a larger epsilon.
 - If BIC fitting is too expensive at full settings, keep the failure observable in result files and record the exact bottleneck before changing scope.
+- Quick mode skips BIC fitting by default because grouped-t BIC fitting is too slow for smoke tests; set `AR_CODEX_RUN_BIC=true` to force BIC in quick mode. Full mode runs BIC by default.
 
 ### 2026-06-10 03:08:10 CEST Setup Inventory
 
@@ -405,3 +407,350 @@ Run a second AR_Codex iteration with `N = 1000`, `B = 100`, `replicates = 20`, B
 - What passed? Report saved at `scripts/chapter4/AR_Codex/results/comparison/AR_Codex_report.md`.
 - What failed? Method 1/2 were not included numerically because clean reusable runners were not available.
 - What assumptions were made? Numeric final comparison is limited to methods implemented in AR_Codex plus wrapped Method 3.
+
+### 2026-06-10 17:40:29 CEST Setup Inventory
+
+- What changed? Wrote `logs/codebase_inventory.txt` with Method 3, simulation, label, metric, K-selection, and Method 1/2 inventory.
+- What was tested? Script completed from project root.
+- What passed? Inventory file generated under AR_Codex logs.
+- What failed? No reusable Method 1 runner found; Method 2 exists mainly as exploratory Rmd/script outputs.
+- What assumptions were made? Median-bootstrap Method 3 with D1/complete linkage is the benchmark wrapper target.
+
+### 2026-06-10 17:40:47 CEST V2 Benchmark Wrapper
+
+- What changed? Ran V2 `V02` absolute-deviation benchmark in `quick` mode.
+- What was tested? Benchmark generated data through existing `sim_grouped_t_copula()` and used the AR_Codex V02 distance wrapper.
+- What passed? Saved benchmark CSV/RDS/plots under `scripts/chapter4/AR_Codex/results/benchmark` and `scripts/chapter4/AR_Codex/plots/benchmark`.
+- What failed? No benchmark wrapper failures recorded in the summary unless `failure` rows are present.
+- What assumptions were made? V2 records both BIC and Knee-WCSS group structures when BIC fitting succeeds.
+
+### 2026-06-10 17:40:47 CEST V2 Individual Variants Stage Start
+
+- Git status before stage:
+  ## ar-codex/v2-core-variants
+   M scripts/chapter4/AR_Codex/R/ar_clustering.R
+   M scripts/chapter4/AR_Codex/R/ar_combined_method.R
+   M scripts/chapter4/AR_Codex/R/ar_distances.R
+   M scripts/chapter4/AR_Codex/R/ar_evaluation.R
+   M scripts/chapter4/AR_Codex/R/ar_variants.R
+   M scripts/chapter4/AR_Codex/config/experiment_config.R
+   M scripts/chapter4/AR_Codex/logs/codebase_inventory.txt
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_coclustering.csv
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_distance_separation.csv
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_mean_distance.csv
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_replicates.csv
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_summary.csv
+   M scripts/chapter4/AR_Codex/run_all.R
+   M scripts/chapter4/AR_Codex/scripts/01_run_benchmark.R
+   M scripts/chapter4/AR_Codex/scripts/02_run_individual_variants.R
+   M scripts/chapter4/AR_Codex/scripts/03_analyze_individual_results.R
+   M scripts/chapter4/AR_Codex/scripts/04_run_combined_method.R
+   M scripts/chapter4/AR_Codex/scripts/05_compare_all_methods.R
+   M scripts/chapter4/AR_Codex/task.md
+  ?? scripts/chapter4/AR_Codex/plots/random_rho/
+  ?? scripts/chapter4/AR_Codex/results/benchmark/benchmark_coclustering_bic.csv
+  ?? scripts/chapter4/AR_Codex/results/random_rho/
+  ?? scripts/chapter4/AR_Codex/scripts/06_run_random_rho_experiment.R
+- Branch target: `ar-codex/v2-core-variants`.
+- Plan: run core methods `V01, V02, V03, V04` first, then active methods `V01, V02, V03, V04, V05, V07, V09a, V09b`.
+
+### 2026-06-10 17:43:08 CEST Setup Inventory
+
+- What changed? Wrote `logs/codebase_inventory.txt` with Method 3, simulation, label, metric, K-selection, and Method 1/2 inventory.
+- What was tested? Script completed from project root.
+- What passed? Inventory file generated under AR_Codex logs.
+- What failed? No reusable Method 1 runner found; Method 2 exists mainly as exploratory Rmd/script outputs.
+- What assumptions were made? Median-bootstrap Method 3 with D1/complete linkage is the benchmark wrapper target.
+
+### 2026-06-10 17:43:31 CEST Setup Inventory
+
+- What changed? Wrote `logs/codebase_inventory.txt` with Method 3, simulation, label, metric, K-selection, and Method 1/2 inventory.
+- What was tested? Script completed from project root.
+- What passed? Inventory file generated under AR_Codex logs.
+- What failed? No reusable Method 1 runner found; Method 2 exists mainly as exploratory Rmd/script outputs.
+- What assumptions were made? Median-bootstrap Method 3 with D1/complete linkage is the benchmark wrapper target.
+
+### 2026-06-10 17:43:33 CEST V2 Benchmark Wrapper
+
+- What changed? Ran V2 `V02` absolute-deviation benchmark in `quick` mode.
+- What was tested? Benchmark generated data through existing `sim_grouped_t_copula()` and used the AR_Codex V02 distance wrapper.
+- What passed? Saved benchmark CSV/RDS/plots under `scripts/chapter4/AR_Codex/results/benchmark` and `scripts/chapter4/AR_Codex/plots/benchmark`.
+- What failed? No benchmark wrapper failures recorded in the summary unless `failure` rows are present.
+- What assumptions were made? V2 records both BIC and Knee-WCSS group structures when BIC fitting succeeds.
+
+### 2026-06-10 17:43:33 CEST V2 Individual Variants Stage Start
+
+- Git status before stage:
+  ## ar-codex/v2-core-variants
+   M scripts/chapter4/AR_Codex/R/ar_clustering.R
+   M scripts/chapter4/AR_Codex/R/ar_combined_method.R
+   M scripts/chapter4/AR_Codex/R/ar_distances.R
+   M scripts/chapter4/AR_Codex/R/ar_evaluation.R
+   M scripts/chapter4/AR_Codex/R/ar_variants.R
+   M scripts/chapter4/AR_Codex/config/experiment_config.R
+   M scripts/chapter4/AR_Codex/logs/codebase_inventory.txt
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_coclustering.csv
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_distance_separation.csv
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_mean_distance.csv
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_replicates.csv
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_summary.csv
+   M scripts/chapter4/AR_Codex/run_all.R
+   M scripts/chapter4/AR_Codex/scripts/01_run_benchmark.R
+   M scripts/chapter4/AR_Codex/scripts/02_run_individual_variants.R
+   M scripts/chapter4/AR_Codex/scripts/03_analyze_individual_results.R
+   M scripts/chapter4/AR_Codex/scripts/04_run_combined_method.R
+   M scripts/chapter4/AR_Codex/scripts/05_compare_all_methods.R
+   M scripts/chapter4/AR_Codex/task.md
+  ?? scripts/chapter4/AR_Codex/plots/random_rho/
+  ?? scripts/chapter4/AR_Codex/results/benchmark/benchmark_coclustering_bic.csv
+  ?? scripts/chapter4/AR_Codex/results/individual_variants/v2_core_variants_coclustering_long.csv
+  ?? scripts/chapter4/AR_Codex/results/individual_variants/v2_core_variants_distance_separation.csv
+  ?? scripts/chapter4/AR_Codex/results/individual_variants/v2_core_variants_mean_distances_long.csv
+  ?? scripts/chapter4/AR_Codex/results/individual_variants/v2_core_variants_replicates.csv
+  ?? scripts/chapter4/AR_Codex/results/individual_variants/v2_core_variants_summary.csv
+  ?? scripts/chapter4/AR_Codex/results/random_rho/
+  ?? scripts/chapter4/AR_Codex/scripts/06_run_random_rho_experiment.R
+- Branch target: `ar-codex/v2-core-variants`.
+- Plan: run core methods `V01, V02, V03, V04` first, then active methods `V01, V02, V03, V04, V05, V07, V09a, V09b`.
+
+### 2026-06-10 17:43:37 CEST V2 Individual Variants Complete
+
+- What changed? Ran V2 core and active variants in `quick` mode.
+- What was tested? Core methods: `V01, V02, V03, V04`.
+- What was tested? Active methods: `V01, V02, V03, V04, V05, V07, V09a, V09b`.
+- What passed? Saved V2 CSV/RDS outputs under `scripts/chapter4/AR_Codex/results/individual_variants` and plots under `scripts/chapter4/AR_Codex/plots/individual_variants`.
+- What failed? Active failure rows: 0.
+- What assumptions were made? Inactive methods `V06, V08, V10` are excluded from V2 active summaries.
+
+### 2026-06-10 17:43:37 CEST Individual Evidence Analysis
+
+- What changed? Ranked V2 active variants against benchmark `V02` using ARI_knee, ARI_bic, oracle ARI, distance separation, and failure rate.
+- What was tested? Read benchmark and individual summary CSVs and wrote evidence CSV/Markdown.
+- What passed? Evidence outputs saved to `scripts/chapter4/AR_Codex/results/individual_variants`.
+- What failed? No analysis failure; top evidence variant is `V09a`.
+- What assumptions were made? Combined-method design will favor positive delta ARI first, then oracle ARI and separation.
+
+### 2026-06-10 17:43:37 CEST V2 Final Comparison Stage Start
+
+- Git status before stage:
+  ## ar-codex/v2-core-variants
+   M scripts/chapter4/AR_Codex/R/ar_clustering.R
+   M scripts/chapter4/AR_Codex/R/ar_combined_method.R
+   M scripts/chapter4/AR_Codex/R/ar_distances.R
+   M scripts/chapter4/AR_Codex/R/ar_evaluation.R
+   M scripts/chapter4/AR_Codex/R/ar_variants.R
+   M scripts/chapter4/AR_Codex/config/experiment_config.R
+   M scripts/chapter4/AR_Codex/logs/codebase_inventory.txt
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_coclustering.csv
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_distance_separation.csv
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_mean_distance.csv
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_replicates.csv
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_summary.csv
+   M scripts/chapter4/AR_Codex/results/individual_variants/individual_evidence_analysis.csv
+   M scripts/chapter4/AR_Codex/results/individual_variants/individual_evidence_analysis.md
+   M scripts/chapter4/AR_Codex/results/individual_variants/individual_variant_coclustering_long.csv
+   M scripts/chapter4/AR_Codex/results/individual_variants/individual_variant_distance_separation.csv
+   M scripts/chapter4/AR_Codex/results/individual_variants/individual_variant_mean_distances_long.csv
+   M scripts/chapter4/AR_Codex/results/individual_variants/individual_variant_replicates.csv
+   M scripts/chapter4/AR_Codex/results/individual_variants/individual_variant_summary.csv
+   M scripts/chapter4/AR_Codex/run_all.R
+   M scripts/chapter4/AR_Codex/scripts/01_run_benchmark.R
+   M scripts/chapter4/AR_Codex/scripts/02_run_individual_variants.R
+   M scripts/chapter4/AR_Codex/scripts/03_analyze_individual_results.R
+   M scripts/chapter4/AR_Codex/scripts/04_run_combined_method.R
+   M scripts/chapter4/AR_Codex/scripts/05_compare_all_methods.R
+   M scripts/chapter4/AR_Codex/task.md
+  ?? scripts/chapter4/AR_Codex/plots/random_rho/
+  ?? scripts/chapter4/AR_Codex/results/benchmark/benchmark_coclustering_bic.csv
+  ?? scripts/chapter4/AR_Codex/results/individual_variants/v2_core_variants_coclustering_long.csv
+  ?? scripts/chapter4/AR_Codex/results/individual_variants/v2_core_variants_distance_separation.csv
+  ?? scripts/chapter4/AR_Codex/results/individual_variants/v2_core_variants_mean_distances_long.csv
+  ?? scripts/chapter4/AR_Codex/results/individual_variants/v2_core_variants_replicates.csv
+  ?? scripts/chapter4/AR_Codex/results/individual_variants/v2_core_variants_summary.csv
+  ?? scripts/chapter4/AR_Codex/results/random_rho/
+  ?? scripts/chapter4/AR_Codex/scripts/06_run_random_rho_experiment.R
+- Branch target: `ar-codex/v2-final`.
+- Plan: compare V2 active fixed-Sigma methods and mark V02 as benchmark.
+
+### 2026-06-10 17:43:57 CEST Setup Inventory
+
+- What changed? Wrote `logs/codebase_inventory.txt` with Method 3, simulation, label, metric, K-selection, and Method 1/2 inventory.
+- What was tested? Script completed from project root.
+- What passed? Inventory file generated under AR_Codex logs.
+- What failed? No reusable Method 1 runner found; Method 2 exists mainly as exploratory Rmd/script outputs.
+- What assumptions were made? Median-bootstrap Method 3 with D1/complete linkage is the benchmark wrapper target.
+
+### 2026-06-10 17:44:00 CEST V2 Benchmark Wrapper
+
+- What changed? Ran V2 `V02` absolute-deviation benchmark in `quick` mode.
+- What was tested? Benchmark generated data through existing `sim_grouped_t_copula()` and used the AR_Codex V02 distance wrapper.
+- What passed? Saved benchmark CSV/RDS/plots under `scripts/chapter4/AR_Codex/results/benchmark` and `scripts/chapter4/AR_Codex/plots/benchmark`.
+- What failed? No benchmark wrapper failures recorded in the summary unless `failure` rows are present.
+- What assumptions were made? V2 records both BIC and Knee-WCSS group structures when BIC fitting succeeds.
+
+### 2026-06-10 17:44:00 CEST V2 Individual Variants Stage Start
+
+- Git status before stage:
+  ## ar-codex/v2-core-variants
+   M scripts/chapter4/AR_Codex/R/ar_clustering.R
+   M scripts/chapter4/AR_Codex/R/ar_combined_method.R
+   M scripts/chapter4/AR_Codex/R/ar_distances.R
+   M scripts/chapter4/AR_Codex/R/ar_evaluation.R
+   M scripts/chapter4/AR_Codex/R/ar_variants.R
+   M scripts/chapter4/AR_Codex/config/experiment_config.R
+   M scripts/chapter4/AR_Codex/logs/codebase_inventory.txt
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_coclustering.csv
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_distance_separation.csv
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_mean_distance.csv
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_replicates.csv
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_summary.csv
+   M scripts/chapter4/AR_Codex/results/individual_variants/individual_evidence_analysis.csv
+   M scripts/chapter4/AR_Codex/results/individual_variants/individual_evidence_analysis.md
+   M scripts/chapter4/AR_Codex/results/individual_variants/individual_variant_coclustering_long.csv
+   M scripts/chapter4/AR_Codex/results/individual_variants/individual_variant_distance_separation.csv
+   M scripts/chapter4/AR_Codex/results/individual_variants/individual_variant_mean_distances_long.csv
+   M scripts/chapter4/AR_Codex/results/individual_variants/individual_variant_replicates.csv
+   M scripts/chapter4/AR_Codex/results/individual_variants/individual_variant_summary.csv
+   M scripts/chapter4/AR_Codex/run_all.R
+   M scripts/chapter4/AR_Codex/scripts/01_run_benchmark.R
+   M scripts/chapter4/AR_Codex/scripts/02_run_individual_variants.R
+   M scripts/chapter4/AR_Codex/scripts/03_analyze_individual_results.R
+   M scripts/chapter4/AR_Codex/scripts/04_run_combined_method.R
+   M scripts/chapter4/AR_Codex/scripts/05_compare_all_methods.R
+   M scripts/chapter4/AR_Codex/task.md
+  ?? scripts/chapter4/AR_Codex/plots/random_rho/
+  ?? scripts/chapter4/AR_Codex/results/benchmark/benchmark_coclustering_bic.csv
+  ?? scripts/chapter4/AR_Codex/results/individual_variants/v2_core_variants_coclustering_long.csv
+  ?? scripts/chapter4/AR_Codex/results/individual_variants/v2_core_variants_distance_separation.csv
+  ?? scripts/chapter4/AR_Codex/results/individual_variants/v2_core_variants_mean_distances_long.csv
+  ?? scripts/chapter4/AR_Codex/results/individual_variants/v2_core_variants_replicates.csv
+  ?? scripts/chapter4/AR_Codex/results/individual_variants/v2_core_variants_summary.csv
+  ?? scripts/chapter4/AR_Codex/results/random_rho/
+  ?? scripts/chapter4/AR_Codex/scripts/06_run_random_rho_experiment.R
+- Branch target: `ar-codex/v2-core-variants`.
+- Plan: run core methods `V01, V02, V03, V04` first, then active methods `V01, V02, V03, V04, V05, V07, V09a, V09b`.
+
+### 2026-06-10 17:44:04 CEST V2 Individual Variants Complete
+
+- What changed? Ran V2 core and active variants in `quick` mode.
+- What was tested? Core methods: `V01, V02, V03, V04`.
+- What was tested? Active methods: `V01, V02, V03, V04, V05, V07, V09a, V09b`.
+- What passed? Saved V2 CSV/RDS outputs under `scripts/chapter4/AR_Codex/results/individual_variants` and plots under `scripts/chapter4/AR_Codex/plots/individual_variants`.
+- What failed? Active failure rows: 0.
+- What assumptions were made? Inactive methods `V06, V08, V10` are excluded from V2 active summaries.
+
+### 2026-06-10 17:44:04 CEST Individual Evidence Analysis
+
+- What changed? Ranked V2 active variants against benchmark `V02` using ARI_knee, ARI_bic, oracle ARI, distance separation, and failure rate.
+- What was tested? Read benchmark and individual summary CSVs and wrote evidence CSV/Markdown.
+- What passed? Evidence outputs saved to `scripts/chapter4/AR_Codex/results/individual_variants`.
+- What failed? No analysis failure; top evidence variant is `V09a`.
+- What assumptions were made? Combined-method design will favor positive delta ARI first, then oracle ARI and separation.
+
+### 2026-06-10 17:44:04 CEST V2 Final Comparison Stage Start
+
+- Git status before stage:
+  ## ar-codex/v2-core-variants
+   M scripts/chapter4/AR_Codex/R/ar_clustering.R
+   M scripts/chapter4/AR_Codex/R/ar_combined_method.R
+   M scripts/chapter4/AR_Codex/R/ar_distances.R
+   M scripts/chapter4/AR_Codex/R/ar_evaluation.R
+   M scripts/chapter4/AR_Codex/R/ar_variants.R
+   M scripts/chapter4/AR_Codex/config/experiment_config.R
+   M scripts/chapter4/AR_Codex/logs/codebase_inventory.txt
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_coclustering.csv
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_distance_separation.csv
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_mean_distance.csv
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_replicates.csv
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_summary.csv
+   M scripts/chapter4/AR_Codex/results/individual_variants/individual_evidence_analysis.csv
+   M scripts/chapter4/AR_Codex/results/individual_variants/individual_evidence_analysis.md
+   M scripts/chapter4/AR_Codex/results/individual_variants/individual_variant_coclustering_long.csv
+   M scripts/chapter4/AR_Codex/results/individual_variants/individual_variant_distance_separation.csv
+   M scripts/chapter4/AR_Codex/results/individual_variants/individual_variant_mean_distances_long.csv
+   M scripts/chapter4/AR_Codex/results/individual_variants/individual_variant_replicates.csv
+   M scripts/chapter4/AR_Codex/results/individual_variants/individual_variant_summary.csv
+   M scripts/chapter4/AR_Codex/run_all.R
+   M scripts/chapter4/AR_Codex/scripts/01_run_benchmark.R
+   M scripts/chapter4/AR_Codex/scripts/02_run_individual_variants.R
+   M scripts/chapter4/AR_Codex/scripts/03_analyze_individual_results.R
+   M scripts/chapter4/AR_Codex/scripts/04_run_combined_method.R
+   M scripts/chapter4/AR_Codex/scripts/05_compare_all_methods.R
+   M scripts/chapter4/AR_Codex/task.md
+  ?? scripts/chapter4/AR_Codex/plots/random_rho/
+  ?? scripts/chapter4/AR_Codex/results/benchmark/benchmark_coclustering_bic.csv
+  ?? scripts/chapter4/AR_Codex/results/individual_variants/v2_core_variants_coclustering_long.csv
+  ?? scripts/chapter4/AR_Codex/results/individual_variants/v2_core_variants_distance_separation.csv
+  ?? scripts/chapter4/AR_Codex/results/individual_variants/v2_core_variants_mean_distances_long.csv
+  ?? scripts/chapter4/AR_Codex/results/individual_variants/v2_core_variants_replicates.csv
+  ?? scripts/chapter4/AR_Codex/results/individual_variants/v2_core_variants_summary.csv
+  ?? scripts/chapter4/AR_Codex/results/random_rho/
+  ?? scripts/chapter4/AR_Codex/scripts/06_run_random_rho_experiment.R
+- Branch target: `ar-codex/v2-final`.
+- Plan: compare V2 active fixed-Sigma methods and mark V02 as benchmark.
+
+### 2026-06-10 17:44:06 CEST V2 Final Comparison Complete
+
+- What changed? Generated V2 fixed-Sigma comparison and report in `quick` mode.
+- What was tested? Active methods `V01, V02, V03, V04, V05, V07, V09a, V09b`; benchmark `V02`.
+- What passed? Report saved at `scripts/chapter4/AR_Codex/results/comparison/AR_Codex_V2_report.md`.
+- What failed? Inactive method leakage count: 0.
+- What assumptions were made? Numeric V2 fixed-Sigma comparison uses active AR_Codex methods only.
+
+### 2026-06-10 17:44:06 CEST V2 Random-Rho Stage Start
+
+- Git status before stage:
+  ## ar-codex/v2-core-variants
+   M scripts/chapter4/AR_Codex/R/ar_clustering.R
+   M scripts/chapter4/AR_Codex/R/ar_combined_method.R
+   M scripts/chapter4/AR_Codex/R/ar_distances.R
+   M scripts/chapter4/AR_Codex/R/ar_evaluation.R
+   M scripts/chapter4/AR_Codex/R/ar_variants.R
+   M scripts/chapter4/AR_Codex/config/experiment_config.R
+   M scripts/chapter4/AR_Codex/logs/codebase_inventory.txt
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_coclustering.csv
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_distance_separation.csv
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_mean_distance.csv
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_replicates.csv
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_summary.csv
+   M scripts/chapter4/AR_Codex/results/individual_variants/individual_evidence_analysis.csv
+   M scripts/chapter4/AR_Codex/results/individual_variants/individual_evidence_analysis.md
+   M scripts/chapter4/AR_Codex/results/individual_variants/individual_variant_coclustering_long.csv
+   M scripts/chapter4/AR_Codex/results/individual_variants/individual_variant_distance_separation.csv
+   M scripts/chapter4/AR_Codex/results/individual_variants/individual_variant_mean_distances_long.csv
+   M scripts/chapter4/AR_Codex/results/individual_variants/individual_variant_replicates.csv
+   M scripts/chapter4/AR_Codex/results/individual_variants/individual_variant_summary.csv
+   M scripts/chapter4/AR_Codex/run_all.R
+   M scripts/chapter4/AR_Codex/scripts/01_run_benchmark.R
+   M scripts/chapter4/AR_Codex/scripts/02_run_individual_variants.R
+   M scripts/chapter4/AR_Codex/scripts/03_analyze_individual_results.R
+   M scripts/chapter4/AR_Codex/scripts/04_run_combined_method.R
+   M scripts/chapter4/AR_Codex/scripts/05_compare_all_methods.R
+   M scripts/chapter4/AR_Codex/task.md
+  ?? scripts/chapter4/AR_Codex/plots/random_rho/
+  ?? scripts/chapter4/AR_Codex/results/benchmark/benchmark_coclustering_bic.csv
+  ?? scripts/chapter4/AR_Codex/results/comparison/AR_Codex_V2_report.md
+  ?? scripts/chapter4/AR_Codex/results/comparison/v2_all_coclustering_long.csv
+  ?? scripts/chapter4/AR_Codex/results/comparison/v2_all_distance_separation.csv
+  ?? scripts/chapter4/AR_Codex/results/comparison/v2_all_mean_distances_long.csv
+  ?? scripts/chapter4/AR_Codex/results/comparison/v2_all_method_replicates.csv
+  ?? scripts/chapter4/AR_Codex/results/comparison/v2_all_method_summary.csv
+  ?? scripts/chapter4/AR_Codex/results/comparison/v2_benchmark_replicates.csv
+  ?? scripts/chapter4/AR_Codex/results/comparison/v2_benchmark_summary.csv
+  ?? scripts/chapter4/AR_Codex/results/individual_variants/v2_core_variants_coclustering_long.csv
+  ?? scripts/chapter4/AR_Codex/results/individual_variants/v2_core_variants_distance_separation.csv
+  ?? scripts/chapter4/AR_Codex/results/individual_variants/v2_core_variants_mean_distances_long.csv
+  ?? scripts/chapter4/AR_Codex/results/individual_variants/v2_core_variants_replicates.csv
+  ?? scripts/chapter4/AR_Codex/results/individual_variants/v2_core_variants_summary.csv
+  ?? scripts/chapter4/AR_Codex/results/random_rho/
+  ?? scripts/chapter4/AR_Codex/scripts/06_run_random_rho_experiment.R
+- Branch target: `ar-codex/v2-random-rho`.
+- Plan: run random-rho methods `V05, V07, C02_V05_V07`.
+
+### 2026-06-10 17:44:08 CEST V2 Random-Rho Complete
+
+- What changed? Ran random-rho unit-ball experiment in `quick` mode.
+- What was tested? Methods `V05, V07, C02_V05_V07`.
+- What passed? Saved outputs under `scripts/chapter4/AR_Codex/results/random_rho` and plots under `scripts/chapter4/AR_Codex/plots/random_rho`.
+- What failed? Failure rows: 0.
+- What assumptions were made? Unit-ball Gram matrices are eigen-repaired to positive-definite correlation matrices before simulation.
