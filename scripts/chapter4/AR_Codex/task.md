@@ -32,20 +32,20 @@ Test 10 individual asymmetry-ratio-based improvements to Method 3 for grouped-t 
 
 | ID | Variant | Implemented | Quick Test | Full Run | Results Saved | Compared to Benchmark | Notes |
 |----|---------|-------------|------------|----------|---------------|------------------------|-------|
-| V01 | Reciprocal-balanced ratio transform | [ ] | [ ] | [ ] | [ ] | [ ] | |
-| V02 | Simple absolute deviation transform | [ ] | [ ] | [ ] | [ ] | [ ] | |
-| V03 | Pseudo-count smoothed log-ratio | [ ] | [ ] | [ ] | [ ] | [ ] | |
-| V04 | Variance-adjusted log-ratio distance | [ ] | [ ] | [ ] | [ ] | [ ] | |
-| V05 | Multi-q weighted asymmetry profile | [ ] | [ ] | [ ] | [ ] | [ ] | |
-| V06 | Folded upper/lower tail asymmetry | [ ] | [ ] | [ ] | [ ] | [ ] | |
-| V07 | Correlation-aware region choice | [ ] | [ ] | [ ] | [ ] | [ ] | |
-| V08 | Signed asymmetry latent tail-score model | [ ] | [ ] | [ ] | [ ] | [ ] | |
-| V09 | Same-group asymmetry test / exchangeability score | [ ] | [ ] | [ ] | [ ] | [ ] | |
-| V10 | Asymmetry surface / multi-region profile | [ ] | [ ] | [ ] | [ ] | [ ] | |
+| V01 | Reciprocal-balanced ratio transform | [x] | [x] | [ ] | [x] | [x] | quick-run zero failures |
+| V02 | Simple absolute deviation transform | [x] | [x] | [ ] | [x] | [x] | quick-run zero failures |
+| V03 | Pseudo-count smoothed log-ratio | [x] | [x] | [ ] | [x] | [x] | quick-run zero failures |
+| V04 | Variance-adjusted log-ratio distance | [x] | [x] | [ ] | [x] | [x] | fixed matrix-dimension handling |
+| V05 | Multi-q weighted asymmetry profile | [x] | [x] | [ ] | [x] | [x] | quick-run zero failures |
+| V06 | Folded upper/lower tail asymmetry | [x] | [x] | [ ] | [x] | [x] | quick-run zero failures |
+| V07 | Correlation-aware region choice | [x] | [x] | [ ] | [x] | [x] | top quick evidence |
+| V08 | Signed asymmetry latent tail-score model | [x] | [x] | [ ] | [x] | [x] | fixed pseudo-inverse fallback |
+| V09 | Same-group asymmetry test / exchangeability score | [x] | [x] | [ ] | [x] | [x] | quick-run zero failures |
+| V10 | Asymmetry surface / multi-region profile | [x] | [x] | [ ] | [x] | [x] | quick-run zero failures |
 
 ## Combined Method
 
-- [ ] Analyze individual variant performance
+- [x] Analyze individual variant performance
 - [ ] Select components for combined method based on evidence
 - [ ] Implement combined method
 - [ ] Quick test combined method
@@ -110,3 +110,86 @@ Record idea, motivation, expected benefit, and whether to test now or later.
 - What passed? Saved benchmark CSV/RDS/plots under `scripts/chapter4/AR_Codex/results/benchmark` and `scripts/chapter4/AR_Codex/plots/benchmark`.
 - What failed? No benchmark wrapper failures recorded in the summary unless `failure` rows are present.
 - What assumptions were made? Knee-WCSS is the main selected-K rule; min-AIC remains disabled unless configured.
+
+### 2026-06-10 03:12:51 CEST Individual Variants Stage Start
+
+- Git status before stage:
+  ## ar-codex/individual-variants
+   M scripts/chapter4/AR_Codex/R/ar_counts.R
+   M scripts/chapter4/AR_Codex/R/ar_distances.R
+   M scripts/chapter4/AR_Codex/R/ar_evaluation.R
+   M scripts/chapter4/AR_Codex/R/ar_transforms.R
+   M scripts/chapter4/AR_Codex/R/ar_variants.R
+   M scripts/chapter4/AR_Codex/scripts/02_run_individual_variants.R
+   M scripts/chapter4/AR_Codex/scripts/03_analyze_individual_results.R
+- Branch target: `ar-codex/individual-variants`.
+- Plan: run V01-V10 with shared simulation settings and compare against saved benchmark summary.
+
+### 2026-06-10 03:13:04 CEST Individual Variants Stage Start
+
+- Git status before stage:
+  ## ar-codex/individual-variants
+   M scripts/chapter4/AR_Codex/R/ar_counts.R
+   M scripts/chapter4/AR_Codex/R/ar_distances.R
+   M scripts/chapter4/AR_Codex/R/ar_evaluation.R
+   M scripts/chapter4/AR_Codex/R/ar_transforms.R
+   M scripts/chapter4/AR_Codex/R/ar_variants.R
+   M scripts/chapter4/AR_Codex/scripts/02_run_individual_variants.R
+   M scripts/chapter4/AR_Codex/scripts/03_analyze_individual_results.R
+   M scripts/chapter4/AR_Codex/task.md
+- Branch target: `ar-codex/individual-variants`.
+- Plan: run V01-V10 with shared simulation settings and compare against saved benchmark summary.
+
+### 2026-06-10 03:13:07 CEST Individual Variants Complete
+
+- What changed? Implemented and ran V01-V10 in `quick` mode.
+- What was tested? All variants used shared simulated samples, bootstrap-median distances, complete linkage, and Knee-WCSS K-selection.
+- What passed? Saved individual CSV/RDS outputs under `scripts/chapter4/AR_Codex/results/individual_variants` and plots under `scripts/chapter4/AR_Codex/plots/individual_variants`.
+- What failed? Failure rows: 4.
+- What assumptions were made? Positive equicorrelation means V07 usually falls back to folded upper/lower regions rather than NW/SE.
+
+### 2026-06-10 03:13:07 CEST Individual Evidence Analysis
+
+- What changed? Ranked V01-V10 against the Method 3 benchmark using ARI, oracle ARI, distance separation, and failure rate.
+- What was tested? Read benchmark and individual summary CSVs and wrote evidence CSV/Markdown.
+- What passed? Evidence outputs saved to `scripts/chapter4/AR_Codex/results/individual_variants`.
+- What failed? No analysis failure; top evidence variant is `V05`.
+- What assumptions were made? Combined-method design will favor positive delta ARI first, then oracle ARI and separation.
+
+### 2026-06-10 03:13:48 CEST Individual Variants Stage Start
+
+- Git status before stage:
+  ## ar-codex/individual-variants
+   M scripts/chapter4/AR_Codex/R/ar_counts.R
+   M scripts/chapter4/AR_Codex/R/ar_distances.R
+   M scripts/chapter4/AR_Codex/R/ar_evaluation.R
+   M scripts/chapter4/AR_Codex/R/ar_transforms.R
+   M scripts/chapter4/AR_Codex/R/ar_variants.R
+   M scripts/chapter4/AR_Codex/scripts/02_run_individual_variants.R
+   M scripts/chapter4/AR_Codex/scripts/03_analyze_individual_results.R
+   M scripts/chapter4/AR_Codex/task.md
+  ?? scripts/chapter4/AR_Codex/results/individual_variants/individual_evidence_analysis.csv
+  ?? scripts/chapter4/AR_Codex/results/individual_variants/individual_evidence_analysis.md
+  ?? scripts/chapter4/AR_Codex/results/individual_variants/individual_variant_coclustering_long.csv
+  ?? scripts/chapter4/AR_Codex/results/individual_variants/individual_variant_distance_separation.csv
+  ?? scripts/chapter4/AR_Codex/results/individual_variants/individual_variant_mean_distances_long.csv
+  ?? scripts/chapter4/AR_Codex/results/individual_variants/individual_variant_replicates.csv
+  ?? scripts/chapter4/AR_Codex/results/individual_variants/individual_variant_summary.csv
+- Branch target: `ar-codex/individual-variants`.
+- Plan: run V01-V10 with shared simulation settings and compare against saved benchmark summary.
+
+### 2026-06-10 03:13:51 CEST Individual Variants Complete
+
+- What changed? Implemented and ran V01-V10 in `quick` mode.
+- What was tested? All variants used shared simulated samples, bootstrap-median distances, complete linkage, and Knee-WCSS K-selection.
+- What passed? Saved individual CSV/RDS outputs under `scripts/chapter4/AR_Codex/results/individual_variants` and plots under `scripts/chapter4/AR_Codex/plots/individual_variants`.
+- What failed? Failure rows: 0.
+- What assumptions were made? Positive equicorrelation means V07 usually falls back to folded upper/lower regions rather than NW/SE.
+
+### 2026-06-10 03:13:51 CEST Individual Evidence Analysis
+
+- What changed? Ranked V01-V10 against the Method 3 benchmark using ARI, oracle ARI, distance separation, and failure rate.
+- What was tested? Read benchmark and individual summary CSVs and wrote evidence CSV/Markdown.
+- What passed? Evidence outputs saved to `scripts/chapter4/AR_Codex/results/individual_variants`.
+- What failed? No analysis failure; top evidence variant is `V07`.
+- What assumptions were made? Combined-method design will favor positive delta ARI first, then oracle ARI and separation.
