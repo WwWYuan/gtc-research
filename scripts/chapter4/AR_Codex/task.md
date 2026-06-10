@@ -20,13 +20,13 @@ Test 10 individual asymmetry-ratio-based improvements to Method 3 for grouped-t 
 
 ## Benchmark
 
-- [ ] Locate current Method 3 benchmark implementation
-- [ ] Wrap benchmark in AR_Codex
-- [ ] Run quick benchmark test
+- [x] Locate current Method 3 benchmark implementation
+- [x] Wrap benchmark in AR_Codex
+- [x] Run quick benchmark test
 - [ ] Run full benchmark
-- [ ] Save benchmark results
-- [ ] Save benchmark plots
-- Notes: setup files created only; benchmark implementation has not started.
+- [x] Save benchmark results
+- [x] Save benchmark plots
+- Notes: setup stage now wraps median-bootstrap Method 3 via existing safe pipeline functions. Full benchmark will run with the final staged workflow.
 
 ## Individual Variants
 
@@ -94,3 +94,19 @@ Add timestamped notes answering:
 ## New Ideas During Experimentation
 
 Record idea, motivation, expected benefit, and whether to test now or later.
+
+### 2026-06-10 03:08:10 CEST Setup Inventory
+
+- What changed? Wrote `logs/codebase_inventory.txt` with Method 3, simulation, label, metric, K-selection, and Method 1/2 inventory.
+- What was tested? Script completed from project root.
+- What passed? Inventory file generated under AR_Codex logs.
+- What failed? No reusable Method 1 runner found; Method 2 exists mainly as exploratory Rmd/script outputs.
+- What assumptions were made? Median-bootstrap Method 3 with D1/complete linkage is the benchmark wrapper target.
+
+### 2026-06-10 03:08:13 CEST Benchmark Wrapper
+
+- What changed? Ran Method 3 benchmark wrapper in `quick` mode.
+- What was tested? Benchmark generated data through existing `sim_grouped_t_copula()` and wrapped existing `compute_D_star()` logic.
+- What passed? Saved benchmark CSV/RDS/plots under `scripts/chapter4/AR_Codex/results/benchmark` and `scripts/chapter4/AR_Codex/plots/benchmark`.
+- What failed? No benchmark wrapper failures recorded in the summary unless `failure` rows are present.
+- What assumptions were made? Knee-WCSS is the main selected-K rule; min-AIC remains disabled unless configured.
