@@ -1,20 +1,22 @@
 AR_Codex codebase inventory
-Generated: 2026-06-10 17:43:57 CEST
+Generated: 2026-06-10 18:35:24 CEST
 
 Git status before setup-stage execution:
-## ar-codex/v2-core-variants
+## ar-codex/v2-final
  M scripts/chapter4/AR_Codex/R/ar_clustering.R
- M scripts/chapter4/AR_Codex/R/ar_combined_method.R
- M scripts/chapter4/AR_Codex/R/ar_distances.R
- M scripts/chapter4/AR_Codex/R/ar_evaluation.R
- M scripts/chapter4/AR_Codex/R/ar_variants.R
  M scripts/chapter4/AR_Codex/config/experiment_config.R
  M scripts/chapter4/AR_Codex/logs/codebase_inventory.txt
- M scripts/chapter4/AR_Codex/results/benchmark/benchmark_coclustering.csv
- M scripts/chapter4/AR_Codex/results/benchmark/benchmark_distance_separation.csv
- M scripts/chapter4/AR_Codex/results/benchmark/benchmark_mean_distance.csv
+ M scripts/chapter4/AR_Codex/results/benchmark/benchmark_coclustering_bic.csv
  M scripts/chapter4/AR_Codex/results/benchmark/benchmark_replicates.csv
  M scripts/chapter4/AR_Codex/results/benchmark/benchmark_summary.csv
+ M scripts/chapter4/AR_Codex/results/comparison/AR_Codex_V2_report.md
+ M scripts/chapter4/AR_Codex/results/comparison/v2_all_coclustering_long.csv
+ M scripts/chapter4/AR_Codex/results/comparison/v2_all_distance_separation.csv
+ M scripts/chapter4/AR_Codex/results/comparison/v2_all_mean_distances_long.csv
+ M scripts/chapter4/AR_Codex/results/comparison/v2_all_method_replicates.csv
+ M scripts/chapter4/AR_Codex/results/comparison/v2_all_method_summary.csv
+ M scripts/chapter4/AR_Codex/results/comparison/v2_benchmark_replicates.csv
+ M scripts/chapter4/AR_Codex/results/comparison/v2_benchmark_summary.csv
  M scripts/chapter4/AR_Codex/results/individual_variants/individual_evidence_analysis.csv
  M scripts/chapter4/AR_Codex/results/individual_variants/individual_evidence_analysis.md
  M scripts/chapter4/AR_Codex/results/individual_variants/individual_variant_coclustering_long.csv
@@ -22,22 +24,15 @@ Git status before setup-stage execution:
  M scripts/chapter4/AR_Codex/results/individual_variants/individual_variant_mean_distances_long.csv
  M scripts/chapter4/AR_Codex/results/individual_variants/individual_variant_replicates.csv
  M scripts/chapter4/AR_Codex/results/individual_variants/individual_variant_summary.csv
- M scripts/chapter4/AR_Codex/run_all.R
- M scripts/chapter4/AR_Codex/scripts/01_run_benchmark.R
- M scripts/chapter4/AR_Codex/scripts/02_run_individual_variants.R
- M scripts/chapter4/AR_Codex/scripts/03_analyze_individual_results.R
- M scripts/chapter4/AR_Codex/scripts/04_run_combined_method.R
- M scripts/chapter4/AR_Codex/scripts/05_compare_all_methods.R
+ M scripts/chapter4/AR_Codex/results/individual_variants/v2_core_variants_coclustering_long.csv
+ M scripts/chapter4/AR_Codex/results/individual_variants/v2_core_variants_distance_separation.csv
+ M scripts/chapter4/AR_Codex/results/individual_variants/v2_core_variants_mean_distances_long.csv
+ M scripts/chapter4/AR_Codex/results/individual_variants/v2_core_variants_replicates.csv
+ M scripts/chapter4/AR_Codex/results/individual_variants/v2_core_variants_summary.csv
+ M scripts/chapter4/AR_Codex/results/random_rho/AR_Codex_V2_random_rho_report.md
+ M scripts/chapter4/AR_Codex/results/random_rho/random_rho_replicates.csv
+ M scripts/chapter4/AR_Codex/results/random_rho/random_rho_summary.csv
  M scripts/chapter4/AR_Codex/task.md
-?? scripts/chapter4/AR_Codex/plots/random_rho/
-?? scripts/chapter4/AR_Codex/results/benchmark/benchmark_coclustering_bic.csv
-?? scripts/chapter4/AR_Codex/results/individual_variants/v2_core_variants_coclustering_long.csv
-?? scripts/chapter4/AR_Codex/results/individual_variants/v2_core_variants_distance_separation.csv
-?? scripts/chapter4/AR_Codex/results/individual_variants/v2_core_variants_mean_distances_long.csv
-?? scripts/chapter4/AR_Codex/results/individual_variants/v2_core_variants_replicates.csv
-?? scripts/chapter4/AR_Codex/results/individual_variants/v2_core_variants_summary.csv
-?? scripts/chapter4/AR_Codex/results/random_rho/
-?? scripts/chapter4/AR_Codex/scripts/06_run_random_rho_experiment.R
 
 Relevant files:
 - Script/chapter4/AR method pipline script.R: exists; 13827 bytes; 415 lines

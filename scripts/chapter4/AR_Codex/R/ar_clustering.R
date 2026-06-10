@@ -1,9 +1,43 @@
 # Clustering and K-selection wrappers.
 
+ar_codex_aic_bic_with_timeout <- function(U, k, hc, timeout_sec) {
+  fit_expr <- quote({
+    out <- NULL
+    utils::capture.output(out <- AIC_BIC(U, k, nrow(U), hc))
+    out
+  })
+
+  if (is.finite(timeout_sec) && .Platform$OS.type != "windows" &&
+      requireNamespace("parallel", quietly = TRUE)) {
+    job <- parallel::mcparallel(eval(fit_expr), silent = TRUE)
+    start <- Sys.time()
+    repeat {
+      collected <- parallel::mccollect(job, wait = FALSE)
+      if (!is.null(collected)) {
+        value <- collected[[1]]
+        if (inherits(value, "try-error")) stop(as.character(value), call. = FALSE)
+        return(value)
+      }
+      elapsed <- as.numeric(difftime(Sys.time(), start, units = "secs"))
+      if (elapsed >= timeout_sec) {
+        tools::pskill(job$pid, signal = 15)
+        Sys.sleep(0.2)
+        tools::pskill(job$pid, signal = 9)
+        parallel::mccollect(job, wait = FALSE)
+        stop(sprintf("AIC_BIC timeout after %.1f seconds for K=%s", timeout_sec, k), call. = FALSE)
+      }
+      Sys.sleep(0.2)
+    }
+  }
+
+  eval(fit_expr)
+}
+
 ar_codex_select_k <- function(D, hc, U, K_range, run_bic = TRUE) {
   D_vec <- D[lower.tri(D)]
   wcss_vals <- numeric(length(K_range))
   bic_vals <- rep(NA_real_, length(K_range))
+  bic_errors <- rep(NA_character_, length(K_range))
 
   for (idx in seq_along(K_range)) {
     k <- K_range[idx]
@@ -11,12 +45,13 @@ ar_codex_select_k <- function(D, hc, U, K_range, run_bic = TRUE) {
     wcss_vals[idx] <- wb["Total_WCSS"]
     if (isTRUE(run_bic)) {
       ab <- tryCatch(
-        suppressWarnings(suppressMessages({
-          out <- NULL
-          utils::capture.output(out <- AIC_BIC(U, k, nrow(U), hc))
-          out
-        })),
-        error = function(e) c(AIC = NA_real_, BIC = NA_real_)
+        suppressWarnings(suppressMessages(
+          ar_codex_aic_bic_with_timeout(U, k, hc, AR_CODEX_BIC_TIMEOUT_SEC)
+        )),
+        error = function(e) {
+          bic_errors[idx] <<- conditionMessage(e)
+          c(AIC = NA_real_, BIC = NA_real_)
+        }
       )
       bic_vals[idx] <- ab["BIC"]
     }
@@ -32,6 +67,7 @@ ar_codex_select_k <- function(D, hc, U, K_range, run_bic = TRUE) {
     K_bic = K_bic,
     wcss_vals = wcss_vals,
     bic_vals = bic_vals,
+    bic_errors = bic_errors,
     K_range = K_range,
     knee_res = knee_res
   )

@@ -39,6 +39,13 @@ AR_CODEX_RUN_BIC <- if (is.na(AR_CODEX_RUN_BIC_ENV)) {
 } else {
   identical(tolower(AR_CODEX_RUN_BIC_ENV), "true")
 }
+AR_CODEX_BIC_TIMEOUT_SEC <- as.numeric(Sys.getenv(
+  "AR_CODEX_BIC_TIMEOUT_SEC",
+  unset = if (AR_CODEX_QUICK_TEST) "60" else "300"
+))
+if (!is.finite(AR_CODEX_BIC_TIMEOUT_SEC) || AR_CODEX_BIC_TIMEOUT_SEC <= 0) {
+  AR_CODEX_BIC_TIMEOUT_SEC <- Inf
+}
 
 AR_CODEX_DOF_TRUE <- c(2, 2, 5, 5, 8, 8, 15, 15, 15)
 AR_CODEX_TRUE_LABELS <- as.integer(factor(AR_CODEX_DOF_TRUE, levels = unique(AR_CODEX_DOF_TRUE)))
