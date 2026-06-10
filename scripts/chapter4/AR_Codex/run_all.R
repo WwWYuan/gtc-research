@@ -1,5 +1,4 @@
 # Run the full AR_Codex pipeline from the project root.
-# Current stage scripts are scaffolds; implementation will be added stage by stage.
 
 source(file.path("scripts", "chapter4", "AR_Codex", "scripts", "00_check_existing_code.R"))
 source(file.path("scripts", "chapter4", "AR_Codex", "scripts", "01_run_benchmark.R"))

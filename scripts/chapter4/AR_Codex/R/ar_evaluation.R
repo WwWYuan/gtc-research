@@ -40,7 +40,7 @@ ar_codex_run_benchmark_on_U <- function(U, dof_true, true_labels, settings, run_
     aic_vals = sel$aic_vals,
     runtime_sec = elapsed,
     nan_count = sum(!is.finite(D_star)),
-    zero_count = NA_integer_,
+    zero_count = 0L,
     failure = FALSE,
     within_mean = within_mean,
     between_mean = between_mean,

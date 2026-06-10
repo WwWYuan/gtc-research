@@ -1,14 +1,19 @@
 AR_Codex codebase inventory
-Generated: 2026-06-10 03:08:10 CEST
+Generated: 2026-06-10 03:18:54 CEST
 
 Git status before setup-stage execution:
-## ar-codex/setup
- M scripts/chapter4/AR_Codex/R/ar_clustering.R
+## ar-codex/final-comparison
  M scripts/chapter4/AR_Codex/R/ar_evaluation.R
- M scripts/chapter4/AR_Codex/R/utils.R
- M scripts/chapter4/AR_Codex/config/experiment_config.R
- M scripts/chapter4/AR_Codex/scripts/00_check_existing_code.R
- M scripts/chapter4/AR_Codex/scripts/01_run_benchmark.R
+ M scripts/chapter4/AR_Codex/run_all.R
+ M scripts/chapter4/AR_Codex/scripts/05_compare_all_methods.R
+ M scripts/chapter4/AR_Codex/task.md
+?? scripts/chapter4/AR_Codex/results/comparison/AR_Codex_report.md
+?? scripts/chapter4/AR_Codex/results/comparison/all_coclustering_long.csv
+?? scripts/chapter4/AR_Codex/results/comparison/all_distance_separation.csv
+?? scripts/chapter4/AR_Codex/results/comparison/all_mean_distances_long.csv
+?? scripts/chapter4/AR_Codex/results/comparison/all_method_replicates.csv
+?? scripts/chapter4/AR_Codex/results/comparison/all_method_summary.csv
+?? scripts/chapter4/AR_Codex/results/comparison/method1_method2_availability.csv
 
 Relevant files:
 - Script/chapter4/AR method pipline script.R: exists; 13827 bytes; 415 lines

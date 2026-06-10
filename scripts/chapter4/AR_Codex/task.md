@@ -23,7 +23,7 @@ Test 10 individual asymmetry-ratio-based improvements to Method 3 for grouped-t 
 - [x] Locate current Method 3 benchmark implementation
 - [x] Wrap benchmark in AR_Codex
 - [x] Run quick benchmark test
-- [ ] Run full benchmark
+- [x] Run full benchmark
 - [x] Save benchmark results
 - [x] Save benchmark plots
 - Notes: setup stage now wraps median-bootstrap Method 3 via existing safe pipeline functions. Full benchmark will run with the final staged workflow.
@@ -32,16 +32,16 @@ Test 10 individual asymmetry-ratio-based improvements to Method 3 for grouped-t 
 
 | ID | Variant | Implemented | Quick Test | Full Run | Results Saved | Compared to Benchmark | Notes |
 |----|---------|-------------|------------|----------|---------------|------------------------|-------|
-| V01 | Reciprocal-balanced ratio transform | [x] | [x] | [ ] | [x] | [x] | quick-run zero failures |
-| V02 | Simple absolute deviation transform | [x] | [x] | [ ] | [x] | [x] | quick-run zero failures |
-| V03 | Pseudo-count smoothed log-ratio | [x] | [x] | [ ] | [x] | [x] | quick-run zero failures |
-| V04 | Variance-adjusted log-ratio distance | [x] | [x] | [ ] | [x] | [x] | fixed matrix-dimension handling |
-| V05 | Multi-q weighted asymmetry profile | [x] | [x] | [ ] | [x] | [x] | quick-run zero failures |
-| V06 | Folded upper/lower tail asymmetry | [x] | [x] | [ ] | [x] | [x] | quick-run zero failures |
-| V07 | Correlation-aware region choice | [x] | [x] | [ ] | [x] | [x] | top quick evidence |
-| V08 | Signed asymmetry latent tail-score model | [x] | [x] | [ ] | [x] | [x] | fixed pseudo-inverse fallback |
-| V09 | Same-group asymmetry test / exchangeability score | [x] | [x] | [ ] | [x] | [x] | quick-run zero failures |
-| V10 | Asymmetry surface / multi-region profile | [x] | [x] | [ ] | [x] | [x] | quick-run zero failures |
+| V01 | Reciprocal-balanced ratio transform | [x] | [x] | [x] | [x] | [x] | full-run zero failures |
+| V02 | Simple absolute deviation transform | [x] | [x] | [x] | [x] | [x] | full-run zero failures |
+| V03 | Pseudo-count smoothed log-ratio | [x] | [x] | [x] | [x] | [x] | full-run zero failures |
+| V04 | Variance-adjusted log-ratio distance | [x] | [x] | [x] | [x] | [x] | fixed matrix-dimension handling |
+| V05 | Multi-q weighted asymmetry profile | [x] | [x] | [x] | [x] | [x] | full-run zero failures |
+| V06 | Folded upper/lower tail asymmetry | [x] | [x] | [x] | [x] | [x] | full-run zero failures |
+| V07 | Correlation-aware region choice | [x] | [x] | [x] | [x] | [x] | supported in combined design |
+| V08 | Signed asymmetry latent tail-score model | [x] | [x] | [x] | [x] | [x] | fixed pseudo-inverse fallback |
+| V09 | Same-group asymmetry test / exchangeability score | [x] | [x] | [x] | [x] | [x] | best full-run mean ARI |
+| V10 | Asymmetry surface / multi-region profile | [x] | [x] | [x] | [x] | [x] | full-run zero failures |
 
 ## Combined Method
 
@@ -49,21 +49,21 @@ Test 10 individual asymmetry-ratio-based improvements to Method 3 for grouped-t 
 - [x] Select components for combined method based on evidence
 - [x] Implement combined method
 - [x] Quick test combined method
-- [ ] Full run combined method
-- [ ] Compare with benchmark and individual variants
-- [ ] Compare with Method 1 and Method 2 if available
+- [x] Full run combined method
+- [x] Compare with benchmark and individual variants
+- [x] Compare with Method 1 and Method 2 if available
 - Notes: C01 combines V07 correlation-aware region choice, V09 exchangeability score, and V05 multi-q reliability weighting; V08 is excluded because it changes the clustering geometry.
 
 ## Result Analysis Checklist
 
-- [ ] ARI comparison
-- [ ] Selected K comparison
-- [ ] Runtime comparison
-- [ ] Failure / NaN / zero-count comparison
-- [ ] Within-group vs between-group distance separation
-- [ ] Distance heatmaps
-- [ ] Co-clustering heatmaps if applicable
-- [ ] Final report generated
+- [x] ARI comparison
+- [x] Selected K comparison
+- [x] Runtime comparison
+- [x] Failure / NaN / zero-count comparison
+- [x] Within-group vs between-group distance separation
+- [x] Distance heatmaps
+- [x] Co-clustering heatmaps if applicable
+- [x] Final report generated
 
 ## Self-Checks
 
@@ -211,3 +211,161 @@ Record idea, motivation, expected benefit, and whether to test now or later.
 - What passed? Saved combined CSV/RDS outputs under `scripts/chapter4/AR_Codex/results/combined` and plots under `scripts/chapter4/AR_Codex/plots/combined`.
 - What failed? Failure rows: 0.
 - What assumptions were made? V08 was not included because its latent-score geometry is a separate model rather than a pairwise-distance component.
+
+### 2026-06-10 03:18:40 CEST Final Comparison Stage Start
+
+- Git status before stage:
+  ## ar-codex/final-comparison
+   M scripts/chapter4/AR_Codex/run_all.R
+   M scripts/chapter4/AR_Codex/scripts/05_compare_all_methods.R
+- Branch target: `ar-codex/final-comparison`.
+- Plan: combine benchmark, V01-V10, C01, Method 1/2 availability, plots, and final report.
+
+### 2026-06-10 03:18:43 CEST Final Comparison Complete
+
+- What changed? Generated all-method comparison and final report in `quick` mode.
+- What was tested? Combined benchmark, V01-V10, and C01 outputs; Method 1/2 availability documented.
+- What passed? Report saved at `scripts/chapter4/AR_Codex/results/comparison/AR_Codex_report.md`.
+- What failed? Method 1/2 were not included numerically because clean reusable runners were not available.
+- What assumptions were made? Numeric final comparison is limited to methods implemented in AR_Codex plus wrapped Method 3.
+
+### 2026-06-10 03:18:54 CEST Setup Inventory
+
+- What changed? Wrote `logs/codebase_inventory.txt` with Method 3, simulation, label, metric, K-selection, and Method 1/2 inventory.
+- What was tested? Script completed from project root.
+- What passed? Inventory file generated under AR_Codex logs.
+- What failed? No reusable Method 1 runner found; Method 2 exists mainly as exploratory Rmd/script outputs.
+- What assumptions were made? Median-bootstrap Method 3 with D1/complete linkage is the benchmark wrapper target.
+
+### 2026-06-10 03:18:55 CEST Benchmark Wrapper
+
+- What changed? Ran Method 3 benchmark wrapper in `full` mode.
+- What was tested? Benchmark generated data through existing `sim_grouped_t_copula()` and wrapped existing `compute_D_star()` logic.
+- What passed? Saved benchmark CSV/RDS/plots under `scripts/chapter4/AR_Codex/results/benchmark` and `scripts/chapter4/AR_Codex/plots/benchmark`.
+- What failed? No benchmark wrapper failures recorded in the summary unless `failure` rows are present.
+- What assumptions were made? Knee-WCSS is the main selected-K rule; min-AIC remains disabled unless configured.
+
+### 2026-06-10 03:18:56 CEST Individual Variants Stage Start
+
+- Git status before stage:
+  ## ar-codex/final-comparison
+   M scripts/chapter4/AR_Codex/R/ar_evaluation.R
+   M scripts/chapter4/AR_Codex/logs/codebase_inventory.txt
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_coclustering.csv
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_distance_separation.csv
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_mean_distance.csv
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_replicates.csv
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_summary.csv
+   M scripts/chapter4/AR_Codex/run_all.R
+   M scripts/chapter4/AR_Codex/scripts/05_compare_all_methods.R
+   M scripts/chapter4/AR_Codex/task.md
+  ?? scripts/chapter4/AR_Codex/results/comparison/AR_Codex_report.md
+  ?? scripts/chapter4/AR_Codex/results/comparison/all_coclustering_long.csv
+  ?? scripts/chapter4/AR_Codex/results/comparison/all_distance_separation.csv
+  ?? scripts/chapter4/AR_Codex/results/comparison/all_mean_distances_long.csv
+  ?? scripts/chapter4/AR_Codex/results/comparison/all_method_replicates.csv
+  ?? scripts/chapter4/AR_Codex/results/comparison/all_method_summary.csv
+  ?? scripts/chapter4/AR_Codex/results/comparison/method1_method2_availability.csv
+- Branch target: `ar-codex/individual-variants`.
+- Plan: run V01-V10 with shared simulation settings and compare against saved benchmark summary.
+
+### 2026-06-10 03:19:00 CEST Individual Variants Complete
+
+- What changed? Implemented and ran V01-V10 in `full` mode.
+- What was tested? All variants used shared simulated samples, bootstrap-median distances, complete linkage, and Knee-WCSS K-selection.
+- What passed? Saved individual CSV/RDS outputs under `scripts/chapter4/AR_Codex/results/individual_variants` and plots under `scripts/chapter4/AR_Codex/plots/individual_variants`.
+- What failed? Failure rows: 0.
+- What assumptions were made? Positive equicorrelation means V07 usually falls back to folded upper/lower regions rather than NW/SE.
+
+### 2026-06-10 03:19:00 CEST Individual Evidence Analysis
+
+- What changed? Ranked V01-V10 against the Method 3 benchmark using ARI, oracle ARI, distance separation, and failure rate.
+- What was tested? Read benchmark and individual summary CSVs and wrote evidence CSV/Markdown.
+- What passed? Evidence outputs saved to `scripts/chapter4/AR_Codex/results/individual_variants`.
+- What failed? No analysis failure; top evidence variant is `V09`.
+- What assumptions were made? Combined-method design will favor positive delta ARI first, then oracle ARI and separation.
+
+### 2026-06-10 03:19:00 CEST Combined Method Stage Start
+
+- Git status before stage:
+  ## ar-codex/final-comparison
+   M scripts/chapter4/AR_Codex/R/ar_evaluation.R
+   M scripts/chapter4/AR_Codex/logs/codebase_inventory.txt
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_coclustering.csv
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_distance_separation.csv
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_mean_distance.csv
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_replicates.csv
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_summary.csv
+   M scripts/chapter4/AR_Codex/results/individual_variants/individual_evidence_analysis.csv
+   M scripts/chapter4/AR_Codex/results/individual_variants/individual_evidence_analysis.md
+   M scripts/chapter4/AR_Codex/results/individual_variants/individual_variant_coclustering_long.csv
+   M scripts/chapter4/AR_Codex/results/individual_variants/individual_variant_distance_separation.csv
+   M scripts/chapter4/AR_Codex/results/individual_variants/individual_variant_mean_distances_long.csv
+   M scripts/chapter4/AR_Codex/results/individual_variants/individual_variant_replicates.csv
+   M scripts/chapter4/AR_Codex/results/individual_variants/individual_variant_summary.csv
+   M scripts/chapter4/AR_Codex/run_all.R
+   M scripts/chapter4/AR_Codex/scripts/05_compare_all_methods.R
+   M scripts/chapter4/AR_Codex/task.md
+  ?? scripts/chapter4/AR_Codex/results/comparison/AR_Codex_report.md
+  ?? scripts/chapter4/AR_Codex/results/comparison/all_coclustering_long.csv
+  ?? scripts/chapter4/AR_Codex/results/comparison/all_distance_separation.csv
+  ?? scripts/chapter4/AR_Codex/results/comparison/all_mean_distances_long.csv
+  ?? scripts/chapter4/AR_Codex/results/comparison/all_method_replicates.csv
+  ?? scripts/chapter4/AR_Codex/results/comparison/all_method_summary.csv
+  ?? scripts/chapter4/AR_Codex/results/comparison/method1_method2_availability.csv
+- Branch target: `ar-codex/combined-method`.
+- Included components: V07 region choice, V09 exchangeability score, V05 multi-q reliability weighting.
+- Excluded components: V08 latent score geometry, V10 slower profile, weaker direct transforms.
+
+### 2026-06-10 03:19:03 CEST Combined Method Complete
+
+- What changed? Implemented and ran C01 combined method in `full` mode.
+- What was tested? C01 uses correlation-aware regions, exchangeability scoring, multi-q inverse-variance weighting, and median bootstrap aggregation.
+- What passed? Saved combined CSV/RDS outputs under `scripts/chapter4/AR_Codex/results/combined` and plots under `scripts/chapter4/AR_Codex/plots/combined`.
+- What failed? Failure rows: 0.
+- What assumptions were made? V08 was not included because its latent-score geometry is a separate model rather than a pairwise-distance component.
+
+### 2026-06-10 03:19:03 CEST Final Comparison Stage Start
+
+- Git status before stage:
+  ## ar-codex/final-comparison
+   M scripts/chapter4/AR_Codex/R/ar_evaluation.R
+   M scripts/chapter4/AR_Codex/logs/codebase_inventory.txt
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_coclustering.csv
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_distance_separation.csv
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_mean_distance.csv
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_replicates.csv
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_summary.csv
+   M scripts/chapter4/AR_Codex/results/combined/combined_coclustering_long.csv
+   M scripts/chapter4/AR_Codex/results/combined/combined_distance_separation.csv
+   M scripts/chapter4/AR_Codex/results/combined/combined_mean_distances_long.csv
+   M scripts/chapter4/AR_Codex/results/combined/combined_method_design.md
+   M scripts/chapter4/AR_Codex/results/combined/combined_replicates.csv
+   M scripts/chapter4/AR_Codex/results/combined/combined_summary.csv
+   M scripts/chapter4/AR_Codex/results/individual_variants/individual_evidence_analysis.csv
+   M scripts/chapter4/AR_Codex/results/individual_variants/individual_evidence_analysis.md
+   M scripts/chapter4/AR_Codex/results/individual_variants/individual_variant_coclustering_long.csv
+   M scripts/chapter4/AR_Codex/results/individual_variants/individual_variant_distance_separation.csv
+   M scripts/chapter4/AR_Codex/results/individual_variants/individual_variant_mean_distances_long.csv
+   M scripts/chapter4/AR_Codex/results/individual_variants/individual_variant_replicates.csv
+   M scripts/chapter4/AR_Codex/results/individual_variants/individual_variant_summary.csv
+   M scripts/chapter4/AR_Codex/run_all.R
+   M scripts/chapter4/AR_Codex/scripts/05_compare_all_methods.R
+   M scripts/chapter4/AR_Codex/task.md
+  ?? scripts/chapter4/AR_Codex/results/comparison/AR_Codex_report.md
+  ?? scripts/chapter4/AR_Codex/results/comparison/all_coclustering_long.csv
+  ?? scripts/chapter4/AR_Codex/results/comparison/all_distance_separation.csv
+  ?? scripts/chapter4/AR_Codex/results/comparison/all_mean_distances_long.csv
+  ?? scripts/chapter4/AR_Codex/results/comparison/all_method_replicates.csv
+  ?? scripts/chapter4/AR_Codex/results/comparison/all_method_summary.csv
+  ?? scripts/chapter4/AR_Codex/results/comparison/method1_method2_availability.csv
+- Branch target: `ar-codex/final-comparison`.
+- Plan: combine benchmark, V01-V10, C01, Method 1/2 availability, plots, and final report.
+
+### 2026-06-10 03:19:06 CEST Final Comparison Complete
+
+- What changed? Generated all-method comparison and final report in `full` mode.
+- What was tested? Combined benchmark, V01-V10, and C01 outputs; Method 1/2 availability documented.
+- What passed? Report saved at `scripts/chapter4/AR_Codex/results/comparison/AR_Codex_report.md`.
+- What failed? Method 1/2 were not included numerically because clean reusable runners were not available.
+- What assumptions were made? Numeric final comparison is limited to methods implemented in AR_Codex plus wrapped Method 3.

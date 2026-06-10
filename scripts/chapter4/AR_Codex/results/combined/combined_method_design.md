@@ -1,6 +1,6 @@
 # Combined Method Design
 
-Generated: 2026-06-10 03:16:40 CEST
+Generated: 2026-06-10 03:19:00 CEST
 
 Included components:
 - V07 correlation-aware region choice
@@ -18,13 +18,13 @@ C01 definition:
 - Aggregate q-level scores with inverse-variance weights and median-bootstrap the resulting distance matrix.
 
 Evidence basis:
-- V07: delta ARI 0.4644, separation 0.1079
-- V08: delta ARI 0.2929, separation 0.0341
-- V09: delta ARI 0.2271, separation 0.1260
-- V02: delta ARI 0.1891, separation 0.0643
-- V03: delta ARI 0.1409, separation -0.0013
-- V10: delta ARI 0.1355, separation 0.0200
-- V06: delta ARI 0.1286, separation 0.0199
-- V05: delta ARI 0.1130, separation 0.0521
-- V04: delta ARI 0.0881, separation 0.0419
-- V01: delta ARI 0.0000, separation 0.0021
+- V09: delta ARI 0.0362, separation 0.1120
+- V03: delta ARI 0.0095, separation 0.0406
+- V07: delta ARI -0.0121, separation 0.0672
+- V01: delta ARI 0.0000, separation 0.0167
+- V10: delta ARI -0.0328, separation 0.0213
+- V02: delta ARI -0.0394, separation 0.0402
+- V06: delta ARI -0.0653, separation 0.0687
+- V08: delta ARI -0.1182, separation 0.0333
+- V05: delta ARI -0.1590, separation 0.0136
+- V04: delta ARI -0.1671, separation 0.0217
