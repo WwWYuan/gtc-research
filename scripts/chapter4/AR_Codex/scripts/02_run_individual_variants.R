@@ -12,7 +12,25 @@ source(file.path(AR_CODEX_PATHS$root, "R", "ar_clustering.R"))
 source(file.path(AR_CODEX_PATHS$root, "R", "ar_evaluation.R"))
 source(file.path(AR_CODEX_PATHS$root, "R", "ar_variants.R"))
 
-ar_codex_run_variant_set <- function(methods, prefix) {
+ar_codex_write_variant_bundle <- function(bundle, prefix) {
+  plot_data <- ar_codex_plot_method_suite(
+    bundle$result_rows,
+    bundle$raw,
+    bundle$dist_long,
+    AR_CODEX_PATHS$plots_individual,
+    prefix
+  )
+
+  ar_codex_write_csv(bundle$result_rows, file.path(AR_CODEX_PATHS$results_individual, paste0(prefix, "_replicates.csv")))
+  ar_codex_write_csv(bundle$summary_rows, file.path(AR_CODEX_PATHS$results_individual, paste0(prefix, "_summary.csv")))
+  ar_codex_write_csv(bundle$dist_long, file.path(AR_CODEX_PATHS$results_individual, paste0(prefix, "_distance_separation.csv")))
+  ar_codex_write_csv(plot_data$mean_distance_long, file.path(AR_CODEX_PATHS$results_individual, paste0(prefix, "_mean_distances_long.csv")))
+  ar_codex_write_csv(plot_data$coclustering_long, file.path(AR_CODEX_PATHS$results_individual, paste0(prefix, "_coclustering_long.csv")))
+  ar_codex_save_rds(bundle$raw, file.path(AR_CODEX_PATHS$results_individual, paste0(prefix, "_raw.rds")))
+  invisible(bundle)
+}
+
+ar_codex_run_variant_set <- function(methods, prefix = NULL) {
   registry <- ar_codex_variant_registry()
   registry <- registry[registry$method %in% methods, , drop = FALSE]
 
@@ -61,15 +79,41 @@ ar_codex_run_variant_set <- function(methods, prefix) {
   result_rows <- do.call(rbind, rows)
   summary_rows <- merge(ar_codex_summarise_results(result_rows), registry, by = "method", all.x = TRUE)
   dist_long <- do.call(rbind, dist_parts)
-  plot_data <- ar_codex_plot_method_suite(result_rows, raw, dist_long, AR_CODEX_PATHS$plots_individual, prefix)
 
-  ar_codex_write_csv(result_rows, file.path(AR_CODEX_PATHS$results_individual, paste0(prefix, "_replicates.csv")))
-  ar_codex_write_csv(summary_rows, file.path(AR_CODEX_PATHS$results_individual, paste0(prefix, "_summary.csv")))
-  ar_codex_write_csv(dist_long, file.path(AR_CODEX_PATHS$results_individual, paste0(prefix, "_distance_separation.csv")))
-  ar_codex_write_csv(plot_data$mean_distance_long, file.path(AR_CODEX_PATHS$results_individual, paste0(prefix, "_mean_distances_long.csv")))
-  ar_codex_write_csv(plot_data$coclustering_long, file.path(AR_CODEX_PATHS$results_individual, paste0(prefix, "_coclustering_long.csv")))
-  ar_codex_save_rds(raw, file.path(AR_CODEX_PATHS$results_individual, paste0(prefix, "_raw.rds")))
+  bundle <- list(
+    registry = registry,
+    result_rows = result_rows,
+    summary_rows = summary_rows,
+    dist_long = dist_long,
+    raw = raw
+  )
+  if (!is.null(prefix)) ar_codex_write_variant_bundle(bundle, prefix)
+  bundle
+}
 
+ar_codex_combine_variant_bundles <- function(core, active_only) {
+  registry <- ar_codex_variant_registry()
+  registry <- registry[registry$method %in% AR_CODEX_ACTIVE_VARIANTS, , drop = FALSE]
+  result_rows <- rbind(core$result_rows, active_only$result_rows)
+  result_rows$method <- factor(result_rows$method, levels = AR_CODEX_ACTIVE_VARIANTS)
+  result_rows <- result_rows[order(result_rows$rep, result_rows$method), , drop = FALSE]
+  result_rows$method <- as.character(result_rows$method)
+  raw <- c(core$raw, active_only$raw)
+  raw_methods <- vapply(raw, `[[`, character(1), "method")
+  raw_reps <- unlist(lapply(raw, function(x) {
+    row <- result_rows[result_rows$method == x$method, , drop = FALSE]
+    row$rep[seq_len(nrow(row))][1]
+  }))
+  ord <- order(match(raw_methods, AR_CODEX_ACTIVE_VARIANTS), raw_reps)
+  raw <- raw[ord]
+  dist_long <- rbind(core$dist_long, active_only$dist_long)
+  dist_long$method <- factor(dist_long$method, levels = AR_CODEX_ACTIVE_VARIANTS)
+  dist_long <- dist_long[order(dist_long$rep, dist_long$method), , drop = FALSE]
+  dist_long$method <- as.character(dist_long$method)
+  summary_rows <- merge(ar_codex_summarise_results(result_rows), registry, by = "method", all.x = TRUE)
+  summary_rows$method <- factor(summary_rows$method, levels = AR_CODEX_ACTIVE_VARIANTS)
+  summary_rows <- summary_rows[order(summary_rows$method), , drop = FALSE]
+  summary_rows$method <- as.character(summary_rows$method)
   list(
     registry = registry,
     result_rows = result_rows,
@@ -93,7 +137,10 @@ ar_codex_append_task_note(
 )
 
 core <- ar_codex_run_variant_set(AR_CODEX_CORE_VARIANTS, "v2_core_variants")
-active <- ar_codex_run_variant_set(AR_CODEX_ACTIVE_VARIANTS, "individual_variant")
+active_only_methods <- setdiff(AR_CODEX_ACTIVE_VARIANTS, AR_CODEX_CORE_VARIANTS)
+active_only <- ar_codex_run_variant_set(active_only_methods, "v2_active_only_variants")
+active <- ar_codex_combine_variant_bundles(core, active_only)
+ar_codex_write_variant_bundle(active, "individual_variant")
 
 ar_codex_log_message("02_run_individual_variants.R completed V2 core and active runs.")
 ar_codex_append_task_note(
@@ -101,6 +148,7 @@ ar_codex_append_task_note(
   c(
     sprintf("- What changed? Ran V2 core and active variants in `%s` mode.", AR_CODEX_SETTINGS$run_mode),
     sprintf("- What was tested? Core methods: `%s`.", paste(core$registry$method, collapse = ", ")),
+    sprintf("- What was tested? Active-only methods after core reuse: `%s`.", paste(active_only$registry$method, collapse = ", ")),
     sprintf("- What was tested? Active methods: `%s`.", paste(active$registry$method, collapse = ", ")),
     sprintf("- What passed? Saved V2 CSV/RDS outputs under `%s` and plots under `%s`.", AR_CODEX_PATHS$results_individual, AR_CODEX_PATHS$plots_individual),
     sprintf("- What failed? Active failure rows: %s.", sum(active$result_rows$failure, na.rm = TRUE)),

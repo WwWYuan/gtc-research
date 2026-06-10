@@ -133,6 +133,7 @@ Run a second AR_Codex iteration with `N = 1000`, `B = 100`, `replicates = 20`, B
 - If BIC fitting is too expensive at full settings, keep the failure observable in result files and record the exact bottleneck before changing scope.
 - Quick mode skips BIC fitting by default because grouped-t BIC fitting is too slow for smoke tests; set `AR_CODEX_RUN_BIC=true` to force BIC in quick mode. Full mode runs BIC by default.
 - BIC fitting in the random-rho quick smoke test stayed CPU-bound for more than 30 minutes after the fixed-Sigma stages completed, so V2 now bounds each `AIC_BIC()` call with `AR_CODEX_BIC_TIMEOUT_SEC` and records timed-out/failed BIC values as `NA`. Full mode defaults to a 30-second cap per BIC fit; override with `AR_CODEX_BIC_TIMEOUT_SEC` if a longer production run is desired.
+- The first full-mode restart with the 30-second cap remained in the V02 benchmark stage after about 14 minutes, so the production run in this audit uses `AR_CODEX_BIC_TIMEOUT_SEC=5` to keep BIC attempted but bounded.
 
 ### 2026-06-10 03:08:10 CEST Setup Inventory
 
@@ -1202,3 +1203,73 @@ Run a second AR_Codex iteration with `N = 1000`, `B = 100`, `replicates = 20`, B
 - What passed? Inventory file generated under AR_Codex logs.
 - What failed? No reusable Method 1 runner found; Method 2 exists mainly as exploratory Rmd/script outputs.
 - What assumptions were made? Median-bootstrap Method 3 with D1/complete linkage is the benchmark wrapper target.
+
+### 2026-06-10 18:51:34 CEST Setup Inventory
+
+- What changed? Wrote `logs/codebase_inventory.txt` with Method 3, simulation, label, metric, K-selection, and Method 1/2 inventory.
+- What was tested? Script completed from project root.
+- What passed? Inventory file generated under AR_Codex logs.
+- What failed? No reusable Method 1 runner found; Method 2 exists mainly as exploratory Rmd/script outputs.
+- What assumptions were made? Median-bootstrap Method 3 with D1/complete linkage is the benchmark wrapper target.
+
+### 2026-06-10 19:06:06 CEST Setup Inventory
+
+- What changed? Wrote `logs/codebase_inventory.txt` with Method 3, simulation, label, metric, K-selection, and Method 1/2 inventory.
+- What was tested? Script completed from project root.
+- What passed? Inventory file generated under AR_Codex logs.
+- What failed? No reusable Method 1 runner found; Method 2 exists mainly as exploratory Rmd/script outputs.
+- What assumptions were made? Median-bootstrap Method 3 with D1/complete linkage is the benchmark wrapper target.
+
+### 2026-06-10 19:16:51 CEST V2 Benchmark Wrapper
+
+- What changed? Ran V2 `V02` absolute-deviation benchmark in `full` mode.
+- What was tested? Benchmark generated data through existing `sim_grouped_t_copula()` and used the AR_Codex V02 distance wrapper.
+- What passed? Saved benchmark CSV/RDS/plots under `scripts/chapter4/AR_Codex/results/benchmark` and `scripts/chapter4/AR_Codex/plots/benchmark`.
+- What failed? No benchmark wrapper failures recorded in the summary unless `failure` rows are present.
+- What assumptions were made? V2 records both BIC and Knee-WCSS group structures when BIC fitting succeeds.
+
+### 2026-06-10 19:16:51 CEST V2 Individual Variants Stage Start
+
+- Git status before stage:
+  ## ar-codex/v2-final
+   M scripts/chapter4/AR_Codex/logs/codebase_inventory.txt
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_coclustering.csv
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_coclustering_bic.csv
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_distance_separation.csv
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_mean_distance.csv
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_replicates.csv
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_summary.csv
+   M scripts/chapter4/AR_Codex/task.md
+- Branch target: `ar-codex/v2-core-variants`.
+- Plan: run core methods `V01, V02, V03, V04` first, then active methods `V01, V02, V03, V04, V05, V07, V09a, V09b`.
+
+### 2026-06-10 22:21:36 CEST V2 Individual Variants Stage Start
+
+- Git status before stage:
+  ## ar-codex/v2-final
+   M scripts/chapter4/AR_Codex/logs/codebase_inventory.txt
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_coclustering.csv
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_coclustering_bic.csv
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_distance_separation.csv
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_mean_distance.csv
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_replicates.csv
+   M scripts/chapter4/AR_Codex/results/benchmark/benchmark_summary.csv
+   M scripts/chapter4/AR_Codex/results/individual_variants/v2_core_variants_coclustering_long.csv
+   M scripts/chapter4/AR_Codex/results/individual_variants/v2_core_variants_distance_separation.csv
+   M scripts/chapter4/AR_Codex/results/individual_variants/v2_core_variants_mean_distances_long.csv
+   M scripts/chapter4/AR_Codex/results/individual_variants/v2_core_variants_replicates.csv
+   M scripts/chapter4/AR_Codex/results/individual_variants/v2_core_variants_summary.csv
+   M scripts/chapter4/AR_Codex/scripts/02_run_individual_variants.R
+   M scripts/chapter4/AR_Codex/task.md
+- Branch target: `ar-codex/v2-core-variants`.
+- Plan: run core methods `V01, V02, V03, V04` first, then active methods `V01, V02, V03, V04, V05, V07, V09a, V09b`.
+
+### 2026-06-10 22:23:56 CEST V2 Individual Variants Complete
+
+- What changed? Ran V2 core and active variants in `quick` mode.
+- What was tested? Core methods: `V01, V02, V03, V04`.
+- What was tested? Active-only methods after core reuse: `V05, V07, V09a, V09b`.
+- What was tested? Active methods: `V01, V02, V03, V04, V05, V07, V09a, V09b`.
+- What passed? Saved V2 CSV/RDS outputs under `scripts/chapter4/AR_Codex/results/individual_variants` and plots under `scripts/chapter4/AR_Codex/plots/individual_variants`.
+- What failed? Active failure rows: 0.
+- What assumptions were made? Inactive methods `V06, V08, V10` are excluded from V2 active summaries.
