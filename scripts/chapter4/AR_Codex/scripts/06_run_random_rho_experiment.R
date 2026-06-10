@@ -149,6 +149,8 @@ report <- c(
   sprintf("- Sample size per replicate: `%s`", AR_CODEX_RANDOM_RHO_SETTINGS$n),
   sprintf("- Replicates: `%s`", AR_CODEX_RANDOM_RHO_SETTINGS$reps),
   sprintf("- Bootstrap distance replicates: `%s`", AR_CODEX_RANDOM_RHO_SETTINGS$B),
+  sprintf("- BIC timeout per fit: `%s` seconds", AR_CODEX_BIC_TIMEOUT_SEC),
+  sprintf("- Rows with unavailable BIC-selected K: `%s` of `%s`", sum(is.na(result_rows$K_bic)), nrow(result_rows)),
   "",
   "## Sigma Diagnostics",
   "",

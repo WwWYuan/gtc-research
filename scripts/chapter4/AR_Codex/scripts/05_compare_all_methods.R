@@ -120,6 +120,7 @@ p_co <- ggplot2::ggplot(all_co_long, ggplot2::aes(x = col, y = row, fill = value
 ar_codex_save_plot(p_co, file.path(AR_CODEX_PATHS$plots_comparison, "v2_all_coclustering_heatmaps"), width = 12, height = 9)
 
 top <- head(all_summary, 8)
+bic_na_count <- sum(is.na(all_reps$K_bic))
 report <- c(
   "# AR_Codex V2 Fixed-Sigma Report",
   "",
@@ -135,6 +136,8 @@ report <- c(
   sprintf("- Active methods: `%s`", paste(AR_CODEX_ACTIVE_VARIANTS, collapse = ", ")),
   sprintf("- Inactive methods excluded: `%s`", paste(AR_CODEX_INACTIVE_VARIANTS, collapse = ", ")),
   sprintf("- V09b epsilon: `%s`", AR_CODEX_V09B_EPSILON),
+  sprintf("- BIC timeout per fit: `%s` seconds", AR_CODEX_BIC_TIMEOUT_SEC),
+  sprintf("- Rows with unavailable BIC-selected K: `%s` of `%s`", bic_na_count, nrow(all_reps)),
   "",
   "## Summary Table",
   "",
@@ -151,6 +154,7 @@ report <- c(
   "## Notes",
   "",
   "- `ARI` remains a backward-compatible alias for `ARI_knee`.",
+  "- Full-mode BIC fitting was attempted by default. Timed-out or failed grouped-t BIC fits are recorded as `NA` for `K_bic`, `S_star_bic`, and `ARI_bic`.",
   "- If `V09b` is too noisy with epsilon 0.1, the next planned adjustment is testing a larger epsilon."
 )
 cat(paste(report, collapse = "\n"), file = file.path(AR_CODEX_PATHS$results_comparison, "AR_Codex_V2_report.md"))

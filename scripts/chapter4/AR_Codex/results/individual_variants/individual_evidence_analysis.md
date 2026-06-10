@@ -1,22 +1,22 @@
 # Individual Variant Evidence
 
-Benchmark ARI mean: -0.1703
-Benchmark distance separation mean: 0.0061
+Benchmark ARI mean: 0.2079
+Benchmark distance separation mean: 0.0415
 
 Top ranked variants by evidence score:
-- V09a: ARI_knee mean 0.0944, ARI_bic mean 0.1329, oracle ARI 0.1314, separation 0.1272, delta ARI 0.2647
-- V09b: ARI_knee mean 0.0429, ARI_bic mean 0.0270, oracle ARI -0.0292, separation 0.0500, delta ARI 0.2131
-- V02: ARI_knee mean 0.0188, ARI_bic mean 0.0188, oracle ARI -0.0588, separation 0.0643, delta ARI 0.1891
-- V03: ARI_knee mean -0.0294, ARI_bic mean 0.0274, oracle ARI -0.0294, separation -0.0013, delta ARI 0.1409
+- V09b: ARI_knee mean 0.1926, ARI_bic mean NA, oracle ARI 0.2231, separation 0.1977, delta ARI -0.0152
+- V09a: ARI_knee mean 0.1820, ARI_bic mean NA, oracle ARI 0.1835, separation 0.1590, delta ARI -0.0259
+- V01: ARI_knee mean 0.2156, ARI_bic mean NA, oracle ARI 0.2601, separation 0.0205, delta ARI 0.0077
+- V04: ARI_knee mean 0.2061, ARI_bic mean NA, oracle ARI 0.2063, separation 0.0357, delta ARI -0.0018
 
 Supported components for combined-method consideration:
-- V09a: supported
 - V09b: supported
-- V02: supported
-- V03: supported
-- V07: supported
-- V05: supported
-- V04: supported
+- V09a: supported
 - V01: supported
+- V04: not supported
+- V07: supported
+- V05: not supported
+- V03: not supported
+- V02: not supported
 
 Design note: the combined method must use only components with support in this table.
