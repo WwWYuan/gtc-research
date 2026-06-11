@@ -11,6 +11,9 @@ AR_CODEX_PATHS <- list(
   results_combined = file.path(AR_CODEX_ROOT, "results", "combined"),
   results_comparison = file.path(AR_CODEX_ROOT, "results", "comparison"),
   results_random_rho = file.path(AR_CODEX_ROOT, "results", "random_rho"),
+  results_layer1 = file.path(AR_CODEX_ROOT, "results", "layer1"),
+  results_bic_queue = file.path(AR_CODEX_ROOT, "results", "bic_queue"),
+  results_nu_queue = file.path(AR_CODEX_ROOT, "results", "nu_queue"),
   plots_benchmark = file.path(AR_CODEX_ROOT, "plots", "benchmark"),
   plots_individual = file.path(AR_CODEX_ROOT, "plots", "individual_variants"),
   plots_combined = file.path(AR_CODEX_ROOT, "plots", "combined"),
@@ -41,10 +44,14 @@ AR_CODEX_RUN_BIC <- if (is.na(AR_CODEX_RUN_BIC_ENV)) {
 }
 AR_CODEX_BIC_TIMEOUT_SEC <- as.numeric(Sys.getenv(
   "AR_CODEX_BIC_TIMEOUT_SEC",
-  unset = if (AR_CODEX_QUICK_TEST) "60" else "30"
+  unset = "300"
 ))
 if (!is.finite(AR_CODEX_BIC_TIMEOUT_SEC) || AR_CODEX_BIC_TIMEOUT_SEC <= 0) {
   AR_CODEX_BIC_TIMEOUT_SEC <- Inf
+}
+if (is.finite(AR_CODEX_BIC_TIMEOUT_SEC) && AR_CODEX_BIC_TIMEOUT_SEC < 300) {
+  warning("AR_CODEX_BIC_TIMEOUT_SEC is below 300; using 300 seconds per SPEC.md.", call. = FALSE)
+  AR_CODEX_BIC_TIMEOUT_SEC <- 300
 }
 
 AR_CODEX_DOF_TRUE <- c(2, 2, 5, 5, 8, 8, 15, 15, 15)
@@ -78,6 +85,59 @@ AR_CODEX_SETTINGS <- if (AR_CODEX_QUICK_TEST) {
 }
 
 AR_CODEX_RANDOM_RHO_SETTINGS <- AR_CODEX_SETTINGS
+
+ar_codex_tier_settings <- function(tier = Sys.getenv(
+  "AR_CODEX_TIER",
+  unset = if (AR_CODEX_QUICK_TEST) "quick" else "B"
+)) {
+  tier_key <- toupper(tier)
+  if (tier_key %in% c("QUICK", "Q")) {
+    return(list(
+      tier = "quick",
+      run_mode = "quick",
+      n = 80L,
+      reps = 2L,
+      B = 4L,
+      q = 0.5,
+      K_range = 2:6,
+      benchmark_nm = "D1",
+      linkage = "complete"
+    ))
+  }
+  if (tier_key %in% c("B", "TIER_B", "TIERB")) {
+    return(list(
+      tier = "B",
+      run_mode = "tier_b",
+      n = 1000L,
+      reps = 5L,
+      B = 100L,
+      q = 0.5,
+      K_range = 2:7,
+      benchmark_nm = "D1",
+      linkage = "complete"
+    ))
+  }
+  if (tier_key %in% c("A", "TIER_A", "TIERA")) {
+    return(list(
+      tier = "A",
+      run_mode = "tier_a",
+      n = 1000L,
+      reps = 20L,
+      B = 100L,
+      q = 0.5,
+      K_range = 2:7,
+      benchmark_nm = "D1",
+      linkage = "complete"
+    ))
+  }
+  stop("Unknown AR_CODEX_TIER: ", tier, call. = FALSE)
+}
+
+ar_codex_parse_csv_env <- function(name, default) {
+  value <- Sys.getenv(name, unset = "")
+  if (!nzchar(value)) return(default)
+  trimws(strsplit(value, ",", fixed = TRUE)[[1]])
+}
 
 ar_codex_ensure_directories <- function(paths = AR_CODEX_PATHS) {
   invisible(lapply(paths, dir.create, recursive = TRUE, showWarnings = FALSE))

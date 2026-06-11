@@ -1,0 +1,11 @@
+"method","fit_strategy","optimizer_strategy","initialization_strategy","status","runtime_sec_mean","runtime_sec_median"
+"V02","joint_default","default","fallback_df5","success",20.4661666666667,21.389
+"V05","joint_default","default","fallback_df5","success",21.0358333333333,21.156
+"V02","warm_joint_default","default","fallback_df5","success",19.7946666666667,19.847
+"V05","warm_joint_default","default","fallback_df5","success",19.478,18.887
+"V02","warm_joint_limited","limited_maxit_100","fallback_df5","success",27.5476666666667,26.7615
+"V05","warm_joint_limited","limited_maxit_100","fallback_df5","success",27.82825,26.671
+"V02","warm_joint_default","default","groupwise_mle","success",18.7006666666667,19.847
+"V05","warm_joint_default","default","groupwise_mle","success",15.141,18.887
+"V02","warm_joint_limited","limited_maxit_100","groupwise_mle","success",24.318,26.7615
+"V05","warm_joint_limited","limited_maxit_100","groupwise_mle","success",18.382,26.671

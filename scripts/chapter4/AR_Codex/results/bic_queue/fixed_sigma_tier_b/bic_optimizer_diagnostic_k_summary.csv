@@ -1,0 +1,7 @@
+"method","fit_strategy","K_min_BIC","min_BIC","runtime_sec_at_min"
+"V02","joint_default",4,-7900.59713060385,20.402
+"V02","warm_joint_default",4,-7902.47002575879,22.759
+"V02","warm_joint_limited",4,-7904.18076350971,26.781
+"V05","joint_default",4,-7842.02540560074,20.1319999999999
+"V05","warm_joint_default",4,-7844.42444860855,19.423
+"V05","warm_joint_limited",4,-7845.05325479682,27.5609999999999

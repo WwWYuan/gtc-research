@@ -99,7 +99,7 @@ Record idea, motivation, expected benefit, and whether to test now or later.
 
 ### V2 Goal
 
-Run a second AR_Codex iteration with `N = 1000`, `B = 100`, `replicates = 20`, BIC and Knee-WCSS K-selection, and `V02 = abs(zeta - 1)` as the benchmark. Compare `V01`-`V04` first, then active methods `V01`, `V02`, `V03`, `V04`, `V05`, `V07`, `V09a`, and `V09b`. Exclude `V06`, `V08`, and `V10` from V2 active runs.
+Run a staged AR_Codex V2 iteration with BIC and Knee-WCSS K-selection, and `V02 = abs(zeta - 1)` as the benchmark. Tier B target-size confirmation runs first with `N = 1000`, `B = 100`, `replicates = 5`; Tier A full target production runs second with `N = 1000`, `B = 100`, `replicates = 20`. Compare `V01`-`V04` first, then active methods `V01`, `V02`, `V03`, `V04`, `V05`, `V07`, `V09a`, and `V09b`. Exclude `V06`, `V08`, and `V10` from V2 active runs. Store exact replicate data and selected structures for later degrees-of-freedom re-estimation and MAE computation.
 
 ### V2 Git Strategy
 
@@ -116,7 +116,7 @@ Run a second AR_Codex iteration with `N = 1000`, `B = 100`, `replicates = 20`, B
 - [x] Rewrite `SPEC.md` for V2.
 - [x] Add `GOAL_v2_prompt.md`.
 - [x] Update README with V2 status.
-- [x] Configure full mode as `N = 1000`, `B = 100`, `replicates = 20`.
+- [x] Configure target-size settings around `N = 1000`, `B = 100`; current staged plan runs Tier B with `replicates = 5` before Tier A with `replicates = 20`.
 - [x] Implement BIC and Knee-WCSS dual K-selection outputs.
 - [x] Record `S_true`, benchmark V02 group structures, `S_oracle`, `S_star_bic`, and `S_star_knee`.
 - [x] Run V01-V04 core comparison in quick validation.
@@ -125,16 +125,49 @@ Run a second AR_Codex iteration with `N = 1000`, `B = 100`, `replicates = 20`, B
 - [x] Implement V09b bootstrap probability with `epsilon = 0.1`.
 - [x] Run random-rho unit-ball experiment for `V05`, `V07`, and `C02_V05_V07` in quick validation.
 - [x] Generate V2 final report in quick validation.
-- [ ] Run full production V2 pipeline with default full-mode BIC enabled.
+- [x] Implement resumable/cacheable Layer 1, BIC queue, and re-estimation queue architecture.
+- [x] Run Tier B target-size confirmation with `N = 1000`, `B = 100`, `replicates = 5`.
+- [x] Run Tier A full target production with `N = 1000`, `B = 100`, `replicates = 20`.
+- [x] Run random-rho Tier A for `V05`, `V07`, and `C02_V05_V07` with BIC/nu incompletes explicitly recorded for hard optimizer cases.
 
 ### V2 TODO / Open Questions
 
 - If `V09b` is too noisy or ineffective with `epsilon = 0.1`, test a larger epsilon.
-- If BIC fitting is too expensive at full settings, keep the failure observable in result files and record the exact bottleneck before changing scope.
+- If BIC fitting is too expensive at target settings, keep the failure observable in result files and record the exact bottleneck before changing scope. The preferred design is a resumable/cacheable BIC queue, not tiny time caps.
 - Quick mode skips BIC fitting by default because grouped-t BIC fitting is too slow for smoke tests; set `AR_CODEX_RUN_BIC=true` to force BIC in quick mode. Full mode runs BIC by default.
 - BIC fitting in the random-rho quick smoke test stayed CPU-bound for more than 30 minutes after the fixed-Sigma stages completed, so V2 now bounds each `AIC_BIC()` call with `AR_CODEX_BIC_TIMEOUT_SEC` and records timed-out/failed BIC values as `NA`. Full mode defaults to a 30-second cap per BIC fit; override with `AR_CODEX_BIC_TIMEOUT_SEC` if a longer production run is desired.
 - The first full-mode restart with the 30-second cap remained in the V02 benchmark stage after about 14 minutes, so the production run in this audit uses `AR_CODEX_BIC_TIMEOUT_SEC=5` to keep BIC attempted but bounded.
 - A later audit found the active individual output files had been overwritten by quick-mode validation artifacts, so the remaining full individual/random-rho production stages use `AR_CODEX_BIC_TIMEOUT_SEC=1` to keep BIC attempted while making the full V2 run tractable in this environment.
+- Current V2 design supersedes the tiny-cap workaround for future target-size runs: run Tier B (`n = 1000`, `B = 100`, `reps = 5`) first, then Tier A (`n = 1000`, `B = 100`, `reps = 20`). Do not add an `n = 200` tier unless explicitly requested later.
+- Use a three-layer compute architecture: Layer 1 stores exact replicate data/seeds, distances, clustering objects, and candidate group structures; Layer 2 runs resumable BIC queue jobs over full `K_range`; Layer 3 re-estimates degrees of freedom from selected `S_star` structures using the same stored `U` and computes MAE.
+- Do not plot before BIC and required re-estimation outputs are complete or explicitly marked incomplete.
+
+### 2026-06-11 V2 Queue Architecture Smoke Test
+
+- What changed? Added V2 Layer 1, BIC queue, and nu/MAE queue modules plus runnable stage scripts under `scripts/chapter4/AR_Codex/`.
+- What was tested? Ran quick fixed-Sigma Layer 1 for V01-V04, created the BIC queue, ran one real warm-start BIC job with `fitgStudentcopula(scale = NULL)`, merged partial BIC results, created the nu queue, ran one nu job using the identical cached `U`/`S_vector`, and merged partial MAE outputs.
+- What passed? Layer 1 wrote 8 method-replicate rows and 40 candidate structures; the BIC queue wrote 38 unique jobs and one successful cache row; BIC merge made missing jobs explicit; nu/MAE merge wrote row-level MAE and 9 variable-level error rows.
+- What failed? No smoke-test code failure. Most quick BIC/nu jobs remain intentionally uncomputed because `AR_CODEX_MAX_JOBS=1` was used for the smoke test.
+- What assumptions were made? Production BIC strategy remains `warm_joint_default`; limited optimizer output is diagnostic-only unless explicitly selected later.
+- What should be checked next? Run Tier B fixed-Sigma Layer 1, then the required BIC optimizer diagnostic before running the full Tier B BIC queue.
+
+### 2026-06-11 Tier B Fixed-Sigma Complete
+
+- What changed? Ran Tier B fixed-Sigma through Layer 1, BIC diagnostic, BIC queue/merge, and selected-structure nu/MAE queue/merge.
+- What was tested? Active methods `V01,V02,V03,V04,V05,V07,V09a,V09b` with `n = 1000`, `B = 100`, `reps = 5`, `K_range = 2:7`, complete linkage.
+- What passed? Layer 1 wrote 40 method-replicate rows and 240 full-K candidate structures with exact `U` data for all 5 reps; BIC diagnostic wrote 36 successful rows and recommended `warm_joint_default`; production BIC wrote 180 unique successful cache jobs and 240 successful candidate contexts; BIC merge wrote `K_bic`, `S_star_bic`, and `ARI_bic` for all 40 method-replicates; Layer 3 wrote 80 successful selected-structure MAE rows and 720 variable-error rows.
+- What failed? No Tier B compute failures.
+- What assumptions were made? The successful BIC cache is reused for identical selected `U`/`S_vector` nu estimates, with `fit_source` recorded as `bic_cache`.
+- What should be checked next? Run Tier A fixed-Sigma with the same three-layer architecture before starting random-rho.
+
+### 2026-06-11 Tier A Fixed-Sigma Complete
+
+- What changed? Ran Tier A fixed-Sigma through Layer 1, BIC queue/merge, and selected-structure nu/MAE queue/merge.
+- What was tested? Active methods `V01,V02,V03,V04,V05,V07,V09a,V09b` with `n = 1000`, `B = 100`, `reps = 20`, `K_range = 2:7`, complete linkage.
+- What passed? Layer 1 wrote 160 method-replicate rows and 960 full-K candidate structures with exact `U` data for all 20 reps; production BIC wrote 763 unique successful cache jobs and 960 successful candidate contexts; BIC merge wrote `K_bic`, `S_star_bic`, and `ARI_bic` for all 160 method-replicates; Layer 3 wrote 320 successful selected-structure MAE rows and 2,880 variable-error rows.
+- What failed? No Tier A compute failures. An initial 8-worker BIC attempt was stopped because optimizer runtimes increased under contention; completed cache entries were preserved and the queue was resumed with 4 workers.
+- What assumptions were made? The Tier B optimizer diagnostic recommendation `warm_joint_default` remains the Tier A production BIC strategy.
+- What should be checked next? Run random-rho unit-ball for `V05`, `V07`, and `C02_V05_V07` using Layer 1, BIC queue, and nu/MAE queue.
 
 ### 2026-06-10 03:08:10 CEST Setup Inventory
 
@@ -1463,3 +1496,362 @@ Run a second AR_Codex iteration with `N = 1000`, `B = 100`, `replicates = 20`, B
 - What passed? Report saved at `scripts/chapter4/AR_Codex/results/comparison/AR_Codex_V2_report.md`.
 - What failed? Inactive method leakage count: 0.
 - What assumptions were made? Numeric V2 fixed-Sigma comparison uses active AR_Codex methods only.
+
+### 2026-06-11 01:17:39 CEST V2 Layer 1 Fixed-Sigma Start Tier quick
+
+- Git status before stage:
+  ## ar-codex/v2-final
+   M scripts/chapter4/AR_Codex/GOAL_v2_prompt.md
+   M scripts/chapter4/AR_Codex/README.md
+   M scripts/chapter4/AR_Codex/SPEC.md
+   M scripts/chapter4/AR_Codex/config/experiment_config.R
+   M scripts/chapter4/AR_Codex/run_all.R
+   M scripts/chapter4/AR_Codex/task.md
+  ?? scripts/chapter4/AR_Codex/R/ar_bic_queue.R
+  ?? scripts/chapter4/AR_Codex/R/ar_nu_queue.R
+  ?? scripts/chapter4/AR_Codex/R/ar_v2_layer1.R
+  ?? scripts/chapter4/AR_Codex/scripts/10_layer1_fixed_sigma.R
+  ?? scripts/chapter4/AR_Codex/scripts/11_layer1_random_rho.R
+  ?? scripts/chapter4/AR_Codex/scripts/20_bic_diagnostic.R
+  ?? scripts/chapter4/AR_Codex/scripts/21_bic_make_queue.R
+  ?? scripts/chapter4/AR_Codex/scripts/22_bic_run_queue.R
+  ?? scripts/chapter4/AR_Codex/scripts/23_bic_merge_queue.R
+  ?? scripts/chapter4/AR_Codex/scripts/30_nu_make_queue.R
+  ?? scripts/chapter4/AR_Codex/scripts/31_nu_run_queue.R
+  ?? scripts/chapter4/AR_Codex/scripts/32_nu_merge_queue.R
+  ?? scripts/chapter4/AR_Codex/scripts/v2_load.R
+- Experiment: `fixed_sigma_tier_quick`.
+- Settings: n = 80, B = 4, reps = 2, K_range = `2,3,4,5,6`.
+- Methods: `V01, V02, V03, V04`.
+
+### 2026-06-11 01:17:39 CEST V2 Layer 1 Fixed-Sigma Complete Tier quick
+
+- What changed? Stored exact fixed-Sigma U data, AR distances, hclust state, WCSS/Knee outputs, S_oracle, S_star_knee, and full K_range candidate structures for `fixed_sigma_tier_quick`.
+- What was tested? Methods `V01, V02, V03, V04` with n = 80, B = 4, reps = 2.
+- What passed? Layer 1 artifacts saved under `scripts/chapter4/AR_Codex/results/layer1/fixed_sigma_tier_quick`.
+- What failed? Failure rows: 0.
+- What assumptions were made? BIC remains decoupled and is not computed in Layer 1.
+
+### 2026-06-11 01:17:50 CEST V2 BIC Queue Created fixed_sigma_tier_quick
+
+- What changed? Created BIC candidate map and unique job queue under `scripts/chapter4/AR_Codex/results/bic_queue/fixed_sigma_tier_quick`.
+- What was tested? Candidate rows: 40; unique `(experiment, rep, S_vector)` jobs: 38.
+- What passed? Queue creation completed without screening K values.
+- What failed? No queue creation failure.
+- What assumptions were made? Duplicate structures across methods/K are cached through the shared `cache_key`.
+
+### 2026-06-11 01:18:07 CEST V2 BIC Queue Merged fixed_sigma_tier_quick
+
+- What changed? Merged BIC cache/shards and wrote selected BIC structures for `fixed_sigma_tier_quick`.
+- What was tested? Candidate BIC rows: 40; selected rows: 8.
+- What passed? Outputs saved under `scripts/chapter4/AR_Codex/results/bic_queue/fixed_sigma_tier_quick` and Layer 1 `layer1_replicates_with_bic.csv` was updated.
+- What failed? Rows without successful BIC selection: 7.
+- What assumptions were made? BIC production strategy is `warm_joint_default` with `fitgStudentcopula(scale = NULL)`.
+
+### 2026-06-11 01:18:14 CEST V2 Nu Queue Created fixed_sigma_tier_quick
+
+- What changed? Created selected-structure nu/MAE queue under `scripts/chapter4/AR_Codex/results/nu_queue/fixed_sigma_tier_quick`.
+- What was tested? Selection-map rows: 9; unique `(experiment, rep, S_vector)` jobs: 9.
+- What passed? Queue creation included available `S_star_knee` and `S_star_bic` structures.
+- What failed? No queue creation failure.
+- What assumptions were made? Missing BIC selections are skipped until BIC merge provides `S_star_bic`.
+
+### 2026-06-11 01:18:26 CEST V2 Nu Queue Merged fixed_sigma_tier_quick
+
+- What changed? Merged selected-structure nu_hat and MAE outputs for `fixed_sigma_tier_quick`.
+- What was tested? MAE rows: 9; variable-error rows: 9.
+- What passed? Outputs saved under `scripts/chapter4/AR_Codex/results/nu_queue/fixed_sigma_tier_quick`.
+- What failed? Rows without successful nu estimates: 8.
+- What assumptions were made? When available, Layer 3 may reuse successful BIC cache fits for the identical stored U and S_vector; this is recorded in `fit_source`.
+
+### 2026-06-11 01:18:54 CEST V2 Layer 1 Fixed-Sigma Start Tier B
+
+- Git status before stage:
+  ## ar-codex/v2-final
+   M scripts/chapter4/AR_Codex/GOAL_v2_prompt.md
+   M scripts/chapter4/AR_Codex/README.md
+   M scripts/chapter4/AR_Codex/SPEC.md
+   M scripts/chapter4/AR_Codex/config/experiment_config.R
+   M scripts/chapter4/AR_Codex/run_all.R
+   M scripts/chapter4/AR_Codex/task.md
+  ?? scripts/chapter4/AR_Codex/R/ar_bic_queue.R
+  ?? scripts/chapter4/AR_Codex/R/ar_nu_queue.R
+  ?? scripts/chapter4/AR_Codex/R/ar_v2_layer1.R
+  ?? scripts/chapter4/AR_Codex/results/bic_queue/
+  ?? scripts/chapter4/AR_Codex/results/layer1/
+  ?? scripts/chapter4/AR_Codex/results/nu_queue/
+  ?? scripts/chapter4/AR_Codex/scripts/10_layer1_fixed_sigma.R
+  ?? scripts/chapter4/AR_Codex/scripts/11_layer1_random_rho.R
+  ?? scripts/chapter4/AR_Codex/scripts/20_bic_diagnostic.R
+  ?? scripts/chapter4/AR_Codex/scripts/21_bic_make_queue.R
+  ?? scripts/chapter4/AR_Codex/scripts/22_bic_run_queue.R
+  ?? scripts/chapter4/AR_Codex/scripts/23_bic_merge_queue.R
+  ?? scripts/chapter4/AR_Codex/scripts/30_nu_make_queue.R
+  ?? scripts/chapter4/AR_Codex/scripts/31_nu_run_queue.R
+  ?? scripts/chapter4/AR_Codex/scripts/32_nu_merge_queue.R
+  ?? scripts/chapter4/AR_Codex/scripts/v2_load.R
+- Experiment: `fixed_sigma_tier_b`.
+- Settings: n = 1000, B = 100, reps = 5, K_range = `2,3,4,5,6,7`.
+- Methods: `V01, V02, V03, V04, V05, V07, V09a, V09b`.
+
+### 2026-06-11 01:19:54 CEST V2 Layer 1 Fixed-Sigma Complete Tier B
+
+- What changed? Stored exact fixed-Sigma U data, AR distances, hclust state, WCSS/Knee outputs, S_oracle, S_star_knee, and full K_range candidate structures for `fixed_sigma_tier_b`.
+- What was tested? Methods `V01, V02, V03, V04, V05, V07, V09a, V09b` with n = 1000, B = 100, reps = 5.
+- What passed? Layer 1 artifacts saved under `scripts/chapter4/AR_Codex/results/layer1/fixed_sigma_tier_b`.
+- What failed? Failure rows: 0.
+- What assumptions were made? BIC remains decoupled and is not computed in Layer 1.
+
+### 2026-06-11 01:20:07 CEST V2 BIC Diagnostic Start fixed_sigma_tier_b
+
+- Git status before diagnostic:
+  ## ar-codex/v2-final
+   M scripts/chapter4/AR_Codex/GOAL_v2_prompt.md
+   M scripts/chapter4/AR_Codex/README.md
+   M scripts/chapter4/AR_Codex/SPEC.md
+   M scripts/chapter4/AR_Codex/config/experiment_config.R
+   M scripts/chapter4/AR_Codex/run_all.R
+   M scripts/chapter4/AR_Codex/task.md
+  ?? scripts/chapter4/AR_Codex/R/ar_bic_queue.R
+  ?? scripts/chapter4/AR_Codex/R/ar_nu_queue.R
+  ?? scripts/chapter4/AR_Codex/R/ar_v2_layer1.R
+  ?? scripts/chapter4/AR_Codex/results/bic_queue/
+  ?? scripts/chapter4/AR_Codex/results/layer1/
+  ?? scripts/chapter4/AR_Codex/results/nu_queue/
+  ?? scripts/chapter4/AR_Codex/scripts/10_layer1_fixed_sigma.R
+  ?? scripts/chapter4/AR_Codex/scripts/11_layer1_random_rho.R
+  ?? scripts/chapter4/AR_Codex/scripts/20_bic_diagnostic.R
+  ?? scripts/chapter4/AR_Codex/scripts/21_bic_make_queue.R
+  ?? scripts/chapter4/AR_Codex/scripts/22_bic_run_queue.R
+  ?? scripts/chapter4/AR_Codex/scripts/23_bic_merge_queue.R
+  ?? scripts/chapter4/AR_Codex/scripts/30_nu_make_queue.R
+  ?? scripts/chapter4/AR_Codex/scripts/31_nu_run_queue.R
+  ?? scripts/chapter4/AR_Codex/scripts/32_nu_merge_queue.R
+  ?? scripts/chapter4/AR_Codex/scripts/v2_load.R
+- Diagnostic strategies: current joint-MLE, groupwise warm-start joint-MLE, and warm-start limited-optimizer joint-MLE.
+- Timeout floor: `300` seconds.
+
+### 2026-06-11 01:33:04 CEST V2 BIC Diagnostic Complete fixed_sigma_tier_b
+
+- What changed? Wrote optimizer diagnostic rows to `scripts/chapter4/AR_Codex/results/bic_queue/fixed_sigma_tier_b/bic_optimizer_diagnostic.csv`.
+- What was tested? Compared default joint-MLE, warm-start joint-MLE, and warm-start limited optimizer on full candidate K values for the configured diagnostic methods.
+- What passed? New diagnostic rows processed: 36.
+- What failed? Check `status` and `error` columns in the diagnostic CSV for fit-level failures.
+- What assumptions were made? Production BIC strategy remains `warm_joint_default`; limited optimizer remains diagnostic-only unless explicitly chosen later.
+
+### 2026-06-11 01:33:35 CEST V2 BIC Diagnostic Start fixed_sigma_tier_b
+
+- Git status before diagnostic:
+  ## ar-codex/v2-final
+   M scripts/chapter4/AR_Codex/GOAL_v2_prompt.md
+   M scripts/chapter4/AR_Codex/README.md
+   M scripts/chapter4/AR_Codex/SPEC.md
+   M scripts/chapter4/AR_Codex/config/experiment_config.R
+   M scripts/chapter4/AR_Codex/run_all.R
+   M scripts/chapter4/AR_Codex/task.md
+  ?? scripts/chapter4/AR_Codex/R/ar_bic_queue.R
+  ?? scripts/chapter4/AR_Codex/R/ar_nu_queue.R
+  ?? scripts/chapter4/AR_Codex/R/ar_v2_layer1.R
+  ?? scripts/chapter4/AR_Codex/results/bic_queue/
+  ?? scripts/chapter4/AR_Codex/results/layer1/
+  ?? scripts/chapter4/AR_Codex/results/nu_queue/
+  ?? scripts/chapter4/AR_Codex/scripts/10_layer1_fixed_sigma.R
+  ?? scripts/chapter4/AR_Codex/scripts/11_layer1_random_rho.R
+  ?? scripts/chapter4/AR_Codex/scripts/20_bic_diagnostic.R
+  ?? scripts/chapter4/AR_Codex/scripts/21_bic_make_queue.R
+  ?? scripts/chapter4/AR_Codex/scripts/22_bic_run_queue.R
+  ?? scripts/chapter4/AR_Codex/scripts/23_bic_merge_queue.R
+  ?? scripts/chapter4/AR_Codex/scripts/30_nu_make_queue.R
+  ?? scripts/chapter4/AR_Codex/scripts/31_nu_run_queue.R
+  ?? scripts/chapter4/AR_Codex/scripts/32_nu_merge_queue.R
+  ?? scripts/chapter4/AR_Codex/scripts/v2_load.R
+- Diagnostic strategies: current joint-MLE, groupwise warm-start joint-MLE, and warm-start limited-optimizer joint-MLE.
+- Timeout floor: `300` seconds.
+
+### 2026-06-11 01:33:35 CEST V2 BIC Diagnostic Complete fixed_sigma_tier_b
+
+- What changed? Wrote optimizer diagnostic rows to `scripts/chapter4/AR_Codex/results/bic_queue/fixed_sigma_tier_b/bic_optimizer_diagnostic.csv`.
+- What was tested? Compared default joint-MLE, warm-start joint-MLE, and warm-start limited optimizer on full candidate K values for the configured diagnostic methods.
+- What passed? New diagnostic rows processed: 0.
+- What failed? Check `status` and `error` columns in the diagnostic CSV for fit-level failures.
+- What assumptions were made? Production BIC strategy recommendation is `warm_joint_default`; limited optimizer remains diagnostic-only unless explicitly chosen later.
+
+### 2026-06-11 01:33:42 CEST V2 BIC Queue Created fixed_sigma_tier_b
+
+- What changed? Created BIC candidate map and unique job queue under `scripts/chapter4/AR_Codex/results/bic_queue/fixed_sigma_tier_b`.
+- What was tested? Candidate rows: 240; unique `(experiment, rep, S_vector)` jobs: 180.
+- What passed? Queue creation completed without screening K values.
+- What failed? No queue creation failure.
+- What assumptions were made? Duplicate structures across methods/K are cached through the shared `cache_key`.
+
+### 2026-06-11 01:56:59 CEST V2 BIC Queue Merged fixed_sigma_tier_b
+
+- What changed? Merged BIC cache/shards and wrote selected BIC structures for `fixed_sigma_tier_b`.
+- What was tested? Candidate BIC rows: 240; selected rows: 40.
+- What passed? Outputs saved under `scripts/chapter4/AR_Codex/results/bic_queue/fixed_sigma_tier_b` and Layer 1 `layer1_replicates_with_bic.csv` was updated.
+- What failed? Rows without successful BIC selection: 0.
+- What assumptions were made? BIC production strategy is `warm_joint_default` with `fitgStudentcopula(scale = NULL)`.
+
+### 2026-06-11 01:57:16 CEST V2 Nu Queue Created fixed_sigma_tier_b
+
+- What changed? Created selected-structure nu/MAE queue under `scripts/chapter4/AR_Codex/results/nu_queue/fixed_sigma_tier_b`.
+- What was tested? Selection-map rows: 80; unique `(experiment, rep, S_vector)` jobs: 62.
+- What passed? Queue creation included available `S_star_knee` and `S_star_bic` structures.
+- What failed? No queue creation failure.
+- What assumptions were made? Missing BIC selections are skipped until BIC merge provides `S_star_bic`.
+
+### 2026-06-11 01:57:30 CEST V2 Nu Queue Merged fixed_sigma_tier_b
+
+- What changed? Merged selected-structure nu_hat and MAE outputs for `fixed_sigma_tier_b`.
+- What was tested? MAE rows: 80; variable-error rows: 720.
+- What passed? Outputs saved under `scripts/chapter4/AR_Codex/results/nu_queue/fixed_sigma_tier_b`.
+- What failed? Rows without successful nu estimates: 0.
+- What assumptions were made? When available, Layer 3 may reuse successful BIC cache fits for the identical stored U and S_vector; this is recorded in `fit_source`.
+
+### 2026-06-11 01:57:54 CEST V2 Layer 1 Fixed-Sigma Start Tier A
+
+- Git status before stage:
+  ## ar-codex/v2-final
+   M scripts/chapter4/AR_Codex/GOAL_v2_prompt.md
+   M scripts/chapter4/AR_Codex/README.md
+   M scripts/chapter4/AR_Codex/SPEC.md
+   M scripts/chapter4/AR_Codex/config/experiment_config.R
+   M scripts/chapter4/AR_Codex/run_all.R
+   M scripts/chapter4/AR_Codex/task.md
+  ?? scripts/chapter4/AR_Codex/R/ar_bic_queue.R
+  ?? scripts/chapter4/AR_Codex/R/ar_nu_queue.R
+  ?? scripts/chapter4/AR_Codex/R/ar_v2_layer1.R
+  ?? scripts/chapter4/AR_Codex/results/bic_queue/
+  ?? scripts/chapter4/AR_Codex/results/layer1/
+  ?? scripts/chapter4/AR_Codex/results/nu_queue/
+  ?? scripts/chapter4/AR_Codex/scripts/10_layer1_fixed_sigma.R
+  ?? scripts/chapter4/AR_Codex/scripts/11_layer1_random_rho.R
+  ?? scripts/chapter4/AR_Codex/scripts/20_bic_diagnostic.R
+  ?? scripts/chapter4/AR_Codex/scripts/21_bic_make_queue.R
+  ?? scripts/chapter4/AR_Codex/scripts/22_bic_run_queue.R
+  ?? scripts/chapter4/AR_Codex/scripts/23_bic_merge_queue.R
+  ?? scripts/chapter4/AR_Codex/scripts/30_nu_make_queue.R
+  ?? scripts/chapter4/AR_Codex/scripts/31_nu_run_queue.R
+  ?? scripts/chapter4/AR_Codex/scripts/32_nu_merge_queue.R
+  ?? scripts/chapter4/AR_Codex/scripts/v2_load.R
+- Experiment: `fixed_sigma_tier_a`.
+- Settings: n = 1000, B = 100, reps = 20, K_range = `2,3,4,5,6,7`.
+- Methods: `V01, V02, V03, V04, V05, V07, V09a, V09b`.
+
+### 2026-06-11 02:01:45 CEST V2 Layer 1 Fixed-Sigma Complete Tier A
+
+- What changed? Stored exact fixed-Sigma U data, AR distances, hclust state, WCSS/Knee outputs, S_oracle, S_star_knee, and full K_range candidate structures for `fixed_sigma_tier_a`.
+- What was tested? Methods `V01, V02, V03, V04, V05, V07, V09a, V09b` with n = 1000, B = 100, reps = 20.
+- What passed? Layer 1 artifacts saved under `scripts/chapter4/AR_Codex/results/layer1/fixed_sigma_tier_a`.
+- What failed? Failure rows: 0.
+- What assumptions were made? BIC remains decoupled and is not computed in Layer 1.
+
+### 2026-06-11 02:01:52 CEST V2 BIC Queue Created fixed_sigma_tier_a
+
+- What changed? Created BIC candidate map and unique job queue under `scripts/chapter4/AR_Codex/results/bic_queue/fixed_sigma_tier_a`.
+- What was tested? Candidate rows: 960; unique `(experiment, rep, S_vector)` jobs: 763.
+- What passed? Queue creation completed without screening K values.
+- What failed? No queue creation failure.
+- What assumptions were made? Duplicate structures across methods/K are cached through the shared `cache_key`.
+
+### 2026-06-11 03:38:33 CEST V2 BIC Queue Merged fixed_sigma_tier_a
+
+- What changed? Merged BIC cache/shards and wrote selected BIC structures for `fixed_sigma_tier_a`.
+- What was tested? Candidate BIC rows: 960; selected rows: 160.
+- What passed? Outputs saved under `scripts/chapter4/AR_Codex/results/bic_queue/fixed_sigma_tier_a` and Layer 1 `layer1_replicates_with_bic.csv` was updated.
+- What failed? Rows without successful BIC selection: 0.
+- What assumptions were made? BIC production strategy is `warm_joint_default` with `fitgStudentcopula(scale = NULL)`.
+
+### 2026-06-11 03:38:51 CEST V2 Nu Queue Created fixed_sigma_tier_a
+
+- What changed? Created selected-structure nu/MAE queue under `scripts/chapter4/AR_Codex/results/nu_queue/fixed_sigma_tier_a`.
+- What was tested? Selection-map rows: 320; unique `(experiment, rep, S_vector)` jobs: 250.
+- What passed? Queue creation included available `S_star_knee` and `S_star_bic` structures.
+- What failed? No queue creation failure.
+- What assumptions were made? Missing BIC selections are skipped until BIC merge provides `S_star_bic`.
+
+### 2026-06-11 03:39:03 CEST V2 Nu Queue Merged fixed_sigma_tier_a
+
+- What changed? Merged selected-structure nu_hat and MAE outputs for `fixed_sigma_tier_a`.
+- What was tested? MAE rows: 320; variable-error rows: 2880.
+- What passed? Outputs saved under `scripts/chapter4/AR_Codex/results/nu_queue/fixed_sigma_tier_a`.
+- What failed? Rows without successful nu estimates: 0.
+- What assumptions were made? When available, Layer 3 may reuse successful BIC cache fits for the identical stored U and S_vector; this is recorded in `fit_source`.
+
+### 2026-06-11 03:40:40 CEST V2 Layer 1 Random-Rho Start Tier A
+
+- Git status before stage:
+  ## ar-codex/v2-final
+   M scripts/chapter4/AR_Codex/GOAL_v2_prompt.md
+   M scripts/chapter4/AR_Codex/README.md
+   M scripts/chapter4/AR_Codex/SPEC.md
+   M scripts/chapter4/AR_Codex/config/experiment_config.R
+   M scripts/chapter4/AR_Codex/run_all.R
+   M scripts/chapter4/AR_Codex/task.md
+  ?? scripts/chapter4/AR_Codex/R/ar_bic_queue.R
+  ?? scripts/chapter4/AR_Codex/R/ar_nu_queue.R
+  ?? scripts/chapter4/AR_Codex/R/ar_v2_layer1.R
+  ?? scripts/chapter4/AR_Codex/results/bic_queue/
+  ?? scripts/chapter4/AR_Codex/results/layer1/
+  ?? scripts/chapter4/AR_Codex/results/nu_queue/
+  ?? scripts/chapter4/AR_Codex/scripts/10_layer1_fixed_sigma.R
+  ?? scripts/chapter4/AR_Codex/scripts/11_layer1_random_rho.R
+  ?? scripts/chapter4/AR_Codex/scripts/20_bic_diagnostic.R
+  ?? scripts/chapter4/AR_Codex/scripts/21_bic_make_queue.R
+  ?? scripts/chapter4/AR_Codex/scripts/22_bic_run_queue.R
+  ?? scripts/chapter4/AR_Codex/scripts/23_bic_merge_queue.R
+  ?? scripts/chapter4/AR_Codex/scripts/30_nu_make_queue.R
+  ?? scripts/chapter4/AR_Codex/scripts/31_nu_run_queue.R
+  ?? scripts/chapter4/AR_Codex/scripts/32_nu_merge_queue.R
+  ?? scripts/chapter4/AR_Codex/scripts/v2_load.R
+- Experiment: `random_rho_tier_a`.
+- Settings: n = 1000, B = 100, reps = 20, K_range = `2,3,4,5,6,7`.
+- Methods: `V05, V07, C02_V05_V07`.
+
+### 2026-06-11 03:47:50 CEST V2 Layer 1 Random-Rho Complete Tier A
+
+- What changed? Stored random-rho Sigma diagnostics, exact U data, AR distances, hclust state, WCSS/Knee outputs, S_oracle, S_star_knee, and full K_range candidate structures for `random_rho_tier_a`.
+- What was tested? Methods `V05, V07, C02_V05_V07` with n = 1000, B = 100, reps = 20.
+- What passed? Layer 1 artifacts saved under `scripts/chapter4/AR_Codex/results/layer1/random_rho_tier_a`.
+- What failed? Failure rows: 0.
+- What assumptions were made? Random-rho BIC and nu/MAE remain in separate queues.
+
+### 2026-06-11 03:48:02 CEST V2 BIC Queue Created random_rho_tier_a
+
+- What changed? Created BIC candidate map and unique job queue under `scripts/chapter4/AR_Codex/results/bic_queue/random_rho_tier_a`.
+- What was tested? Candidate rows: 360; unique `(experiment, rep, S_vector)` jobs: 360.
+- What passed? Queue creation completed without screening K values.
+- What failed? No queue creation failure.
+- What assumptions were made? Duplicate structures across methods/K are cached through the shared `cache_key`.
+
+### 2026-06-11 05:26:48 CEST V2 BIC Queue Merged random_rho_tier_a
+
+- What changed? Merged BIC cache/shards and wrote selected BIC structures for `random_rho_tier_a`.
+- What was tested? Candidate BIC rows: 360; selected rows: 60.
+- What passed? Outputs saved under `scripts/chapter4/AR_Codex/results/bic_queue/random_rho_tier_a` and Layer 1 `layer1_replicates_with_bic.csv` was updated.
+- What failed? Rows without successful BIC selection: 18.
+- What assumptions were made? BIC production strategy is `warm_joint_default` with `fitgStudentcopula(scale = NULL)`.
+
+### 2026-06-11 05:27:43 CEST V2 Nu Queue Created random_rho_tier_a
+
+- What changed? Created selected-structure nu/MAE queue under `scripts/chapter4/AR_Codex/results/nu_queue/random_rho_tier_a`.
+- What was tested? Selection-map rows: 102; unique `(experiment, rep, S_vector)` jobs: 95.
+- What passed? Queue creation included available `S_star_knee` and `S_star_bic` structures.
+- What failed? No queue creation failure.
+- What assumptions were made? Missing BIC selections are skipped until BIC merge provides `S_star_bic`.
+
+### 2026-06-11 05:27:59 CEST V2 Nu Queue Merged random_rho_tier_a
+
+- What changed? Merged selected-structure nu_hat and MAE outputs for `random_rho_tier_a`.
+- What was tested? MAE rows: 102; variable-error rows: 756.
+- What passed? Outputs saved under `scripts/chapter4/AR_Codex/results/nu_queue/random_rho_tier_a`.
+- What failed? Rows without successful nu estimates: 18.
+- What assumptions were made? When available, Layer 3 may reuse successful BIC cache fits for the identical stored U and S_vector; this is recorded in `fit_source`.
+
+### 2026-06-11 05:28:23 CEST Random-Rho Tier A Explicit Incomplete Audit
+
+- What changed? Completed the random-rho three-layer pass for `V05`, `V07`, and `C02_V05_V07`, with hard default joint-MLE BIC cases explicitly marked incomplete rather than changing the random-rho generator, using limited optimizer settings as production, or lowering the BIC timeout.
+- What was tested? `random_rho_tier_a` with `n = 1000`, `B = 100`, `reps = 20`, `K_range = 2:7`, and `AR_CODEX_BIC_TIMEOUT_SEC = 900` for retry passes after initial 300-second timeouts.
+- What passed? Layer 1 wrote 60 method-replicate rows, 360 candidate structures, and 20 Sigma diagnostics. BIC cache manifest has 360 rows: 252 `success`, 9 observed `failed` timeout rows, and 99 explicit `incomplete` rows. BIC merge wrote 42 successful `S_star_bic` selections and 18 `missing_or_failed` selections. Layer 3 wrote 102 MAE rows: 42 successful `S_star_bic`, 42 successful `S_star_knee`, and 18 incomplete `S_star_knee`; variable-level MAE rows: 756.
+- What failed? Random-rho reps `7`, `13`, `14`, `16`, `17`, and `18` did not get usable BIC selections. Reps `7`, `14`, `16`, and `18` are near-singular random-rho Sigma cases recorded in `results/bic_queue/random_rho_tier_a/random_rho_bic_incomplete_replicates.csv`; reps `13` and `17` produced representative 900-second `warm_joint_default` timeout failures. No plots or final reports were generated.
+- What assumptions were made? Non-success BIC cache rows for the exact selected `U`/`S_vector` are reused by Layer 3 as explicit incomplete nu rows with `fit_source = bic_cache_non_success`, so Layer 3 does not repeat known default joint-MLE timeout cases.

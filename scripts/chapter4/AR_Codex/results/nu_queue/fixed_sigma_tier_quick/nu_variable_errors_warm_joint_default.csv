@@ -1,0 +1,10 @@
+"experiment","tier","design","method","rep","selection_source","variable","selected_group","true_nu","nu_hat_variable","abs_error"
+"fixed_sigma_tier_quick","quick","fixed_sigma","V04",1,"S_star_bic",1,1,2,9.13117,7.13117
+"fixed_sigma_tier_quick","quick","fixed_sigma","V04",1,"S_star_bic",2,1,2,9.13117,7.13117
+"fixed_sigma_tier_quick","quick","fixed_sigma","V04",1,"S_star_bic",3,2,5,4.049503,0.950497
+"fixed_sigma_tier_quick","quick","fixed_sigma","V04",1,"S_star_bic",4,2,5,4.049503,0.950497
+"fixed_sigma_tier_quick","quick","fixed_sigma","V04",1,"S_star_bic",5,1,8,9.13117,1.13117
+"fixed_sigma_tier_quick","quick","fixed_sigma","V04",1,"S_star_bic",6,1,8,9.13117,1.13117
+"fixed_sigma_tier_quick","quick","fixed_sigma","V04",1,"S_star_bic",7,1,15,9.13117,5.86883
+"fixed_sigma_tier_quick","quick","fixed_sigma","V04",1,"S_star_bic",8,1,15,9.13117,5.86883
+"fixed_sigma_tier_quick","quick","fixed_sigma","V04",1,"S_star_bic",9,1,15,9.13117,5.86883
