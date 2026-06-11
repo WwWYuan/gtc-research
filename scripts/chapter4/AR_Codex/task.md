@@ -95,6 +95,23 @@ Add timestamped notes answering:
 
 Record idea, motivation, expected benefit, and whether to test now or later.
 
+### 2026-06-11 Bootstrap Uncertainty Experiment Start
+
+- Git status before stage:
+  `## codex/ar-codex-analysis-v2`
+  ` M scripts/chapter4/AR_Codex/plots/analysis_v2/k_selection_ari_fixed_sigma_tier_a.png`
+  `?? Script/chapter4/AR_exploration.rmd`
+  `?? scripts/chapter4/AR_Codex/logs/Analysis 37c0fa10c7f38091bfd1f63f87541734.md`
+  `?? scripts/chapter4/AR_Codex/results/analysis_v2/Analysis.md`
+  `?? scripts/chapter4/For AI.zip`
+  `?? scripts/chapter4/For AI/`
+- What changed? Started a complementary AR_Codex bootstrap-uncertainty stage based on the completed V2 full version.
+- What was tested? Not yet; implementation is pending.
+- What passed? Documentation and repository status inspection passed.
+- What failed? Nothing yet.
+- What assumptions were made? New outputs will stay separate under `scripts/chapter4/AR_Codex/results/bootstrap_uncertainty/` and `scripts/chapter4/AR_Codex/plots/bootstrap_uncertainty/`; this stage will not run BIC or nu re-estimation.
+- What should be checked next? Implement shared-bootstrap distance storage, run the requested smoke test, verify dimensions/finite summaries/seeds/bootstrap-specific clustering, then run production.
+
 ## AR_Codex V2
 
 ### V2 Goal
@@ -1855,3 +1872,43 @@ Run a staged AR_Codex V2 iteration with BIC and Knee-WCSS K-selection, and `V02 
 - What passed? Layer 1 wrote 60 method-replicate rows, 360 candidate structures, and 20 Sigma diagnostics. BIC cache manifest has 360 rows: 252 `success`, 9 observed `failed` timeout rows, and 99 explicit `incomplete` rows. BIC merge wrote 42 successful `S_star_bic` selections and 18 `missing_or_failed` selections. Layer 3 wrote 102 MAE rows: 42 successful `S_star_bic`, 42 successful `S_star_knee`, and 18 incomplete `S_star_knee`; variable-level MAE rows: 756.
 - What failed? Random-rho reps `7`, `13`, `14`, `16`, `17`, and `18` did not get usable BIC selections. Reps `7`, `14`, `16`, and `18` are near-singular random-rho Sigma cases recorded in `results/bic_queue/random_rho_tier_a/random_rho_bic_incomplete_replicates.csv`; reps `13` and `17` produced representative 900-second `warm_joint_default` timeout failures. No plots or final reports were generated.
 - What assumptions were made? Non-success BIC cache rows for the exact selected `U`/`S_vector` are reused by Layer 3 as explicit incomplete nu rows with `fit_source = bic_cache_non_success`, so Layer 3 does not repeat known default joint-MLE timeout cases.
+
+### 2026-06-11 23:55:34 CEST Bootstrap Uncertainty smoke Run Start
+
+- What changed? Started the separate bootstrap-uncertainty runner.
+- What was tested? Pending run with `N = 80`, `B = 4`, `reps = 2`, variants `V01,V03,V04,V07,V09a`.
+- Sigma scenarios: `equicorr_030`.
+- Nu gaps: `small_gap`.
+- What passed? Source loading and configuration completed.
+- What failed? Nothing yet.
+- What assumptions were made? BIC and nu re-estimation are intentionally not part of this complementary experiment.
+- What should be checked next? Raw files and summaries under `scripts/chapter4/AR_Codex/results/bootstrap_uncertainty/smoke`.
+
+### 2026-06-11 23:55:36 CEST Bootstrap Uncertainty smoke Run Complete
+
+- What changed? Completed compute and analysis for `smoke` mode.
+- What was tested? `N = 80`, `B = 4`, `reps = 2`, `2` raw scenario/gap/rep files.
+- What passed? D-array dimensions, finite distance summaries, shared bootstrap-index dimensions, and bootstrap-specific true-K clustering all passed validation.
+- What failed? No validation failures.
+- What assumptions were made? Variant beat probabilities rank methods by matched-bootstrap between-minus-within distance separation.
+- What should be checked next? Review CSV/RDS summaries in `scripts/chapter4/AR_Codex/results/bootstrap_uncertainty/smoke` and plots in `scripts/chapter4/AR_Codex/plots/bootstrap_uncertainty/smoke`.
+
+### 2026-06-11 23:55:57 CEST Bootstrap Uncertainty production Run Start
+
+- What changed? Started the separate bootstrap-uncertainty runner.
+- What was tested? Pending run with `N = 1000`, `B = 100`, `reps = 20`, variants `V01,V03,V04,V07,V09a`.
+- Sigma scenarios: `equicorr_030`, `equicorr_085`, `ar1_075`, `block_075_025`.
+- Nu gaps: `small_gap`, `medium_gap`, `large_gap`.
+- What passed? Source loading and configuration completed.
+- What failed? Nothing yet.
+- What assumptions were made? BIC and nu re-estimation are intentionally not part of this complementary experiment.
+- What should be checked next? Raw files and summaries under `scripts/chapter4/AR_Codex/results/bootstrap_uncertainty/production`.
+
+### 2026-06-12 00:38:21 CEST Bootstrap Uncertainty production Run Complete
+
+- What changed? Completed compute and analysis for `production` mode.
+- What was tested? `N = 1000`, `B = 100`, `reps = 20`, `240` raw scenario/gap/rep files.
+- What passed? D-array dimensions, finite distance summaries, shared bootstrap-index dimensions, and bootstrap-specific true-K clustering all passed validation.
+- What failed? No validation failures.
+- What assumptions were made? Variant beat probabilities rank methods by matched-bootstrap between-minus-within distance separation.
+- What should be checked next? Review CSV/RDS summaries in `scripts/chapter4/AR_Codex/results/bootstrap_uncertainty/production` and plots in `scripts/chapter4/AR_Codex/plots/bootstrap_uncertainty/production`.
