@@ -1,0 +1,7 @@
+"scenario","truth_case","rep","sigma_seed","symmetric","unit_diagonal","min_eigen","condition_number","negative_offdiag_prop","mean_positive_rho","mean_negative_rho","repair_status","jitter"
+"equicorr_neg_005","gt_medium_gap",1,20560614,TRUE,TRUE,0.6,1.75,1,NA,-0.05,"none",0
+"equicorr_neg_005","gt_medium_gap",1,20560614,TRUE,TRUE,0.6,1.75,1,NA,-0.05,"none",0
+"equicorr_neg_005","gt_medium_gap",1,20560614,TRUE,TRUE,0.6,1.75,1,NA,-0.05,"none",0
+"equicorr_neg_005","t_small_nu",1,20560614,TRUE,TRUE,0.6,1.75,1,NA,-0.05,"none",0
+"equicorr_neg_005","t_small_nu",1,20560614,TRUE,TRUE,0.6,1.75,1,NA,-0.05,"none",0
+"equicorr_neg_005","t_small_nu",1,20560614,TRUE,TRUE,0.6,1.75,1,NA,-0.05,"none",0

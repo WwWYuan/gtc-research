@@ -13,7 +13,17 @@ ar_codex_parse_numeric_string <- function(x) {
   as.numeric(strsplit(trimws(x), "\\s+")[[1]])
 }
 
-ar_codex_nu_mae_row <- function(job, fit_row, fit_source = "nu_fit_cache") {
+ar_codex_true_nu_for_job <- function(experiment, rep_id) {
+  data_path <- ar_codex_layer1_data_path(experiment, rep_id)
+  if (file.exists(data_path)) {
+    data_obj <- readRDS(data_path)
+    if (!is.null(data_obj$dof_true)) return(as.numeric(data_obj$dof_true))
+  }
+  AR_CODEX_DOF_TRUE
+}
+
+ar_codex_nu_mae_row <- function(job, fit_row, fit_source = "nu_fit_cache",
+                                true_nu = ar_codex_true_nu_for_job(job$experiment, job$rep)) {
   S <- ar_codex_parse_group_string(job$S_vector)
   S <- ar_codex_normalize_grouping(S)
   nu_hat <- ar_codex_parse_numeric_string(fit_row$nu_hat)
@@ -21,7 +31,7 @@ ar_codex_nu_mae_row <- function(job, fit_row, fit_source = "nu_fit_cache") {
     stop("nu_hat length is incompatible with selected grouping", call. = FALSE)
   }
   nu_by_variable <- nu_hat[S]
-  abs_error <- abs(nu_by_variable - AR_CODEX_DOF_TRUE)
+  abs_error <- abs(nu_by_variable - true_nu)
   data.frame(
     experiment = job$experiment,
     tier = job$tier,
@@ -42,7 +52,7 @@ ar_codex_nu_mae_row <- function(job, fit_row, fit_source = "nu_fit_cache") {
     runtime_sec = fit_row$runtime_sec,
     nu_hat = fit_row$nu_hat,
     nu_by_variable = ar_codex_numeric_string(nu_by_variable),
-    true_nu_by_variable = ar_codex_numeric_string(AR_CODEX_DOF_TRUE),
+    true_nu_by_variable = ar_codex_numeric_string(true_nu),
     abs_error_by_variable = ar_codex_numeric_string(abs_error),
     mae_variable = mean(abs_error, na.rm = TRUE),
     max_abs_error_variable = max(abs_error, na.rm = TRUE),
@@ -54,6 +64,7 @@ ar_codex_nu_mae_row <- function(job, fit_row, fit_source = "nu_fit_cache") {
 ar_codex_nu_variable_rows <- function(mae_row) {
   S <- ar_codex_parse_group_string(mae_row$S_vector)
   nu_by_variable <- ar_codex_parse_numeric_string(mae_row$nu_by_variable)
+  true_nu <- ar_codex_parse_numeric_string(mae_row$true_nu_by_variable)
   abs_error <- ar_codex_parse_numeric_string(mae_row$abs_error_by_variable)
   data.frame(
     experiment = mae_row$experiment,
@@ -64,7 +75,7 @@ ar_codex_nu_variable_rows <- function(mae_row) {
     selection_source = mae_row$selection_source,
     variable = seq_along(S),
     selected_group = S,
-    true_nu = AR_CODEX_DOF_TRUE,
+    true_nu = true_nu,
     nu_hat_variable = nu_by_variable,
     abs_error = abs_error,
     stringsAsFactors = FALSE
@@ -249,6 +260,7 @@ ar_codex_merge_nu_queue <- function(experiment,
       cache_key = row$cache_key,
       stringsAsFactors = FALSE
     )
+    true_nu <- ar_codex_true_nu_for_job(job$experiment, job$rep)
     fit_row <- data.frame(
       status = row$status,
       error = row$error,
@@ -281,7 +293,7 @@ ar_codex_merge_nu_queue <- function(experiment,
         runtime_sec = fit_row$runtime_sec,
         nu_hat = NA_character_,
         nu_by_variable = NA_character_,
-        true_nu_by_variable = ar_codex_numeric_string(AR_CODEX_DOF_TRUE),
+        true_nu_by_variable = ar_codex_numeric_string(true_nu),
         abs_error_by_variable = NA_character_,
         mae_variable = NA_real_,
         max_abs_error_variable = NA_real_,
@@ -290,7 +302,7 @@ ar_codex_merge_nu_queue <- function(experiment,
       ))
     }
     fit_source <- if ("fit_source" %in% names(row) && !is.na(row$fit_source)) row$fit_source else "nu_fit_cache"
-    ar_codex_nu_mae_row(job, fit_row, fit_source = fit_source)
+    ar_codex_nu_mae_row(job, fit_row, fit_source = fit_source, true_nu = true_nu)
   }))
 
   variable_rows <- do.call(rbind, lapply(seq_len(nrow(mae_rows)), function(i) {

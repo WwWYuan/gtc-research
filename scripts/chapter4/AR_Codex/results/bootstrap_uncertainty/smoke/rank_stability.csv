@@ -1,0 +1,6 @@
+"scenario","gap","method","mean_rank","median_rank","rank_sd","p_rank_1"
+"equicorr_030","small_gap","V01",3.25,3.25,1.05374551483177,0.125
+"equicorr_030","small_gap","V03",2.875,2.75,1.2746500939738,0.125
+"equicorr_030","small_gap","V04",1.875,2,0.767388688472982,0.375
+"equicorr_030","small_gap","V07",3,3.25,1.70710678118655,0.375
+"equicorr_030","small_gap","V09a",4,4,0.5,0

@@ -1,0 +1,3 @@
+"scenario","gap","rep","seed","path","status"
+"equicorr_030","small_gap",1,20370612,"scripts/chapter4/AR_Codex/results/bootstrap_uncertainty/smoke/raw/equicorr_030/small_gap/rep_001.rds","computed"
+"equicorr_030","small_gap",2,20370613,"scripts/chapter4/AR_Codex/results/bootstrap_uncertainty/smoke/raw/equicorr_030/small_gap/rep_002.rds","computed"

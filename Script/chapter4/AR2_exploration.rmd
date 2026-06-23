@@ -1,0 +1,10 @@
+
+AR_Codex v2 Exploration 
+
+To see the S_star_bic, ARI_bic
+```{r}
+x <- read.csv("/Users/wei/Documents/Projects/Grouped_t_copula/scripts/chapter4/AR_Codex/results/bic_queue/fixed_sigma_tier_a/bic_selected_warm_joint_default.csv")
+
+x[x$method %in% c("V01","V03","V04","V07","V09a","V09b"), c("method","rep","K_bic","S_star_bic","ARI_bic")]
+```
+

@@ -1,0 +1,1231 @@
+---
+title: "Method 3 Uncertainty v3 Playground"
+output:
+  html_document:
+    toc: true
+    toc-location: left
+    toc_depth: 3
+    code_folding: hide
+    number_sections: true
+params:
+  compile_only: false
+  run_bic: true
+  N: 1000
+  B: 50
+  R: 3
+  rho: 0.7
+---
+
+```{r setup, include=FALSE}
+project_root <- if (file.exists("scripts/chapter4/AR_Codex/config/experiment_config.R")) {
+  normalizePath(".")
+} else {
+  normalizePath(file.path("..", "..", "..", ".."))
+}
+knitr::opts_knit$set(root.dir = project_root)
+setwd(project_root)
+
+knitr::opts_chunk$set(
+  echo = TRUE,
+  message = FALSE,
+  warning = FALSE,
+  fig.width = 10,
+  fig.height = 6
+)
+
+source(file.path("scripts", "chapter4", "AR_Codex", "config", "experiment_config.R"))
+source(file.path(AR_CODEX_PATHS$root, "R", "utils.R"))
+ar_codex_require_packages(c("nvmix", "mvtnorm", "ggplot2", "dplyr", "mclust", "knitr"))
+ar_codex_source_project_functions()
+source(file.path(AR_CODEX_PATHS$root, "R", "ar_counts.R"))
+source(file.path(AR_CODEX_PATHS$root, "R", "ar_transforms.R"))
+source(file.path(AR_CODEX_PATHS$root, "R", "ar_clustering.R"))
+source(file.path(AR_CODEX_PATHS$root, "R", "ar_v2_layer1.R"))
+source(file.path(AR_CODEX_PATHS$root, "R", "bootstrap_uncertainty_v2.R"))
+source(file.path(AR_CODEX_PATHS$root, "R", "ar_bic_queue.R"))
+
+library(ggplot2)
+library(dplyr)
+
+compile_only <- isTRUE(params$compile_only)
+N <- if (compile_only) 120L else as.integer(params$N)
+B <- if (compile_only) 5L else as.integer(params$B)
+R <- if (compile_only) 1L else as.integer(params$R)
+rho <- as.numeric(params$rho)
+run_bic <- isTRUE(params$run_bic) && !compile_only
+
+out_dir <- file.path("scripts", "chapter4", "AR_Codex", "playground", "output")
+fig_dir <- file.path(out_dir, "figures")
+cache_dir <- file.path(out_dir, "cache")
+dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
+dir.create(fig_dir, recursive = TRUE, showWarnings = FALSE)
+dir.create(cache_dir, recursive = TRUE, showWarnings = FALSE)
+
+save_plot <- function(plot, name, width = 10, height = 6) {
+  path <- file.path(fig_dir, paste0(name, ".png"))
+  ggplot2::ggsave(path, plot = plot, width = width, height = height, dpi = 160)
+  path
+}
+
+write_table <- function(x, name) {
+  path <- file.path(out_dir, paste0(name, ".csv"))
+  utils::write.csv(x, path, row.names = FALSE)
+  path
+}
+```
+
+# Design
+
+This Rmd is a playground, not a reusable pipeline. It tests whether the full bootstrap distance distribution contains information that is lost when the bootstrap is collapsed to one median distance matrix.
+
+The first smoke setting is deliberately narrow:
+
+-   grouped-t large-gap truth, ordinary t-copula null with `nu = 5`, and Gaussian copula null;
+-   one positive equicorrelation matrix with `rho = 0.7`;
+-   five candidate variants: `V01`, `V04`, `C01_V07_V01`, `C02_V07_V04`, and `V09a`;
+-   `N = 1000`, `B = 50`, `R = 3` for the full run.
+
+For t and Gaussian nulls, the true number of groups is one. The grouped-t labels `(1,1,2,2,3,3,4,4,4)` are used only as a pseudo-template for within-vs-between distance diagnostics and pseudo-template Jaccard checks. They are not treated as truth for ARI.
+
+Main notation used below:
+
+-   $i,j \in \{1,\ldots,d\}$: variable indices, with $d=9$.
+-   $r \in \{1,\ldots,R\}$: outer simulation replicate.
+-   $b \in \{1,\ldots,B\}$: bootstrap resample index.
+-   $m$: Method 3 distance variant.
+-   $U^{(r)}$: simulated copula sample for outer replicate $r$.
+-   $D^{(r,b,m)}_{ij}$: distance between variables $i$ and $j$, computed from bootstrap resample $b$ under variant $m$.
+-   $\widetilde D^{(r,m)}_{ij}=\operatorname{median}_{b}
+    D^{(r,b,m)}_{ij}$: median bootstrap distance used as the main tree input.
+-   $S^{\mathrm{true}}$: true grouped-t labels, available only for the grouped-t simulation.
+-   $S^{\mathrm{pseudo}}=(1,1,2,2,3,3,4,4,4)$: pseudo-template labels used for null distance diagnostics only.
+
+```{r design-constants}
+set.seed(20260619)
+
+d <- 9L
+pseudo_labels <- c(1L, 1L, 2L, 2L, 3L, 3L, 4L, 4L, 4L)
+nu_gt_large_gap <- c(2, 2, 5, 5, 8, 8, 10, 10, 10)
+nu_t_null <- rep(5, d)
+
+Sigma <- matrix(rho, d, d)
+diag(Sigma) <- 1
+
+variants <- c("V01", "V04", "C01_V07_V01", "C02_V07_V04", "V09a")
+K_grid <- 1:9
+K_jaccard <- 4L
+bic_method <- "C02_V07_V04"
+bic_reps <- 1L
+bic_K_grid <- 1:8
+
+settings <- list(
+  q = 0.5,
+  linkage = "complete",
+  K_range = 1:8,
+  q_grid = AR_CODEX_Q_GRID,
+  a = AR_CODEX_PSEUDOCOUNT,
+  epsilon = AR_CODEX_EPSILON
+)
+
+truth_cases <- list(
+  gt_large_gap = list(
+    role = "grouped",
+    nu = nu_gt_large_gap,
+    true_labels = pseudo_labels,
+    pseudo_labels = pseudo_labels,
+    simulate = function(seed) {
+      set.seed(seed)
+      sim_grouped_t_copula(N, nu_gt_large_gap, Sigma)
+    }
+  ),
+  t_nu5 = list(
+    role = "t_null",
+    nu = nu_t_null,
+    true_labels = rep(1L, d),
+    pseudo_labels = pseudo_labels,
+    simulate = function(seed) {
+      set.seed(seed)
+      sim_grouped_t_copula(N, nu_t_null, Sigma)
+    }
+  ),
+  gaussian = list(
+    role = "gaussian_null",
+    nu = rep(Inf, d),
+    true_labels = rep(1L, d),
+    pseudo_labels = pseudo_labels,
+    simulate = function(seed) {
+      set.seed(seed)
+      Z <- mvtnorm::rmvnorm(N, sigma = Sigma)
+      pnorm(Z)
+    }
+  )
+)
+
+data.frame(
+  N = N,
+  B = B,
+  R = R,
+  rho = rho,
+  run_bic = run_bic,
+  variants = paste(variants, collapse = ", "),
+  K_grid = paste(K_grid, collapse = ", "),
+  K_jaccard = K_jaccard,
+  bic_method = bic_method,
+  bic_reps = paste(bic_reps, collapse = ", ")
+) |>
+  knitr::kable()
+```
+
+# Helper Functions
+
+This section defines small local helpers so the experiment is readable in one file. The low-level AR distance calculations still use the existing project functions, but the summaries are local to this playground.
+
+```{r helpers}
+pair_table <- function(labels) {
+  idx <- which(lower.tri(matrix(FALSE, length(labels), length(labels))), arr.ind = TRUE)
+  data.frame(
+    pair_id = seq_len(nrow(idx)),
+    i = idx[, 1],
+    j = idx[, 2],
+    pair_type = ifelse(labels[idx[, 1]] == labels[idx[, 2]], "within", "between")
+  )
+}
+
+bootstrap_indices <- function(n, B, seed) {
+  set.seed(seed)
+  matrix(sample(seq_len(n), n * B, replace = TRUE), nrow = B, ncol = n)
+}
+
+cutree_normalized <- function(hc, k) {
+  ar_codex_normalize_grouping(stats::cutree(hc, k = k))
+}
+
+compute_variant_bootstrap <- function(U, boot_idx, variant, settings, K_grid, K_jaccard) {
+  d <- ncol(U)
+  Bn <- nrow(boot_idx)
+  D_array <- array(NA_real_, c(d, d, Bn))
+  boot_labels_by_k <- setNames(
+    lapply(K_grid, function(k) matrix(NA_integer_, Bn, d)),
+    as.character(K_grid)
+  )
+  boot_labels_k_jaccard <- matrix(NA_integer_, Bn, d)
+
+  for (b in seq_len(Bn)) {
+    one <- ar_codex_unc_v2_distance_one(U[boot_idx[b, ], , drop = FALSE], variant, settings)
+    D_array[, , b] <- one$D
+    hc_b <- stats::hclust(stats::as.dist(one$D), method = settings$linkage)
+    for (k in K_grid) {
+      boot_labels_by_k[[as.character(k)]][b, ] <- cutree_normalized(hc_b, k)
+    }
+    boot_labels_k_jaccard[b, ] <- cutree_normalized(hc_b, K_jaccard)
+  }
+
+  D_median <- apply(D_array, c(1, 2), stats::median, na.rm = TRUE)
+  diag(D_median) <- 0
+  D_median <- ar_codex_symmetrise_distance(D_median)
+  hc_median <- stats::hclust(stats::as.dist(D_median), method = settings$linkage)
+
+  list(
+    D_array = D_array,
+    D_median = D_median,
+    hc_median = hc_median,
+    boot_labels_by_k = boot_labels_by_k,
+    boot_labels_k_jaccard = boot_labels_k_jaccard,
+    median_labels_k_jaccard = cutree_normalized(hc_median, K_jaccard)
+  )
+}
+
+summarise_distance_values <- function(x) {
+  c(
+    mean = mean(x, na.rm = TRUE),
+    median = stats::median(x, na.rm = TRUE),
+    boot_sd = stats::sd(x, na.rm = TRUE),
+    iqr = stats::IQR(x, na.rm = TRUE),
+    q05 = unname(stats::quantile(x, 0.05, na.rm = TRUE)),
+    q90 = unname(stats::quantile(x, 0.90, na.rm = TRUE)),
+    q95 = unname(stats::quantile(x, 0.95, na.rm = TRUE))
+  )
+}
+
+variable_jaccard_matrix <- function(reference_labels, bootstrap_label_matrix) {
+  Bn <- nrow(bootstrap_label_matrix)
+  d <- ncol(bootstrap_label_matrix)
+  out <- matrix(NA_real_, Bn, d)
+  for (b in seq_len(Bn)) {
+    lab <- bootstrap_label_matrix[b, ]
+    for (i in seq_len(d)) {
+      ref_set <- which(reference_labels == reference_labels[i])
+      boot_set <- which(lab == lab[i])
+      out[b, i] <- length(intersect(ref_set, boot_set)) / length(union(ref_set, boot_set))
+    }
+  }
+  out
+}
+
+yu_smin <- function(reference_labels, bootstrap_label_matrix) {
+  Bn <- nrow(bootstrap_label_matrix)
+  cluster_ids <- sort(unique(reference_labels))
+  smin_b <- rep(NA_real_, Bn)
+  cluster_rows <- list()
+  row_id <- 0L
+
+  for (b in seq_len(Bn)) {
+    lab <- bootstrap_label_matrix[b, ]
+    cluster_scores <- rep(NA_real_, length(cluster_ids))
+    for (cc in seq_along(cluster_ids)) {
+      ref_members <- which(reference_labels == cluster_ids[cc])
+      member_scores <- vapply(ref_members, function(i) {
+        boot_set <- which(lab == lab[i])
+        length(intersect(ref_members, boot_set)) / length(union(ref_members, boot_set))
+      }, numeric(1))
+      cluster_scores[cc] <- mean(member_scores, na.rm = TRUE)
+      row_id <- row_id + 1L
+      cluster_rows[[row_id]] <- data.frame(
+        bootstrap = b,
+        reference_cluster = cluster_ids[cc],
+        cluster_score = cluster_scores[cc]
+      )
+    }
+    smin_b[b] <- min(cluster_scores, na.rm = TRUE)
+  }
+
+  list(
+    S_min = mean(smin_b, na.rm = TRUE),
+    S_min_sd = stats::sd(smin_b, na.rm = TRUE),
+    cluster_scores = dplyr::bind_rows(cluster_rows)
+  )
+}
+
+pair_bootstrap_long <- function(result, pair_tbl, metadata) {
+  rows <- vector("list", nrow(pair_tbl))
+  for (p in seq_len(nrow(pair_tbl))) {
+    vals <- result$D_array[pair_tbl$i[p], pair_tbl$j[p], ]
+    rows[[p]] <- data.frame(
+      metadata,
+      pair_id = pair_tbl$pair_id[p],
+      i = pair_tbl$i[p],
+      j = pair_tbl$j[p],
+      pair_type = pair_tbl$pair_type[p],
+      bootstrap = seq_along(vals),
+      distance = as.numeric(vals)
+    )
+  }
+  dplyr::bind_rows(rows)
+}
+
+compute_effect_rows <- function(df) {
+  split_keys <- interaction(df$truth_case, df$truth_role, df$rep, df$method, drop = TRUE)
+  groups <- split(df, split_keys)
+  rows <- lapply(groups, function(g) {
+    within <- g$distance[g$pair_type == "within"]
+    between <- g$distance[g$pair_type == "between"]
+    if (!length(within) || !length(between)) return(NULL)
+    data.frame(
+      truth_case = g$truth_case[1],
+      truth_role = g$truth_role[1],
+      rep = g$rep[1],
+      method = g$method[1],
+      median_diff = stats::median(between, na.rm = TRUE) - stats::median(within, na.rm = TRUE),
+      q90_diff = unname(stats::quantile(between, 0.90, na.rm = TRUE)) -
+        unname(stats::quantile(within, 0.90, na.rm = TRUE)),
+      q95_diff = unname(stats::quantile(between, 0.95, na.rm = TRUE)) -
+        unname(stats::quantile(within, 0.95, na.rm = TRUE)),
+      probability_between_gt_within = mean(outer(between, within, ">"), na.rm = TRUE)
+    )
+  })
+  dplyr::bind_rows(rows)
+}
+
+fit_bic_one <- function(U, S, truth_case, truth_role, rep_id, method, K) {
+  S <- ar_codex_normalize_grouping(S)
+  cache_file <- file.path(
+    cache_dir,
+    sprintf("bic_%s_%s_rep%02d_%s_K%02d.rds", truth_case, truth_role, rep_id, method, K)
+  )
+  if (file.exists(cache_file)) {
+    cached <- readRDS(cache_file)
+    cached$cache_hit <- TRUE
+    return(cached)
+  }
+
+  t0 <- proc.time()
+  fit_obj <- tryCatch(
+    ar_codex_fit_timeout(
+      ar_codex_fit_grouped_student(U, S, strategy = "warm_joint_limited", limited_maxit = 100L),
+      timeout_sec = 300
+    ),
+    error = function(e) e
+  )
+  runtime_sec <- (proc.time() - t0)[["elapsed"]]
+
+  if (inherits(fit_obj, "error")) {
+    row <- data.frame(
+      truth_case = truth_case,
+      truth_role = truth_role,
+      rep = rep_id,
+      method = method,
+      K = K,
+      BIC = NA_real_,
+      AIC = NA_real_,
+      loglik = NA_real_,
+      nobs = nrow(U),
+      runtime_sec = runtime_sec,
+      status = "failed",
+      error = conditionMessage(fit_obj),
+      nu_hat = NA_character_,
+      cache_hit = FALSE
+    )
+  } else {
+    ic <- ar_codex_fit_ic(fit_obj$fit, length(unique(S)), length(S), nrow(U))
+    row <- data.frame(
+      truth_case = truth_case,
+      truth_role = truth_role,
+      rep = rep_id,
+      method = method,
+      K = K,
+      BIC = unname(ic["BIC"]),
+      AIC = unname(ic["AIC"]),
+      loglik = fit_obj$fit$max.ll,
+      nobs = fit_obj$fit$n,
+      runtime_sec = runtime_sec,
+      status = "success",
+      error = NA_character_,
+      nu_hat = ar_codex_numeric_string(fit_obj$fit$df),
+      cache_hit = FALSE
+    )
+  }
+
+  saveRDS(row, cache_file)
+  row
+}
+
+quantile_distance_matrix <- function(D_array, prob) {
+  D <- apply(D_array, c(1, 2), stats::quantile, probs = prob, na.rm = TRUE)
+  diag(D) <- 0
+  ar_codex_symmetrise_distance(D)
+}
+
+quantile_tree <- function(obj, method, prob) {
+  D <- quantile_distance_matrix(obj$variant_results[[method]]$D_array, prob)
+  hc <- stats::hclust(stats::as.dist(D), method = settings$linkage)
+  hc$labels <- paste0("u", seq_len(d))
+  hc
+}
+
+plot_quantile_dendrogram <- function(hc, method_short, prob, stats, rep_id) {
+  plot(
+    hc,
+    main = sprintf(
+      "rep %d | %s | q%.0f | ARI(K=4)=%.3f | meanK=%.3f",
+      rep_id, method_short, 100 * prob, stats$ari_k, stats$mean_k
+    ),
+    xlab = "",
+    sub = "",
+    cex = 0.75,
+    hang = -1
+  )
+  abline(h = stats$cut_h, col = "#D1495B", lty = 2, lwd = 2)
+  rect.hclust(hc, k = K_jaccard, border = "#D1495B")
+}
+```
+
+# Run Simulation And Bootstrap Distances
+
+Question: do the full bootstrap distance distributions show a stronger within-vs-between signal for grouped-t than for the ordinary t and Gaussian nulls?
+
+This chunk simulates each truth case, uses matched bootstrap row indices across variants within the same dataset, and stores the full `D_ij^b` arrays.
+
+Variables produced here:
+
+-   `distance_long`: one row per $(r,m,i,j,b)$. The column `distance` is $D^{(r,b,m)}_{ij}$.
+-   `ari_k_long`: grouped-t only. For each median-distance tree and each $K \in \{2,\ldots,8\}$, `ARI` is $$
+    \operatorname{ARI}\{ \operatorname{cutree}(h(\widetilde D^{(r,m)}), K),
+    S^{\mathrm{true}}\}.
+    $$
+-   `jaccard_variable`: variable-level bootstrap Jaccard summaries at fixed $K=4$.
+-   `smin_profile`: Yu-style $S_{\min}(K)$ values over $K=2,\ldots,8$.
+
+```{r run-experiment}
+base_seed <- 20260623L
+experiment_objects <- list()
+distance_rows <- list()
+ari_rows <- list()
+jaccard_rows <- list()
+smin_rows <- list()
+
+distance_id <- 0L
+ari_id <- 0L
+jaccard_id <- 0L
+smin_id <- 0L
+
+for (truth_idx in seq_along(truth_cases)) {
+  truth_name <- names(truth_cases)[truth_idx]
+  truth <- truth_cases[[truth_idx]]
+  pseudo_pair_tbl <- pair_table(truth$pseudo_labels)
+
+  for (rep_id in seq_len(R)) {
+    data_seed <- base_seed + truth_idx * 10000L + rep_id
+    boot_seed <- base_seed + truth_idx * 10000L + rep_id + 5000L
+    U <- truth$simulate(data_seed)
+    boot_idx <- bootstrap_indices(nrow(U), B, boot_seed)
+
+    variant_results <- list()
+    for (variant in variants) {
+      result <- compute_variant_bootstrap(U, boot_idx, variant, settings, K_grid, K_jaccard)
+      variant_results[[variant]] <- result
+
+      metadata <- data.frame(
+        truth_case = truth_name,
+        truth_role = truth$role,
+        rep = rep_id,
+        method = variant
+      )
+      distance_id <- distance_id + 1L
+      distance_rows[[distance_id]] <- pair_bootstrap_long(result, pseudo_pair_tbl, metadata)
+
+      if (identical(truth$role, "grouped")) {
+        for (K in K_grid) {
+          lab <- cutree_normalized(result$hc_median, K)
+          ari_id <- ari_id + 1L
+          ari_rows[[ari_id]] <- data.frame(
+            truth_case = truth_name,
+            truth_role = truth$role,
+            rep = rep_id,
+            method = variant,
+            K = K,
+            ARI = mclust::adjustedRandIndex(lab, truth$true_labels)
+          )
+        }
+      }
+
+      reference_list <- list()
+      if (identical(truth$role, "grouped")) {
+        reference_list$truth <- truth$true_labels
+        reference_list$median_tree <- result$median_labels_k_jaccard
+      } else {
+        reference_list$median_tree <- result$median_labels_k_jaccard
+        reference_list$pseudo_template_null <- truth$pseudo_labels
+      }
+
+      for (ref_name in names(reference_list)) {
+        J <- variable_jaccard_matrix(reference_list[[ref_name]], result$boot_labels_k_jaccard)
+        for (i in seq_len(ncol(J))) {
+          jaccard_id <- jaccard_id + 1L
+          jaccard_rows[[jaccard_id]] <- data.frame(
+            truth_case = truth_name,
+            truth_role = truth$role,
+            rep = rep_id,
+            method = variant,
+            reference = ref_name,
+            variable = i,
+            mean_jaccard = mean(J[, i], na.rm = TRUE),
+            sd_jaccard = stats::sd(J[, i], na.rm = TRUE)
+          )
+        }
+      }
+
+      for (K in K_grid) {
+        ref <- cutree_normalized(result$hc_median, K)
+        smin <- yu_smin(ref, result$boot_labels_by_k[[as.character(K)]])
+        smin_id <- smin_id + 1L
+        smin_rows[[smin_id]] <- data.frame(
+          truth_case = truth_name,
+          truth_role = truth$role,
+          rep = rep_id,
+          method = variant,
+          K = K,
+          S_min = smin$S_min,
+          S_min_sd = smin$S_min_sd
+        )
+      }
+    }
+
+    key <- paste(truth_name, rep_id, sep = "__rep")
+    experiment_objects[[key]] <- list(
+      truth_case = truth_name,
+      truth_role = truth$role,
+      rep = rep_id,
+      data_seed = data_seed,
+      boot_seed = boot_seed,
+      U = U,
+      true_labels = truth$true_labels,
+      pseudo_labels = truth$pseudo_labels,
+      variant_results = variant_results
+    )
+  }
+}
+
+distance_long <- dplyr::bind_rows(distance_rows)
+ari_k_long <- dplyr::bind_rows(ari_rows)
+jaccard_variable <- dplyr::bind_rows(jaccard_rows)
+smin_profile <- dplyr::bind_rows(smin_rows)
+
+write_table(distance_long, "distance_bootstrap_long")
+write_table(ari_k_long, "grouped_ari_by_k")
+write_table(jaccard_variable, "variable_jaccard")
+write_table(smin_profile, "yu_smin_profile")
+
+data.frame(
+  simulated_datasets = length(experiment_objects),
+  distance_rows = nrow(distance_long),
+  ari_rows = nrow(ari_k_long),
+  jaccard_rows = nrow(jaccard_variable),
+  smin_rows = nrow(smin_profile)
+) |>
+  knitr::kable()
+```
+
+# Distance Distribution Diagnostics
+
+Question: are between-template distances larger than within-template distances, and does the signal appear in the upper tail rather than only in the mean?
+
+For grouped-t, within and between are true grouped labels. For t and Gaussian, they are pseudo-template labels and only test whether a null model accidentally mimics the grouped-t template.
+
+Displayed variables:
+
+-   `mean`: $\bar D_{ij}=B^{-1}\sum_{b=1}^B D^{(b)}_{ij}$.
+-   `median`: $\operatorname{median}_b D^{(b)}_{ij}$.
+-   `boot_sd`: $\operatorname{sd}_b(D^{(b)}_{ij})$. This is the bootstrap spread of the pair distance, not the Monte Carlo standard error.
+-   `iqr`: $Q_{0.75}(D^{(b)}_{ij})-Q_{0.25}(D^{(b)}_{ij})$.
+-   `q05`, `q90`, `q95`: bootstrap quantiles $Q_{0.05}, Q_{0.90}, Q_{0.95}$.
+-   `median_diff`: $$
+    \operatorname{median}\{D_{ij}^{(b)}:(i,j)\in G_B\}
+    -
+    \operatorname{median}\{D_{ij}^{(b)}:(i,j)\in G_W\}.
+    $$
+-   `q90_diff`, `q95_diff`: the same between-minus-within contrast using q90 and q95.
+-   `probability_between_gt_within`: $$
+    \Pr(D_B>D_W)
+    \approx
+    \frac{1}{|G_B||G_W|}
+    \sum_{(i,j)\in G_B}\sum_{(k,l)\in G_W}
+    \mathbf 1\{D_{ij}>D_{kl}\},
+    $$ pooled over bootstrap distances in the current replicate.
+-   `boot_sd_diff`: median pair-level `boot_sd` for between pairs minus median pair-level `boot_sd` for within pairs.
+-   `iqr_diff`: median pair-level `iqr` for between pairs minus median pair-level `iqr` for within pairs.
+
+```{r distance-summaries}
+pair_summary <- distance_long |>
+  dplyr::group_by(truth_case, truth_role, rep, method, pair_id, i, j, pair_type) |>
+  dplyr::summarise(
+    mean = mean(distance, na.rm = TRUE),
+    median = stats::median(distance, na.rm = TRUE),
+    boot_sd = stats::sd(distance, na.rm = TRUE),
+    iqr = stats::IQR(distance, na.rm = TRUE),
+    q05 = unname(stats::quantile(distance, 0.05, na.rm = TRUE)),
+    q90 = unname(stats::quantile(distance, 0.90, na.rm = TRUE)),
+    q95 = unname(stats::quantile(distance, 0.95, na.rm = TRUE)),
+    .groups = "drop"
+  )
+
+effect_by_rep <- compute_effect_rows(distance_long)
+
+uncertainty_contrast <- pair_summary |>
+  dplyr::group_by(truth_case, truth_role, rep, method, pair_type) |>
+  dplyr::summarise(
+    median_pair_boot_sd = stats::median(boot_sd, na.rm = TRUE),
+    median_pair_iqr = stats::median(iqr, na.rm = TRUE),
+    .groups = "drop"
+  ) |>
+  dplyr::group_by(truth_case, truth_role, rep, method) |>
+  dplyr::summarise(
+    boot_sd_diff = median_pair_boot_sd[pair_type == "between"] -
+      median_pair_boot_sd[pair_type == "within"],
+    iqr_diff = median_pair_iqr[pair_type == "between"] -
+      median_pair_iqr[pair_type == "within"],
+    .groups = "drop"
+  )
+
+effect_by_rep <- dplyr::left_join(
+  effect_by_rep,
+  uncertainty_contrast,
+  by = c("truth_case", "truth_role", "rep", "method")
+)
+
+effect_summary <- effect_by_rep |>
+  dplyr::group_by(truth_case, truth_role, method) |>
+  dplyr::summarise(
+    median_diff = mean(median_diff, na.rm = TRUE),
+    q90_diff = mean(q90_diff, na.rm = TRUE),
+    q95_diff = mean(q95_diff, na.rm = TRUE),
+    probability_between_gt_within = mean(probability_between_gt_within, na.rm = TRUE),
+    boot_sd_diff = mean(boot_sd_diff, na.rm = TRUE),
+    iqr_diff = mean(iqr_diff, na.rm = TRUE),
+    .groups = "drop"
+  )
+
+write_table(pair_summary, "distance_pair_summary")
+write_table(effect_by_rep, "distance_effect_by_rep")
+write_table(effect_summary, "distance_effect_summary")
+
+effect_summary[effect_summary$method%in%  c("C01_V07_V01", "C02_V07_V04", "V09a" ), ] |>
+  dplyr::arrange(truth_case, method) |>
+  knitr::kable(digits = 4)
+```
+
+```{r plot-distance-distributions}
+p_distance <- distance_long[distance_long$method %in%  c("C01_V07_V01", "C02_V07_V04", "V09a" ),] |>
+  ggplot(aes(x = pair_type, y = distance, fill = pair_type)) +
+  geom_boxplot(outlier.alpha = 0.12, width = 0.65) +
+  facet_grid(truth_case ~ method, scales = "free_y") +
+  scale_fill_manual(values = c(within = "#3A7CA5", between = "#D1495B")) +
+  labs(
+    x = NULL,
+    y = "Bootstrap distance",
+    fill = "Pair type",
+    title = "Within-vs-between bootstrap distance distributions"
+  ) +
+  theme_minimal(base_size = 10) +
+  theme(legend.position = "bottom")
+
+show(p_distance)
+save_plot(p_distance, "within_between_distance_distributions", width = 13, height = 8)
+p_distance
+```
+
+# One-Sample Distribution Matrix
+
+Question: for one concrete sample, which variable pairs show high median, spread, or upper-tail bootstrap distance?
+
+The selected preview is grouped-t large gap, replicate 1, `C02_V07_V04`. The matrix shows three summaries of the full bootstrap distribution for each pair: median, IQR, and q95.
+
+Displayed matrix entries:
+
+-   `median` cell $(i,j)$: $\operatorname{median}_bD^{(1,b,\mathrm{C02})}_{ij}$.
+-   `iqr` cell $(i,j)$: $Q_{0.75,b}D^{(1,b,\mathrm{C02})}_{ij}
+    -Q_{0.25,b}D^{(1,b,\mathrm{C02})}_{ij}$.
+-   `q95` cell $(i,j)$: $Q_{0.95,b}D^{(1,b,\mathrm{C02})}_{ij}$.
+
+```{r one-sample-distribution-matrix}
+one_key <- "t_nu5__rep1"
+one_method <- "C02_V07_V04"
+one_obj <- experiment_objects[[one_key]]$variant_results[[one_method]]
+
+one_pair <- pair_table(pseudo_labels)
+one_summary <- one_pair
+for (metric in c("median", "iqr", "q95")) one_summary[[metric]] <- NA_real_
+
+for (p in seq_len(nrow(one_summary))) {
+  vals <- one_obj$D_array[one_summary$i[p], one_summary$j[p], ]
+  one_summary$median[p] <- stats::median(vals, na.rm = TRUE)
+  one_summary$iqr[p] <- stats::IQR(vals, na.rm = TRUE)
+  one_summary$q95[p] <- unname(stats::quantile(vals, 0.95, na.rm = TRUE))
+}
+
+one_matrix_long <- dplyr::bind_rows(lapply(c("median", "iqr", "q95"), function(metric) {
+  upper <- one_summary |>
+    dplyr::transmute(i = i, j = j, metric = metric, value = .data[[metric]], pair_type = pair_type)
+  lower <- one_summary |>
+    dplyr::transmute(i = j, j = i, metric = metric, value = .data[[metric]], pair_type = pair_type)
+  diag_rows <- data.frame(i = seq_len(d), j = seq_len(d), metric = metric, value = 0, pair_type = "diagonal")
+  dplyr::bind_rows(upper, lower, diag_rows)
+}))
+
+write_table(one_summary, "one_sample_distribution_matrix_C02_gt_large_gap_rep1")
+
+p_one_matrix <- ggplot(one_matrix_long, aes(x = factor(j), y = factor(i), fill = value)) +
+  geom_tile(color = "white", linewidth = 0.25) +
+  facet_wrap(~ metric) +
+  coord_equal() +
+  scale_fill_viridis_c(option = "C") +
+  labs(
+    x = "Variable",
+    y = "Variable",
+    fill = "Distance",
+    title = "One-sample bootstrap distance distribution matrix",
+    subtitle = "t copula replicate 1, C02_V07_V04"
+  ) +
+  theme_minimal(base_size = 10)
+
+save_plot(p_one_matrix, "one_sample_distribution_matrix_C02_tnu5_rep1", width = 10, height = 4)
+show(p_one_matrix)
+```
+
+## Pairwise q95 Heatmap
+
+Question: do extreme bootstrap distances concentrate in the expected between-group pairs?
+
+Because `V09a` lives on a different scale from the other variants, this plot is faceted by method. The value is the pair-level q95 of `D_ij^b`, averaged across outer replicates.
+
+Displayed heatmap value: $$
+\operatorname{q95}_{ijm}
+=
+\frac{1}{R}\sum_{r=1}^R Q_{0.95,b}
+\left(D^{(r,b,m)}_{ij}\right).
+$$
+
+Large off-diagonal cells mean that at least the upper tail of the bootstrap distance distribution treats that pair as far apart.
+
+```{r plot-q95-heatmap}
+pair_q95 <- pair_summary |>
+  dplyr::group_by(truth_case, truth_role, method, i, j, pair_type) |>
+  dplyr::summarise(q95 = mean(q95, na.rm = TRUE), .groups = "drop")
+
+pair_q95_matrix <- dplyr::bind_rows(
+  pair_q95,
+  pair_q95 |> dplyr::transmute(truth_case, truth_role, method, i = j, j = i, pair_type, q95),
+  expand.grid(
+    truth_case = unique(pair_q95$truth_case),
+    method = unique(pair_q95$method),
+    i = seq_len(d),
+    j = seq_len(d),
+    stringsAsFactors = FALSE
+  ) |>
+    dplyr::filter(i == j) |>
+    dplyr::mutate(truth_role = NA_character_, pair_type = "diagonal", q95 = 0)
+)
+
+p_q95 <- pair_q95_matrix |>
+  ggplot(aes(x = factor(j), y = factor(i), fill = q95)) +
+  geom_tile(color = "white", linewidth = 0.2) +
+  facet_grid(truth_case ~ method) +
+  coord_equal() +
+  scale_fill_viridis_c(option = "B") +
+  labs(
+    x = "Variable",
+    y = "Variable",
+    fill = "q95",
+    title = "Pairwise q95 of bootstrap distance distributions"
+  ) +
+  theme_minimal(base_size = 8)
+
+save_plot(p_q95, "pairwise_q95_distance_heatmap", width = 13, height = 8)
+p_q95
+```
+
+# C01 vs C02 Mean-over-K ARI
+
+Question: does `C02_V07_V04` preserve tree geometry better than `C01_V07_V01` when K is not exactly known?
+
+This metric is computed only for the grouped-t truth. It uses the median bootstrap distance tree, cuts it at `K = 1:9`, computes ARI against the true grouped labels, and averages across K.
+
+Displayed variables:
+
+-   `ARI` at candidate $K$: $$
+    \operatorname{ARI}_{r,m,K}
+    =
+    \operatorname{ARI}\{
+    \operatorname{cutree}(h(\widetilde D^{(r,m)}),K),
+    S^{\mathrm{true}}\}.
+    $$
+-   `mean_overall_K_ARI`: $$
+    \overline{\operatorname{ARI}}_{r,m}
+    =
+    \frac{1}{7}\sum_{K=2}^{8}\operatorname{ARI}_{r,m,K}.
+    $$
+-   The summary table reports $\frac{1}{R}\sum_r\overline{\operatorname{ARI}}_{r,m}$ and $\operatorname{sd}_r(\overline{\operatorname{ARI}}_{r,m})$.
+
+This is a tree-geometry diagnostic: a variant can lose at the oracle cut but still preserve a more coherent hierarchy across nearby K values.
+
+```{r mean-over-k-ari}
+mean_overall_k_ari <- ari_k_long |>
+  dplyr::group_by(truth_case, truth_role, rep, method) |>
+  dplyr::summarise(mean_overall_K_ARI = mean(ARI, na.rm = TRUE), .groups = "drop")
+
+mean_overall_k_ari_summary <- mean_overall_k_ari |>
+  dplyr::group_by(truth_case, truth_role, method) |>
+  dplyr::summarise(
+    sd_over_reps = stats::sd(mean_overall_K_ARI, na.rm = TRUE),
+    mean_overall_K_ARI = mean(mean_overall_K_ARI, na.rm = TRUE),
+    .groups = "drop"
+  )
+
+write_table(mean_overall_k_ari, "mean_overall_k_ari_by_rep")
+write_table(mean_overall_k_ari_summary, "mean_overall_k_ari_summary")
+
+mean_overall_k_ari_summary |>
+  dplyr::arrange(dplyr::desc(mean_overall_K_ARI)) |>
+  knitr::kable(digits = 4)
+```
+
+## one sample: C01 and C02 Median-tree Dendrograms
+
+Question: for one selected grouped-t replicate, do `C01_V07_V01` and `C02_V07_V04` create visibly different median-distance trees?
+
+These dendrograms use the median bootstrap distance matrix $\widetilde D^{(r,m)}$, the same tree object used in the `mean_overall_K_ARI` calculation. The panel title reports $$
+\operatorname{ARI}_{r,m,4}
+=
+\operatorname{ARI}\{
+\operatorname{cutree}(h(\widetilde D^{(r,m)}),4),
+S^{\mathrm{true}}\},
+$$ and `meanK` is $\overline{\operatorname{ARI}}_{r,m}$, the average ARI over `K = 2:8`. The dashed horizontal line is placed at the height that gives the `K = 4` cut.
+
+The C02 tree can look almost flat near the bottom because its lower merge heights are much smaller than its top merge height. That is a property of the distance scale and hierarchy, not a plotting loop issue. This chunk draws only one selected replicate so the titles and cut line are readable.
+
+```{r dendrogram-c01-c02, fig.width=12, fig.height=5}
+
+cut_height_for_k <- function(hc, k) {
+  n <- length(hc$order)
+  if (k <= 1L) return(max(hc$height))
+  if (k >= n) return(min(hc$height) / 2)
+  lower_idx <- n - k
+  upper_idx <- lower_idx + 1L
+  mean(c(hc$height[lower_idx], hc$height[upper_idx]), na.rm = TRUE)
+}
+
+mean_over_k_for_tree <- function(hc, true_labels, K_grid) {
+  ari_values <- vapply(K_grid, function(K) {
+    labels <- cutree_normalized(hc, K)
+    mclust::adjustedRandIndex(labels, true_labels)
+  }, numeric(1))
+  mean(ari_values, na.rm = TRUE)
+}
+
+tree_stats <- function(hc, true_labels, K_grid, K_focus = 4L) {
+  labels_k <- cutree_normalized(hc, K_focus)
+  list(
+    ari_k = mclust::adjustedRandIndex(labels_k, true_labels),
+    mean_k = mean_over_k_for_tree(hc, true_labels, K_grid),
+    cut_h = cut_height_for_k(hc, K_focus)
+  )
+}
+
+plot_method_dendrogram <- function(hc, method_short, stats, rep_id) {
+  plot(
+    hc,
+    main = sprintf(
+      "rep %d | %s | ARI(K=4)=%.3f | meanK=%.3f",
+      rep_id, method_short, stats$ari_k, stats$mean_k
+    ),
+    xlab = "",
+    sub = "",
+    cex = 0.8,
+    hang = -1
+  )
+  abline(h = stats$cut_h, col = "#D1495B", lty = 2, lwd = 2)
+  rect.hclust(hc, k = K_jaccard, border = "#D1495B")
+}
+
+plot_rep_id <- 3L
+dendrogram_methods <- c("C01_V07_V01", "C02_V07_V04")
+
+dendro_obj <- experiment_objects[[paste("gt_large_gap",plot_rep_id,sep = "__rep")]]
+
+hc_c01 <- dendro_obj$variant_results[["C01_V07_V01"]]$hc_median
+hc_c01$labels <- paste0("u", seq_len(d))
+stats_c01 <- tree_stats(hc_c01, dendro_obj$true_labels, K_grid, K_jaccard)
+
+hc_c02 <- dendro_obj$variant_results[["C02_V07_V04"]]$hc_median
+hc_c02$labels <- paste0("u", seq_len(d))
+stats_c02 <- tree_stats(hc_c02, dendro_obj$true_labels, K_grid, K_jaccard)
+
+old_par <- par(mfrow = c(1, 2), mar = c(4, 4, 4, 1))
+plot_method_dendrogram(hc_c01, "C01", stats_c01, plot_rep_id)
+plot_method_dendrogram(hc_c02, "C02", stats_c02, plot_rep_id)
+par(old_par)
+```
+
+##  One sample: C01 and C02 q90/q95-tree Dendrograms
+
+Question: if we build the tree from upper-tail bootstrap distance summaries rather than the median, do C01 and C02 preserve the same grouped-t hierarchy?
+
+For a quantile level $p$, define the quantile distance matrix $$
+D^{(r,m,p)}_{ij}=Q_{p,b}\{D^{(r,b,m)}_{ij}\}.
+$$ This chunk compares $p=0.90$ and $p=0.95$ for C01 and C02 in the same selected replicate. The layout is two rows by two columns: q90 on the first row, q95 on the second row; C01 on the left, C02 on the right.
+
+```{r dendrogram-c01-c02-q90-q95, fig.width=12, fig.height=9}
+
+## settings
+plot_rep_id <- 2L
+dendro_obj <- experiment_objects[[paste("gt_large_gap", plot_rep_id, sep = "__rep")]]
+
+dendrogram_methods <- c("C01_V07_V01", "C02_V07_V04")
+
+
+# plot
+hc_c01_q90 <- quantile_tree(dendro_obj, "C01_V07_V01", 0.90)
+stats_c01_q90 <- tree_stats(hc_c01_q90, dendro_obj$true_labels, K_grid, K_jaccard)
+
+hc_c02_q90 <- quantile_tree(dendro_obj, "C02_V07_V04", 0.90)
+stats_c02_q90 <- tree_stats(hc_c02_q90, dendro_obj$true_labels, K_grid, K_jaccard)
+
+hc_c01_q95 <- quantile_tree(dendro_obj, "C01_V07_V01", 0.95)
+stats_c01_q95 <- tree_stats(hc_c01_q95, dendro_obj$true_labels, K_grid, K_jaccard)
+
+hc_c02_q95 <- quantile_tree(dendro_obj, "C02_V07_V04", 0.95)
+stats_c02_q95 <- tree_stats(hc_c02_q95, dendro_obj$true_labels, K_grid, K_jaccard)
+
+old_par <- par(mfrow = c(2, 2), mar = c(4, 4, 4, 1))
+plot_quantile_dendrogram(hc_c01_q90, "C01", 0.90, stats_c01_q90, plot_rep_id)
+plot_quantile_dendrogram(hc_c02_q90, "C02", 0.90, stats_c02_q90, plot_rep_id)
+plot_quantile_dendrogram(hc_c01_q95, "C01", 0.95, stats_c01_q95, plot_rep_id)
+plot_quantile_dendrogram(hc_c02_q95, "C02", 0.95, stats_c02_q95, plot_rep_id)
+par(old_par)
+
+```
+
+```{r plot-mean-over-k-ari}
+ari_k_summary <- ari_k_long |>
+  dplyr::group_by(method, K) |>
+  dplyr::summarise(mean_ARI = mean(ARI, na.rm = TRUE), .groups = "drop")
+
+p_ari_k <- ggplot(ari_k_summary, aes(x = K, y = mean_ARI, color = method)) +
+  geom_line(linewidth = 0.8) +
+  geom_point(size = 2) +
+  geom_hline(yintercept = 0, color = "gray70") +
+  scale_x_continuous(breaks = K_grid) +
+  labs(
+    x = "Tree cut K",
+    y = "Mean ARI across outer replicates",
+    color = "Variant",
+    title = "Grouped-t ARI profile over candidate K",
+    subtitle = "Median bootstrap distance tree, K = 2:8"
+  ) +
+  theme_minimal(base_size = 10) +
+  theme(legend.position = "bottom")
+
+save_plot(p_ari_k, "grouped_ari_profile_over_k", width = 10, height = 5)
+p_ari_k
+```
+
+# Yu-style Variable Jaccard
+
+Question: which variables have stable bootstrap cluster membership?
+
+Yu et al.'s object-level Jaccard score compares the reference cluster containing variable `i` with the bootstrap cluster containing the same variable. Here every bootstrap tree is cut at `K = 4` for the first smoke test.
+
+For grouped-t, two references are reported:
+
+-   `truth`: the known grouped-t labels, measuring correctness plus stability;
+-   `median_tree`: the median-distance tree at `K = 4`, measuring method self-stability.
+
+For t and Gaussian nulls, `truth` Jaccard is not reported. The null rows include `median_tree` self-stability and a clearly labeled `pseudo_template_null` score. The pseudo-template score is not truth; it only asks whether the null bootstrap partitions repeatedly mimic the grouped-t template.
+
+In real data, `K = 4` is unknown. This diagnostic would need to be repeated over candidate K or anchored to a separate selected K from BIC, WCSS knee, or a stability profile.
+
+Displayed variables:
+
+-   Reference cluster for variable $i$: $C_0(i)=\{j:S^0_j=S^0_i\}$, where $S^0$ is either the truth labels, the median-tree labels, or the pseudo-template labels.
+-   Bootstrap cluster for variable $i$: $C_b(i)=\{j:\widehat S^{(b)}_j=\widehat S^{(b)}_i\}$, where $\widehat S^{(b)}=\operatorname{cutree}(h(D^{(b)}),4)$.
+-   `mean_jaccard`: $$
+    J_i=\frac{1}{B}\sum_{b=1}^{B}
+    \frac{|C_0(i)\cap C_b(i)|}{|C_0(i)\cup C_b(i)|}.
+    $$
+-   `sd_jaccard`: $\operatorname{sd}_b\{|C_0(i)\cap C_b(i)|/
+    |C_0(i)\cup C_b(i)|\}$, then summarized over outer replicates.
+-   `overall_jaccard`: $d^{-1}\sum_{i=1}^{d}J_i$.
+-   `min_variable_jaccard`: $\min_i J_i$, highlighting the least stable variable under a given reference.
+
+```{r jaccard-summary}
+jaccard_summary <- jaccard_variable |>
+  dplyr::group_by(truth_case, truth_role, method, reference, variable) |>
+  dplyr::summarise(
+    sd_over_reps = stats::sd(mean_jaccard, na.rm = TRUE),
+    mean_jaccard = mean(mean_jaccard, na.rm = TRUE),
+    .groups = "drop"
+  )
+
+jaccard_overall <- jaccard_summary |>
+  dplyr::group_by(truth_case, truth_role, method, reference) |>
+  dplyr::summarise(
+    overall_jaccard = mean(mean_jaccard, na.rm = TRUE),
+    min_variable_jaccard = min(mean_jaccard, na.rm = TRUE),
+    .groups = "drop"
+  )
+
+write_table(jaccard_summary, "variable_jaccard_summary")
+write_table(jaccard_overall, "variable_jaccard_overall")
+
+jaccard_overall[jaccard_overall$method %in%  c("C01_V07_V01", "C02_V07_V04", "V09a" ),] |>
+  dplyr::arrange(truth_case, reference, dplyr::desc(overall_jaccard)) |>
+  knitr::kable(digits = 4)
+```
+
+```{r plot-jaccard}
+p_jaccard <- jaccard_summary[jaccard_summary$method%in%  c("C01_V07_V01", "C02_V07_V04", "V09a" ),] |>
+  ggplot(aes(x = factor(variable), y = method, fill = mean_jaccard)) +
+  geom_tile(color = "white", linewidth = 0.2) +
+  facet_grid(truth_case ~ reference) +
+  scale_fill_viridis_c(limits = c(0, 1), option = "D") +
+  labs(
+    x = "Variable",
+    y = "Variant",
+    fill = "Jaccard",
+    title = "Yu-style variable Jaccard stability at K = 4"
+  ) +
+  theme_minimal(base_size = 8)
+
+save_plot(p_jaccard, "variable_jaccard_stability", width = 13, height = 8)
+p_jaccard
+```
+
+# Yu S_min Stability Profile
+
+Question: does the stability profile over candidate K show an unstable cluster before or after the true K?
+
+This is an exploratory adoption of Yu et al.'s `S_min(K)` idea. The reference partition is the median-distance tree at each K, and bootstrap partitions are the corresponding bootstrap-distance trees at the same K.
+
+Displayed variables:
+
+-   At candidate $K$, let $C^0_1,\ldots,C^0_K$ be the reference clusters from $\operatorname{cutree}(h(\widetilde D),K)$.
+-   For bootstrap $b$, let $C_b(i)$ be the bootstrap cluster containing variable $i$, from $\operatorname{cutree}(h(D^{(b)}),K)$.
+-   Cluster-wise bootstrap similarity: $$
+    A^{(b)}(C^0_c)
+    =
+    \frac{1}{|C^0_c|}
+    \sum_{i\in C^0_c}
+    \frac{|C^0_c\cap C_b(i)|}{|C^0_c\cup C_b(i)|}.
+    $$
+-   `S_min`: $$
+    S_{\min}(K)
+    =
+    \frac{1}{B}\sum_{b=1}^{B}
+    \min_{c=1,\ldots,K} A^{(b)}(C^0_c).
+    $$
+-   `S_min_sd_over_reps`: standard deviation of `S_min` across outer replicates.
+
+Unlike average stability, $S_{\min}$ is sensitive to one unstable cluster.
+
+```{r smin-profile}
+smin_summary <- smin_profile |>
+  dplyr::group_by(truth_case, truth_role, method, K) |>
+  dplyr::summarise(
+    S_min_sd_over_reps = stats::sd(S_min, na.rm = TRUE),
+    S_min = mean(S_min, na.rm = TRUE),
+    .groups = "drop"
+  )
+
+write_table(smin_summary, "yu_smin_profile_summary")
+
+smin_summary |>
+  dplyr::arrange(truth_case, method, K) |>
+  knitr::kable(digits = 4)
+```
+
+```{r plot-smin}
+p_smin <- ggplot(smin_summary, aes(x = K, y = S_min, color = method)) +
+  geom_line(linewidth = 0.8) +
+  geom_point(size = 1.8) +
+  facet_wrap(~ truth_case) +
+  scale_x_continuous(breaks = K_grid) +
+  scale_y_continuous(limits = c(0, 1)) +
+  labs(
+    x = "Candidate K",
+    y = "Yu S_min",
+    color = "Variant",
+    title = "Yu-style S_min stability profile"
+  ) +
+  theme_minimal(base_size = 10) +
+  theme(legend.position = "bottom")
+
+save_plot(p_smin, "yu_smin_profile", width = 11, height = 5)
+p_smin
+```
+
+# BIC Smoke Check
+
+Question: in this narrow setting, does a fitted grouped-t BIC profile prefer `K = 1` for null models and a larger K for grouped-t?
+
+This is intentionally not a full BIC queue. To keep the playground controllable, it runs one BIC profile per truth model, using replicate 1 and the `C02_V07_V04` median-distance tree as the candidate structure family. `K = 1` is included, so the t and Gaussian nulls are allowed to select the ordinary t-copula case.
+
+The fit uses `fitgStudentcopula(..., scale = NULL)` through the local queue helper, with the `warm_joint_limited` smoke strategy. Treat these BIC results as screening evidence only; a final thesis result should use the resumable BIC queue.
+
+Displayed variables:
+
+-   Candidate structure $S_K$: for $K=1$, all variables share one group. For $K>1$, $S_K=\operatorname{cutree}(h(\widetilde D^{(r,\mathrm{C02})}),K)$.
+-   `loglik`: maximized grouped-t copula log-likelihood $\ell(\widehat\theta_K;U,S_K)$.
+-   `nparam`: in the helper, $p_K=K+(d^2-1)/2$.
+-   `BIC`: $$
+    \operatorname{BIC}(K)
+    =
+    \log(n)p_K - 2\ell(\widehat\theta_K;U,S_K).
+    $$
+-   `K_BIC`: candidate $K$ with the smallest successful BIC in the smoke profile.
+-   `nu_hat`: fitted degrees of freedom for the selected grouping.
+-   `runtime_sec`: elapsed time for the BIC fit.
+
+```{r bic-smoke}
+if (run_bic) {
+  bic_rows <- list()
+  row_id <- 0L
+
+  for (key in names(experiment_objects)) {
+    obj <- experiment_objects[[key]]
+    if (!obj$rep %in% bic_reps) next
+    method_result <- obj$variant_results[[bic_method]]
+
+    for (K in bic_K_grid) {
+      S <- if (K == 1L) {
+        rep(1L, d)
+      } else {
+        cutree_normalized(method_result$hc_median, K)
+      }
+      row_id <- row_id + 1L
+      bic_rows[[row_id]] <- fit_bic_one(
+        U = obj$U,
+        S = S,
+        truth_case = obj$truth_case,
+        truth_role = obj$truth_role,
+        rep_id = obj$rep,
+        method = bic_method,
+        K = K
+      )
+    }
+  }
+
+  bic_profile <- dplyr::bind_rows(bic_rows)
+  bic_selection <- bic_profile |>
+    dplyr::filter(status == "success") |>
+    dplyr::group_by(truth_case, truth_role, rep, method) |>
+    dplyr::slice_min(BIC, n = 1, with_ties = FALSE) |>
+    dplyr::ungroup() |>
+    dplyr::transmute(
+      truth_case,
+      truth_role,
+      rep,
+      method,
+      K_BIC = K,
+      BIC,
+      nu_hat,
+      runtime_sec
+    )
+} else {
+  bic_profile <- data.frame()
+  bic_selection <- data.frame()
+}
+
+write_table(bic_profile, "bic_smoke_profile")
+write_table(bic_selection, "bic_smoke_selection")
+
+bic_selection |>
+  knitr::kable(digits = 4)
+```
+
+```{r plot-bic-smoke}
+if (nrow(bic_profile)) {
+  p_bic <- bic_profile |>
+    dplyr::filter(status == "success") |>
+    ggplot(aes(x = K, y = BIC, color = truth_case)) +
+    geom_line(linewidth = 0.8) +
+    geom_point(size = 2) +
+    scale_x_continuous(breaks = bic_K_grid) +
+    labs(
+      x = "Candidate K",
+      y = "BIC",
+      color = "Truth case",
+      title = "BIC smoke profile",
+      subtitle = paste("Candidate structures from", bic_method, "median tree, replicate 1")
+    ) +
+    theme_minimal(base_size = 10) +
+    theme(legend.position = "bottom")
+
+  save_plot(p_bic, "bic_smoke_profile", width = 9, height = 5)
+  p_bic
+}
+```
+
+# Output Manifest
+
+The following files are generated for inspection. The Rmd is a playground, so the CSV files are intentionally wide enough to support quick follow-up questions.
+
+```{r output-manifest}
+manifest <- data.frame(
+  file = list.files(out_dir, recursive = TRUE, full.names = TRUE),
+  stringsAsFactors = FALSE
+) |>
+  dplyr::mutate(file = normalizePath(file, mustWork = FALSE))
+
+write_table(manifest, "output_manifest")
+manifest |>
+  knitr::kable()
+```

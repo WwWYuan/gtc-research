@@ -1,0 +1,587 @@
+\documentclass[11pt]{report}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{xcolor}
+
+\providecommand{\mainmatter}{}
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\pathcode}[1]{{\scriptsize\urlstyle{tt}\nolinkurl{#1}}}
+
+\begin{document}
+\mainmatter
+
+\chapter*{Method 3 Exploratory Synthesis}
+\addcontentsline{toc}{chapter}{Method 3 Exploratory Synthesis}
+\label{ch:method3-exploratory-synthesis}
+
+This report presents the step-by-step Method 3 exploration for Chapter 4.
+In Method 3, we introduce an asymmetry-ratio-property-based grouping route: it converts copula samples
+into pairwise tail-asymmetry evidence, transforms this evidence into a
+dissimilarity matrix, applies hierarchical clustering, and then asks whether
+the resulting tree can recover the latent grouped degrees-of-freedom structure.
+
+The current evidence supports it partially. Method 3 is informative,
+highly interpretable, and comparatively cheap at the distance-construction layer, but
+it is not yet reliable enough to be presented as a standalone grouped-t recovery
+estimator. 
+
+The exploration contains four linked experiments.
+\begin{enumerate}
+\item The first experiment screened several asymmetry-ratio distance variants as potential candidates. 
+\item The second experiment retained the full bootstrap distance distribution and tested several positive correlation geometries and grouped-t gap sizes. 
+\item The third experiment tested the robustness of AR signs under negative or mixed-sign scale matrices. 
+\item The fourth experiment tested whether the same bootstrap object helps separate grouped-t data from ordinary t-copula and Gaussian null cases with AR-based diagnostics.
+\end{enumerate}
+After that, a detailed next-step plan is proposed.
+
+\section*{Goal, Background, and Evaluation Metrics}
+
+Chapter 4 has three linked problems: $
+\hbox{choose }K, \hbox{recover }S, \hbox{estimate }\nu\hbox{ given }S.$
+
+The question is: 
+\textit{Whether pairwise asymmetry-ratio statistics contain enough information to build a useful hierarchy of variables.}
+
+
+
+All variants use the same high-level pipeline:
+\[
+U \longrightarrow \hbox{pairwise AR counts} \longrightarrow D
+\longrightarrow h(D) \longrightarrow \widehat S_K.
+\]
+The variants differ only in the transformation from directional tail counts to pairwise dissimilarity. Complete-linkage hierarchical clustering is then used to produce a tree. The tree is evaluated either at the oracle value \(K_0 = 4\), across a grid of candidate \(K\), or after a data-driven selection rule such as
+Knee-WCSS or BIC. 
+
+
+% The experiments answer this question in stages. 
+% First, which variant recovers the true tree best? 
+% Second, does keeping the full bootstrap distribution add useful uncertainty information beyond the median distance matrix? 
+% Third, do the diagnostics behave differently under
+% ordinary t-copula or Gaussian null cases, where the true number of
+% degrees-of-freedom groups is one? 
+
+The main metrics are separated by evaluation aim:
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{lX}
+\toprule
+Evaluation aim & Metrics and role \\
+\midrule
+Distance signal & Median distance, bootstrap IQR, standard error, upper-tail quantiles $q_{0.9}, q_{0.95}$, and between-vs-within separation. \\
+Tree recovery & Oracle ARI at \(K_0\), mean ARI over candidate \(K\), best ARI over \(K\), and Fowlkes-Mallows summaries. \\
+K selection & Knee-WCSS or BIC selected \(K\), \(K\)-error, and selected ARI. \\
+Parameter confirmation & Re-estimated \(\hat\nu\), MAE, and RMSE after fitting the grouped-t model conditional on a selected structure. \\
+Bootstrap stability & Co-clustering probabilities, variable-level agreement, Yu-style Jaccard scores~\cite{yu2019bootstrapping}, and \(S_{\min}(K)\) profiles. \\
+Null behavior & Whether ordinary t-copula or Gaussian data also produce apparent multi-cluster structure. \\
+\bottomrule
+\end{tabularx}
+\caption{Metric layers used to interpret the Method 3 exploration.}
+\label{tab:method3-metric-layers}
+\end{table}
+
+This separation is important because the same variant can look good under one
+layer and weak under another. In particular, a grouping can have low K-error while having low ARI against the exact true partition (wrong group structure).
+Conversely, a tree can contain some correct local split information but still be
+poor after a data-driven \(K\)-selection rule.
+
+\section*{Experiment 1: Positive Fixed-\(\Sigma\) Variants Screening}
+
+\subsection*{Question}
+
+Which asymmetry-ratio distance variant gives the most useful 
+signal, and (because we know the overall ARI of method 3 is low) should Method 3 be treated as a primary recovery estimator or a complementary diagnostic?
+
+\subsection*{Design}
+
+The fixed-\(\Sigma\) experiment used \(d=9\), \(N=1000\), \(B=100\)
+bootstrap samples, and \(R=20\) outer simulation replicates. The true degrees-of-freedom vector was
+\[
+(2,2,5,5,8,8,15,15,15),
+\]
+with $K_0=4$. 
+The scale matrix is set to be an equicorrelation matrix with \(\rho=0.8\). The evaluated variants included V01, V03, V04, V07, V09a, and the V02 benchmark. The definitions of the variants are given in Table \ref{tab:variants}. The tree was evaluated at \(K_0\), across candidate cuts, and after Knee-WCSS or BIC
+selection.
+
+For bootstrap replicate \(b\), let
+\[
+\zeta_{ij}^{(b)}=\frac{A_{ij}^{(b)}+a}{B_{ij}^{(b)}+a},
+\qquad
+\ell_{ij}^{(b)}=\log\zeta_{ij}^{(b)},
+\qquad
+s_{ij}^{(b)}
+=\left\{\frac{1}{A_{ij}^{(b)}+a}+\frac{1}{B_{ij}^{(b)}+a}\right\}^{1/2},
+\]
+with \(a=0.5\). \(A_{ij}\) and \(B_{ij}\) denote the areas shown in Figure~\ref{fig:asymmetryexplan} with $q=0.5$. The candidate cuts are \(\mathcal K=\{2,\ldots,8\}\). For \(V07\), \(R_{ij}^{(b)}\) denotes the bootstrap-specific tail region:
+\[
+R_{ij}^{(b)}
+=
+\begin{cases}
+\mathrm{nwse}, & \hat\rho_{ij}^{(b)}<0,\\
+\mathrm{folded}, & \hat\rho_{ij}^{(b)}\ge 0,
+\end{cases}
+\]
+where \(\hat\rho_{ij}^{(b)}=\sin\{\pi\hat\tau_{ij}^{(b)}/2\}\) is obtained from bootstrap Kendall correlation. Thus \(V07\) changes the counting region before applying the log-ratio distance.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\begin{tabularx}{\textwidth}{llXX}
+\toprule
+ID & Short name & Definition of \(d_{ij}^{(b)}\) & Keywords \\
+\midrule
+\(\textbf{V01}\) & Reciprocal-balanced ratio &
+\(\displaystyle |A_{ij}^{(b)}-B_{ij}^{(b)}|/\max\{A_{ij}^{(b)}+B_{ij}^{(b)},\varepsilon\}\) &
+bounded imbalance; fast \\
+\(\textbf{V02}\) & Absolute-deviation \textbf{benchmark} &
+\(\displaystyle |\zeta_{ij}^{(b)}-1|\) &
+\textbf{benchmark}; absolute deviation \\
+\(\textbf{V03}\) & Smoothed log-ratio &
+\(\displaystyle |\ell_{ij}^{(b)}|\) &
+log scale; pseudo-count \\
+\(\textbf{V04}\) & Variance-adjusted log-ratio &
+\(\displaystyle \max\{0,|\ell_{ij}^{(b)}|-s_{ij}^{(b)}\}\) &
+noise adjustment; shrinkage \\
+\(\textbf{V07}\) & Correlation-aware region choice &
+\(\displaystyle |\ell_{ij}^{(b),R_{ij}^{(b)}}|\) &
+Enhanced V03; slower \\
+\(\textbf{V09a}\) & Exchangeability score &
+\(\displaystyle 1-\exp\{-(\ell_{ij}^{(b)}/s_{ij}^{(b)})^2\}\) &
+exchangeability evidence \\
+\bottomrule
+\end{tabularx}
+\caption{V2 asymmetry-ratio variants considered in this report.}
+\label{tab:variants}
+\end{table}
+
+\begin{figure}[htp!]
+\centering
+\includegraphics[width=0.7\textwidth]{/Users/wei/Documents/Projects/Grouped_t_copula_writing/figures/chapter3-gtc/asymmetryexplan-png.png}
+\caption{Directional tail regions used to construct the asymmetry-ratio counts.}
+\label{fig:asymmetryexplan}
+\end{figure}
+
+\subsection*{Observation}
+
+V01 gave the best oracle tree recovery, with mean oracle ARI \(0.260\), compared
+with \(0.132\) for the V02 benchmark. V04 gave the strongest whole-tree behavior
+when \(K\) was uncertain, with mean ARI over \(K\) equal to \(0.191\). V07 was
+correlation-aware but much slower at the distance layer. V09a was useful for
+some downstream \(\nu\)-estimation behavior, but its tree recovery was weaker.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{lXrrX}
+\toprule
+Variant & Main strength & Oracle ARI & Mean ARI over \(K\) & Distance-layer role \\
+\midrule
+V01 & Best oracle tree recovery & 0.260 & 0.174 & Fast baseline candidate \\
+V04 & Best whole-tree stability & 0.206 & 0.191 & Shrinkage baseline \\
+V03 & Good BIC-selected \(\nu\) MAE & 0.178 & 0.145 & Log-ratio sensitivity check \\
+V07 & Correlation-aware region choice & 0.175 & 0.147 & Enhanced V03, higher cost \\
+V09a & Exchangeability diagnostic & 0.137 & 0.122 & Diagnostic, not primary tree \\
+V02 & Simple benchmark & 0.132 & 0.092 & Benchmark only \\
+\bottomrule
+\end{tabularx}
+\caption{Main fixed-\(\Sigma\) variant-screening observations from the V2 report.}
+\label{tab:fixed-sigma-screening}
+\end{table}
+
+The K-selection layer changed the story. Across the highlighted variants, BIC
+improved mean selected ARI from \(0.161\) to \(0.215\) and improved mean
+\(\nu\) MAE from \(3.177\) to \(2.841\), but it increased mean \(K\)-error from
+\(0.933\) to \(1.333\) and added roughly 189 seconds per method-replicate.
+Knee-WCSS was much cheaper and had smaller average \(K\)-error, but it gave weaker selected ARI and weaker re-estimated \(\nu\) MAE. (More details available in the ar-v2-exploratory-report.pdf)
+
+The most important observation was that tree quality and re-estimated
+\(\nu\) accuracy are related but not identical. V01 could recover a more useful
+oracle tree while BIC still selected a collapsed or mixed structure. V09a could
+have poor ARI but still produce a coarser grouping with acceptable fitted
+\(\nu\) values.
+
+\subsection*{Conclusion}
+
+The positive fixed-\(\Sigma\) experiment shows that the asymmetry-ratio signal is
+real but moderate. V01 and V04 are the most defensible direct distance baselines, V07 is crucial for other cases with mixed-sign correlation, and V09a is useful for exchangeability diagnostics. The absolute oracle ARI values are too low for Method 3 to be claimed as a reliable standalone recovery estimator.
+
+% \section*{Experiment 2: Positive Bootstrap-Uncertainty Diagnostic}
+
+% \subsection*{Research Question}
+
+% Does the full bootstrap distance distribution help in identifying the group structure?  
+
+% \subsection*{Design}
+
+% The uncertainty diagnostic in the V2 report stored bootstrap distance arrays rather than only median distances. It considered positive \(\Sigma\) designs:
+% \code{equicorr_030}, \code{equicorr_085}, \code{ar1_075}, and
+% \code{block_075_025}, where the latter 2 scale matrices are defined as 
+% \[
+% \Sigma_{ij}^{\mathrm{AR1}}=0.75^{|i-j|},
+% \qquad
+% \Sigma_{ij}^{\mathrm{block}}=
+% \begin{cases}
+% 1, & i=j,\\
+% 0.75, & S_{0i}=S_{0j},\ i\ne j,\\
+% 0.25, & S_{0i}\ne S_{0j}.
+% \end{cases}
+% \]
+% It used three grouped-t gap designs:
+% \[
+% (4,4,5,5,6,6,8,8,8),\quad
+% (2,2,4,4,7,7,12,12,12),\quad
+% (2,2,5,5,10,10,25,25,25).
+% \]
+% The experiment used \(d=9\), \(K_0=4\), \(N=1000\), \(B=100\), and \(R=20\).
+% For each bootstrap distance matrix, the tree was cut at the oracle value
+% \(K_0=4\). This experiment did not run BIC and did not re-estimate \(\nu\).
+
+% \subsection*{Observation}
+
+% V07 had the strongest overall bootstrap-stability behavior by probability
+% separation, mean rank, and oracle-\(K_0\) bootstrap ARI. Its average oracle ARI
+% was still only \(0.067\). The strongest single cell was
+% \code{equicorr_085} with the large-gap truth, where V07 reached oracle ARI
+% \(0.219\), probability separation \(0.704\), and mean distance separation
+% \(0.076\).
+
+% The \(\nu\)-gap effect was monotone in the expected direction. Averaged over
+% variants and \(\Sigma\) designs, oracle ARI increased from \(0.025\) under the
+% small-gap vector to \(0.067\) under the medium-gap vector and \(0.081\) under
+% the large-gap vector. The high equicorrelation case was the easiest; the weak
+% equicorrelation case was close to no-signal.
+
+% \subsection*{Conclusion}
+
+% The positive bootstrap experiment confirms that Method 3 detects sufficiently
+% large tail-heaviness separation more clearly than small separation, and that
+% \(\Sigma\) geometry matters. However, it also confirms that the recovered
+% bootstrap trees are not sharply stable. The bootstrap object is more useful as
+% a signal diagnostic than as direct evidence of accurate group recovery.
+
+\section*{Experiment 2: Negative and Mixed-Sign \(\Sigma\) Robustness}
+
+\subsection*{Question}
+
+Does the correlation-aware family remain useful when the scale matrix contains negative or mixed-sign dependence, and what extra information is gained by retaining the full bootstrap distance distribution?
+
+\subsection*{Design}
+
+This experiment used \(d=9\), \(S_0=(1,1,2,2,3,3,4,4,4)\),
+\(K_0=4\), \(N=1000\), \(B=100\), \(R=20\), complete linkage, and candidate
+\(K\in\{1,\ldots,6\}\). It focused on four negative or mixed-sign \(\Sigma\)
+scenarios: \code{equicorr_neg_005} (near no signal),
+\code{equicorr_neg_010} (weak negative signal),
+\code{ar1_neg_075}, and
+\code{signed_factor_050}. The latter two mixed-sign scale matrices are defined as:
+ \[
+\Sigma_{ij}^{\mathrm{AR1}}=0.75^{|i-j|},
+\qquad
+\Sigma_{ij}^{\mathrm{signed}}=(1-\alpha)I+\alpha ss^\top, \alpha=0.5, s=(1,-1,-1,1,-1,1,-1,-1,1). 
+\]
+They were all tested to be positive semidefinite.
+
+The main variants were V01, V04, V09a, C01\_V07\_V01, and C02\_V07\_V04.
+C01 combines the correlation-aware V07 region choice with a V01-style bounded scale. C02 combines the V07 region choice with V04-style shrinkage.
+
+\subsection*{Observation}
+
+The full bootstrap object added information that is invisible after collapsing to one median distance matrix. 
+
+The IQR and standard error decreased as sample size increased from \(n=200\) to \(n=1000\).
+
+The sign-robustness ranking was conditional. C01 was clearly strongest in the alternating-sign AR(1) case:
+\[
+\code{ar1_neg_075}: \quad \hbox{C01 oracle ARI }0.160,\quad
+\hbox{Knee selected ARI }0.140.
+\]
+But C01 was not the universal winner. 
+C02 was strongest by oracle ARI in
+\code{equicorr_neg_005} and \code{signed_factor_050}; it was also the strongest by mean-over-\(K\) ARI in almost all scenarios, indicating that the tree geometry is generally better for C02.
+
+Overall, the combined correlation-aware variants C01 and C02 were more robust than the direct V01 and V04 baselines under negative or mixed-sign correlation.
+
+V09a is noted to have the weakest tree recovery, but it has the strongest $\Pr(D_B>D_W)$ (the between-group distance is larger than the within-group distance) in almost all scenarios, which indicates that it is still useful as a diagnostic for pairwise signal.
+
+Details are available in \textit{method3 uncertainty v2.pdf}, Table 6 and Figure 3.
+\begin{table}[H]
+\centering
+\scriptsize
+\begin{tabular}{llrrrr}
+\toprule
+Scenario & Method & Oracle ARI & Knee ARI & \(K_{\mathrm{knee}}\) & Pr(between \(>\) within) \\
+\midrule
+\code{ar1_neg_075} & \code{C01_V07_V01} & 0.160 & 0.140 & 3.517 & 0.642 \\
+\code{ar1_neg_075} & \code{C02_V07_V04} & 0.017 & 0.023 & 3.833 & 0.341 \\
+\code{ar1_neg_075} & \code{V04} & 0.001 & 0.003 & 3.767 & 0.305 \\
+\code{ar1_neg_075} & \code{V09a} & -0.005 & 0.013 & 3.750 & 0.496 \\
+\code{ar1_neg_075} & \code{V01} & -0.124 & -0.110 & 3.550 & 0.321 \\
+\midrule
+\code{equicorr_neg_005} & \code{C02_V07_V04} & 0.017 & 0.014 & 3.750 & 0.302 \\
+\code{equicorr_neg_005} & \code{V04} & 0.015 & 0.008 & 3.650 & 0.312 \\
+\code{equicorr_neg_005} & \code{V09a} & 0.003 & 0.009 & 3.517 & 0.496 \\
+\code{equicorr_neg_005} & \code{C01_V07_V01} & 0.002 & 0.003 & 3.650 & 0.506 \\
+\code{equicorr_neg_005} & \code{V01} & -0.002 & 0.020 & 3.650 & 0.497 \\
+\midrule
+\code{equicorr_neg_010} & \code{V09a} & 0.022 & 0.014 & 3.567 & 0.513 \\
+\code{equicorr_neg_010} & \code{V01} & 0.018 & 0.004 & 3.683 & 0.511 \\
+\code{equicorr_neg_010} & \code{V04} & 0.016 & 0.036 & 3.567 & 0.298 \\
+\code{equicorr_neg_010} & \code{C01_V07_V01} & -0.014 & 0.012 & 3.500 & 0.502 \\
+\code{equicorr_neg_010} & \code{C02_V07_V04} & -0.015 & -0.016 & 3.767 & 0.312 \\
+\midrule
+\code{signed_factor_050} & \code{C02_V07_V04} & 0.052 & 0.040 & 3.567 & 0.343 \\
+\code{signed_factor_050} & \code{V04} & 0.036 & 0.046 & 3.717 & 0.348 \\
+\code{signed_factor_050} & \code{V09a} & 0.008 & 0.020 & 3.750 & 0.526 \\
+\code{signed_factor_050} & \code{C01_V07_V01} & -0.015 & -0.006 & 3.483 & 0.526 \\
+\code{signed_factor_050} & \code{V01} & -0.077 & -0.079 & 3.483 & 0.446 \\
+\bottomrule
+\end{tabular}
+\caption{Grouped-t Sigma/sign robustness at \(n=1000\), averaged over the three grouped-t gap cases.}
+\label{tab:sigma-method}
+\end{table}
+
+\begin{figure}[htp!]
+\centering
+\includegraphics[width=\textwidth]{figures/sigma_method_ari_n1000.png}
+\caption{Oracle ARI and Knee-WCSS selected ARI by Sigma scenario and method. C01 dominates the alternating-sign AR(1) case, but the best method changes by scenario and metric.}
+\label{fig:sigma-ari}
+\end{figure} 
+
+Ordinary t-copula rows gave the strongest warning. Knee-WCSS still selected roughly three to four clusters on average even when \(K_{\mathrm{true}}=1\).
+BIC often selected about two groups ($K = 1, \ldots, 6$) for t-null rows. Thus, selected \(K>1\) is not enough to diagnose grouped-t structure.
+
+\subsection*{Conclusion}
+
+The combined correlation-aware variants are necessary for the sign-stress
+question, but there is no single universal winner. The safest claim is that the
+bootstrap distribution gives useful uncertainty diagnostics--pairwise spread,
+cluster-level diffuseness, and variable-level instability--but does not by
+itself turn Method 3 into a reliable estimator.
+
+\section*{Experiment 4: t-Copula and Gaussian Copula Nulls}
+
+\subsection*{Question}
+
+Can the full bootstrapped AR-based distance distribution separate grouped-t data from ordinary t-copula and Gaussian null cases in a narrow smoke setting (positive equicorrelation and large-gap grouped-t)?
+
+\subsection*{Design}
+
+From previous tests, we know C01 and C02 are the most promising correlation-aware candidates, while V09a is a possible diagnostic candidate. This experiment was designed to test these three variants under one grouped-t large-gap case, one ordinary t-copula null, and one Gaussian null.
+
+The goal is to see whether the same bootstrap object can help separate grouped-t data from null cases in a narrow smoke setting and possibly suggest a diagnostic pipeline for identifying grouped-t structure.
+
+The v3 playground was deliberately small and exploratory. It used \(d=9\),
+\(N=1000\), \(B=50\), \(R=3\), and one positive equicorrelation matrix with
+\(\rho=0.7\). It compared one grouped-t copula with $\boldsymbol{\nu} = (2,2,5,5,8,8,15,15,15)$ and an equicorrelation scale matrix with \(\rho=0.7\), 
+one ordinary t-copula null with \(\nu=5\), and one Gaussian copula null. 
+The
+variants were C01\_V07\_V01, C02\_V07\_V04, and V09a. Candidate
+cuts used \(K=1,\ldots,9\), with a fixed \(K=4\) diagnostic for variable-level stability using the Jaccard score.
+
+A heatmap was also made because I want to see whether cluster stability can be an indicator of grouped-t structure.
+
+
+\subsection*{Observation}
+
+An intuitive diagnostic is to look at the one-sample bootstrap distance distribution matrix. If the distance object contains block structure consistent with grouped degrees of freedom, we expect to see block structure in q95, median, and IQR, while null cases should show more uniform distances.
+
+\begin{figure}[htp!]
+\centering
+\includegraphics[width=0.8\textwidth]{../playground/output/figures/one_sample_distribution_matrix_C02_gt_rep1.png}
+\caption{One-sample bootstrap distance distribution matrix for the grouped-t case, replicate 1, using C02\_V07\_V04. The three panels summarize the pairwise bootstrap distance distribution by IQR, median, and 95th percentile. Darker cells indicate smaller or more stable distances, while lighter cells indicate larger upper-tail separation. This plot is used as a visual diagnostic for whether the distance object contains block structure consistent with grouped degrees of freedom.}
+\label{fig:one-sample-distribution-matrix-C02-gt-rep1}
+\end{figure} 
+
+The grouped-t copula row showed a modest \textbf{between-vs-within} signal, but the
+same pseudo-template diagnostics could also produce nonzero signals under null
+models. In the grouped-t case, C01 had probability
+\(\Pr(D_B>D_W)=0.5842\), V09a was about \(0.562\), and C02 was lower
+at \(0.4545\). 
+For the t-null and Gaussian nulls, probability contrasts stayed
+near or below one half for several methods, but they were not cleanly separated
+from the grouped-t case in every summary.
+
+
+\begin{figure}[htp!]
+\centering
+\includegraphics[width=0.8\textwidth]{../playground/output/figures/within_between_distance_distributions.png}
+  \caption{Within-vs-between distance distributions for the grouped-t, ordinary t-copula and Gaussian null cases. The grouped-t case shows a modest separation with variant V09a (exchangeability) between within-group distances (blue) and between-group distances (orange), while the null cases show more overlap. }
+  \label{fig:within-between-distance-distributions}
+\end{figure} 
+
+
+The \textbf{mean-over-\(K\) ARI} result was one of the clearest v3 findings. For the
+grouped-t large-gap case, C02 had the best tree-geometry summary:
+\[
+\hbox{C02 mean-over-}K\hbox{ ARI}=0.1974,
+\]
+followed by V04 at \(0.1695\). C01 and V01 were negative on this metric in the
+small \(R=3\) smoke run. 
+This supports the uncertainty-v2 recommendation to add
+mean-over-\(K\) ARI to the production summaries before making a final
+C01-versus-C02 claim.
+
+The \textbf{variable-level Jaccard} diagnostic showed moderate self-stability but did not align with the truth.
+
+The \textbf{BIC} smoke check was informative but not definitive. In one replicate using C02 structures, BIC selected \(K=8\) for the grouped-t large-gap case,
+\(K=1\) for the ordinary t-null, and \(K=2\) for the Gaussian null. This is a useful screening result, but the design is too small to support a thesis-level claim. Also, the BIC is expensive and not yet a clean classifier for grouped-t versus null.
+
+\subsection*{Conclusion}
+
+We found that C02, region-aware shrinkage, is the most promising candidate AR-based distance.
+It has the best mean-over-\(K\) ARI, over multiple runs and different scale matrices, and it has a clear block structure in the one-sample bootstrap distance distribution matrix.
+
+ Upper-tail distance summaries, mean-over-\(K\) ARI, variable Jaccard score, and \(S_{\min}(K)\) profiles were tried, and they show where the tree is unstable and whether apparent groups persist across bootstrap resamples.
+Unfortunately, they do not yet provide a clean grouped-t versus null classifier. 
+ 
+ 
+
+\section*{Integrated Discussion}
+
+The four experiments now give a coherent Method 3 story.
+
+First, asymmetry-ratio distances do contain grouped-\(\nu\) information. The
+signal strengthens when degrees-of-freedom gaps are larger and when the
+correlation geometry makes directional tail-count imbalance easier to detect.
+This supports keeping Method 3 in Chapter 4.
+
+Second, the signal is moderate. The best fixed-\(\Sigma\) oracle ARI was
+\(0.260\), the positive bootstrap uncertainty average for V07 was only
+\(0.067\), and several sign-stress cells were close to no-signal. These values
+are not compatible with a strong claim that Method 3 reliably recovers the true
+grouping.
+
+Third, no single metric is sufficient. Oracle ARI evaluates tree recovery,
+mean-over-\(K\) ARI evaluates hierarchy quality when \(K\) is uncertain,
+Knee-WCSS evaluates a cheap practical selection rule, BIC evaluates an expensive
+model-confirmation rule, and re-estimated \(\nu\) error evaluates a different
+target from exact partition recovery. The thesis should present these as
+separate layers rather than force one global ranking.
+
+Fourth, the null cases are essential. Ordinary t-copula and Gaussian cases can
+still produce apparent multi-cluster trees or nontrivial self-stability.
+Therefore, a Method 3 diagnostic should not accept selected \(K>1\) by itself.
+It should require coherent distance separation, stable co-clustering blocks,
+variable-level agreement, and a contrast against null behavior under comparable
+\(\Sigma\) geometry.
+
+Fifth, C02 should be treated as the primary candidate for asymmetry-ratio distances. C02 is convincing because it gives the best mean-over-\(K\) ARI under different \(\Sigma\) geometries. C01 is also useful in some settings and can be kept as another candidate.
+V09a can be kept as an exchangeability diagnostic, not as the primary tree-recovery method. More runs are needed to confirm this.
+
+
+I think AR-based models are best used as a diagnostic or screening method that can expose
+pairwise signal, uncertainty, unstable variables, and candidate structures for more expensive grouped-t refitting or model-selection checks.
+
+\section*{Next-Step Plan}
+
+\subsection*{Step 1: Freeze the Production Question}
+
+Use the following narrower question.
+
+\subsection*{Step 2: Standardize the Candidate Set}
+
+Use a small fixed candidate set:
+\[
+\{\hbox{V01},\ \hbox{V04},\ \hbox{C01\_V07\_V01},\ \hbox{C02\_V07\_V04},\
+\hbox{V09a}\}.
+\]
+V01 and V04 are the direct baselines. C01 and C02 test the correlation-aware
+family. V09a remains the exchangeability diagnostic.
+
+% \subsection*{Step 3: Add the Missing Tree-Geometry Metric}
+
+% Add exact mean-over-\(K\) ARI to the uncertainty-v2 Layer-1 production summaries:
+% \[
+% \overline{\operatorname{ARI}}_m
+% =\frac{1}{|\mathcal K|}\sum_{K\in\mathcal K}
+% \operatorname{ARI}(S_{m,K},S_0).
+% \]
+% This metric is needed before making any final C01-versus-C02 statement, because
+% the v3 playground showed that C02 can preserve better tree geometry even when
+% another method looks stronger at one selected cut.
+
+\subsection*{Step 3: Run a Balanced Confirmation Grid}
+
+Use a controlled grid with matched seeds and bootstrap indices:
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{lX}
+\toprule
+Component & Recommended grid \\
+\midrule
+Truth roles & grouped-t copula in 2 or 3 settings; ordinary t-null; Gaussian null. \\
+\(\Sigma\) cases & positive weak, positive strong, alternating-sign AR(1), signed factor, weak negative equicorrelation. \\
+Sample sizes & Main \(N=1000\); \(N=200\), \(N=500\), and \(N=1000\) sensitivity. \\
+Bootstrap & \(B=100\) as the main setting; matched bootstrap indices across variants. \\
+Replicates & Increase beyond smoke runs; use \(R=50\). \\
+K grid & Include \(K=1\) for null cases and \(K=2,\ldots,8\) for grouped-tree diagnostics. \\
+\bottomrule
+\end{tabularx}
+\caption{Recommended next production grid.}
+\label{tab:next-production-grid}
+\end{table}
+
+Record the computational cost of the test.
+
+Consider combining consensus grouping, although I do not think this makes sense.
+
+\subsection*{Step 4: Separate Screening from Confirmation}
+
+Report two stages:
+\[
+\hbox{cheap screening: distance + stability + Knee-WCSS}
+\]
+where we get the suggested model, suggested \(K\) range, and possible grouping. Then
+\[
+\hbox{expensive confirmation: BIC + selected-structure }\hat\nu.
+\]
+Include V09a if its diagnostic role remains part of the thesis argument.
+
+\subsection*{Step 5: Define a Practical Diagnostic Rule}
+
+Define a rule that combines evidence from the test.
+
+A candidate grouped structure should require:
+\[
+\begin{aligned}
+&\hbox{strong block structure in intuitive diagnosis},\\
+&\hbox{positive? mean-over-}K\hbox{ ARI in Bootstrap},\\
+&\hbox{non-diffuse co-clustering blocks in Bootstrap samples}.
+\end{aligned}
+\]
+Null cases should not satisfy the same pattern under comparable
+\(\Sigma\). The rules are not yet fully defined, but the next production run should be designed to support a clear statement.
+
+% \subsection*{Step 7: Thesis Writing Decision}
+
+% Unless the next production run is much stronger, write Method 3 as:
+% \begin{itemize}
+%   \item an interpretable asymmetry-ratio diagnostic;
+%   \item a cheap source of candidate grouped structures;
+%   \item a bootstrap uncertainty tool for pair, cluster, and variable stability;
+%   \item not a replacement for model-refit or BIC-based confirmation.
+% \end{itemize}
+
+\begin{thebibliography}{9}
+
+\bibitem{yu2019bootstrapping}
+Yu, H., Chapman, B., Di Florio, A., Eischen, E., Gotz, D., Jacob, M., and Blair, R. H. (2019).
+\newblock Bootstrapping estimates of stability for clusters, observations and model selection.
+\newblock \emph{Computational Statistics}, 34(1), 349--372.
+\newblock \url{https://doi.org/10.1007/s00180-018-0830-y}.
+
+\end{thebibliography}
+
+\end{document}

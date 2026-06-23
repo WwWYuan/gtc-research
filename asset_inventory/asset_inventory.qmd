@@ -1,0 +1,98 @@
+---
+title: "Grouped-t Copula Asset Inventory"
+subtitle: "Output plots, scripts, and report figure mapping"
+format:
+  html:
+    toc: true
+    number-sections: true
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+# Scope
+
+Generated on 2026-06-17 for:
+
+-   Research repository: `/Users/wei/Documents/Projects/Grouped_t_copula`
+-   Writing repository: `/Users/wei/Documents/Projects/Grouped_t_copula_writing`
+-   Report PDF checked by source mapping: `/Users/wei/Documents/Projects/Grouped_t_copula_writing/main.pdf`
+
+This inventory records the relationship between generated output plots, scripts, and figures included by the active `main.tex` tree. The PDF stores rendered image objects but not reliable source paths, so the authoritative mapping is taken from active LaTeX `\input` files and `\includegraphics` calls.
+
+# Summary
+
+| Item                                        | Count |
+|---------------------------------------------|------:|
+| Project plot/image assets indexed           |   427 |
+| Project scripts indexed                     |   113 |
+| Writing-repo image/PDF/SVG assets indexed   |   163 |
+| Active `main.tex` graphics includes         |   100 |
+| Writing assets used by active `main.tex`    |    88 |
+| Duplicate binary asset rows                 |   367 |
+| Review-only unreferenced project image rows |   154 |
+| Excluded cache/reference image rows         |   113 |
+
+# How To Use
+
+-   Start with `report_figures_from_main_tex.csv` to see every figure used by the report, with the source `.tex` file, line number, nearby label/caption, and likely project-side source plot candidates.
+-   Use `project_output_plots.csv` to find each research output plot and the script that probably generated it.
+-   Use `writing_figures.csv` to distinguish figures currently included in `main.tex` from figures stored in the writing repository but not used by the active report.
+-   Use `unreferenced_project_images_review.csv` as a manual deletion review list. I did not auto-delete these because many exploratory figures may still be useful as research records.
+-   `deleted_images.csv` records only files removed during this cleanup.
+
+# Active Report Figures
+
+```{r}
+knitr::kable(read.csv("report_figures_from_main_tex.csv", check.names = FALSE))
+```
+
+# Project Output Plots And Likely Scripts
+
+```{r}
+plots <- read.csv("project_output_plots.csv", check.names = FALSE)
+knitr::kable(plots[, intersect(c("path", "extension", "size_kb", "mtime", "likely_script", "report_graphic_matches"), names(plots))])
+```
+
+# Project Scripts
+
+```{r}
+scripts <- read.csv("project_scripts.csv", check.names = FALSE)
+knitr::kable(scripts[, intersect(c("path", "extension", "size_kb", "mtime"), names(scripts))])
+```
+
+# Writing Repository Figures
+
+```{r}
+wf <- read.csv("writing_figures.csv", check.names = FALSE)
+knitr::kable(wf[, intersect(c("path", "extension", "size_kb", "mtime", "used_by_main_tex", "main_tex_refs"), names(wf))])
+```
+
+# Duplicate Assets
+
+```{r}
+knitr::kable(read.csv("duplicate_assets.csv", check.names = FALSE))
+```
+
+# Review-Only Unreferenced Images
+
+These are not automatically useless. They simply have no active `main.tex` match and no obvious filename reference inside scripts. Review before deletion.
+
+```{r}
+knitr::kable(read.csv("unreferenced_project_images_review.csv", check.names = FALSE))
+```
+
+# Deleted During Cleanup
+
+```{r}
+knitr::kable(read.csv("deleted_images.csv", check.names = FALSE))
+```
+
+# Excluded From Plot-Source Inventory
+
+Hidden RStudio notebook cache images and literature/reference PDFs were excluded from the plot-source inventory. They are listed here for traceability, but they are not treated as thesis output plots.
+
+```{r}
+knitr::kable(read.csv("excluded_images.csv", check.names = FALSE))
+```

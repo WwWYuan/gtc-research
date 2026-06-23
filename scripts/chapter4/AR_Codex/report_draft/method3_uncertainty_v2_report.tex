@@ -1,0 +1,521 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{xcolor}
+
+\title{Method 3 Uncertainty V2\\Exploratory Continuation Report}
+\author{Grouped-t Copula Thesis}
+\date{2026-06-15}
+
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\pathcode}[1]{{\scriptsize\urlstyle{tt}\nolinkurl{#1}}}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+The previous AR-Codex V2 report showed that Method 3 gives an interpretable and
+cheap asymmetry-ratio signal, but that the signal is too moderate to use as a
+standalone grouped-t recovery estimator. This continuation asks a narrower
+question: what extra diagnostic information is gained by retaining the full
+bootstrap distance distribution, and how robust is that information when the
+\textbf{correlation matrix} contains negative or mixed-sign dependence? 
+The main answer is
+that the bootstrap object is useful mainly as a diagnostic object. It exposes
+\textbf{pairwise uncertainty, cluster-level instability, variable-level instability}, and
+false multi-cluster behavior in ordinary t-copula null cases. 
+It \textbf{does not}, by itself, turn Method 3 into a reliable recovery method.
+\end{abstract}
+
+\section*{Experiment Setting}
+
+The uncertainty-v2 experiment continues the AR-Codex V2 analysis rather than
+replacing it. The earlier report used a positive fixed-Sigma design with
+\(\rho=0.8\), and its bootstrap robustness check also included positive
+\code{equicorr_030} and \code{equicorr_085} scenarios. The thesis text also
+contains an older positive-rho Method 3 example at \(\rho=0.7\), \(N=1500\), and
+\(B=200\). In contrast, the present experiment focuses on negative and
+mixed-sign correlation geometry. The positive \code{equicorr_030} case is kept
+as a weak positive baseline where comparable artifacts exist, but the main
+experiment contains the four negative or mixed-sign scenarios.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{lX}
+\toprule
+Component & Setting \\
+\midrule
+Dimension & \(d=9\). \\
+True grouped labels & \(S_0=(1,1,2,2,3,3,4,4,4)\), so \(K_0=4\) for grouped-t cases. \\
+Truth cases & \code{gt_small_gap}, \code{gt_medium_gap}, \code{gt_large_gap}, \code{t_small_nu}, and \code{t_large_nu}. \\
+Sample sizes & Main tables use \(n=1000\). Sample-size sensitivity uses deterministic row subsets with \(n=500\) and \(n=200\). \\
+Bootstrap & \(B=100\) bootstrap samples per replicate, with matched bootstrap indices across variants. \\
+Outer replicates & \(R=20\). \\
+Linkage and K range & Complete linkage, \(\mathcal K=\{1,\ldots,6\}\) for uncertainty-v2. \\
+Layer split & Layer 1 stores bootstrap distance and tree diagnostics. BIC and selected-structure \(\nu\) estimation are reduced downstream confirmation layers. \\
+\bottomrule
+\end{tabularx}
+\caption{Uncertainty-v2 design summary.}
+\label{tab:setting}
+\end{table}
+
+The four main Sigma stress scenarios are \code{equicorr_neg_005},
+\code{equicorr_neg_010}, \code{ar1_neg_075}, and
+\code{signed_factor_050}. All were positive definite without jitter or eigenvalue
+repair. The two equicorrelation cases are weak negative baselines; the AR(1) and
+signed-factor designs are the main mixed-sign stress cases.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{lXX}
+\toprule
+Scenario & Scale matrix \(\Sigma\) & Dependence pattern \\
+\midrule
+\code{equicorr_neg_005} &
+\(\Sigma_{ii}=1\), \(\Sigma_{ij}=-0.05\) for \(i\ne j\). &
+Weak uniformly negative equicorrelation baseline. \\
+\code{equicorr_neg_010} &
+\(\Sigma_{ii}=1\), \(\Sigma_{ij}=-0.10\) for \(i\ne j\). &
+Stronger uniformly negative equicorrelation, close to the lower feasible boundary for \(d=9\). \\
+\code{ar1_neg_075} &
+\(\Sigma_{ij}=(-0.75)^{|i-j|}\). &
+Alternating-sign AR(1): adjacent variables are negatively correlated, second-neighbours positively correlated, and magnitude decays with distance. \\
+\code{signed_factor_050} &
+\(\Sigma=(1-\alpha)I+\alpha ss^\top\), \(\alpha=0.5\), \(s=(1,-1,-1,1,-1,1,-1,-1,1)\). &
+Mixed-sign factor structure with off-diagonal entries \(+0.5\) for equal signs and \(-0.5\) for opposite signs; the sign pattern is not the true grouped-\(\nu\) partition. \\
+\bottomrule
+\end{tabularx}
+\caption{Definition of the four negative and mixed-sign scale-matrix scenarios. All rows were positive definite without repair or jitter.}
+\label{tab:sigma-diagnostics}
+\end{table}
+
+\section*{Method Variants}
+
+The report focuses on five variants. The point is not to re-rank every AR-Codex
+variant, but to test whether the combined correlation-aware variants add
+diagnostic value under negative and mixed-sign Sigma designs.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{lX}
+\toprule
+Variant & Short role in this report \\
+\midrule
+\code{V01} & Simple bounded imbalance baseline. It is fast and easy to interpret. \\
+\code{V04} & Variance-adjusted log-ratio baseline. It shrinks noisy log-ratio evidence. \\
+\code{V09a} & Exchangeability-score diagnostic. It is included especially for ordinary t-copula null signatures. \\
+\code{C01_V07_V01} & Correlation-aware region choice combined with the V01-style scale; abbreviated as C01 below. \\
+\code{C02_V07_V04} & Correlation-aware region choice combined with the V04-style shrinkage; abbreviated as C02 below. \\
+\bottomrule
+\end{tabularx}
+\caption{Five variants emphasized in the uncertainty-v2 continuation report.}
+\label{tab:variants}
+\end{table}
+
+\section*{Metrics Used in This Report}
+
+The bootstrap output is useful only if the report separates distance magnitude,
+uncertainty, stability, and downstream model confirmation. The following table
+lists the metrics used in the remaining sections.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\begin{tabularx}{\textwidth}{lX}
+\toprule
+Question & Metrics shown \\
+\midrule
+What does the bootstrap add beyond a median distance? &
+Bootstrap median \(D_{ij}\), bootstrap IQR of \(D_{ij}^{(b)}\), distance standard error, and sample-size sensitivity. \\
+Is clustering stable at several levels? &
+Overall/method stability from ARI and rank behavior; cluster-level stability from co-clustering blocks; variable-level stability from per-variable co-clustering agreement. \\
+Which variant is best under Sigma stress? &
+Oracle ARI at \(K_0=4\), Knee-WCSS selected ARI, selected \(K_{\mathrm{knee}}\), and between-vs-within distance separation for grouped-t cases. \\
+Can AR distinguish ordinary t from grouped-t? &
+Co-clustering structure, multi-cluster stability, selected \(K\), and the V09a exchangeability-score behavior. \\
+Do Knee-WCSS and BIC give useful K candidates? &
+Selected-K range, mean \(K\), \(K\)-error, selected ARI, and selected-structure \(\nu\) MAE. \\
+\bottomrule
+\end{tabularx}
+\caption{Metrics used to organize the report.}
+\label{tab:metrics}
+\end{table}
+
+The stability discussion follows the useful part of Yu et al.'s bootstrap
+clustering framework: stability can be inspected at the method level, cluster
+level, and individual object level. Here the clustered objects are variables, so
+the third layer is variable-level stability rather than observation-level
+stability.
+
+For grouped-t rows, the variable-level score used in this report can be written
+in the same spirit as a bootstrap partition-similarity estimate, but with
+variables as the clustered objects. Let
+\(\mathcal V=\{1,\ldots,d\}\) be the set of variables, let
+\(\mathcal C_0\) be the true grouped-\(\nu\) partition induced by
+\(S_0\), and let \(\widehat{\mathcal C}^{(b)}\) be the partition returned by
+the clustering rule in bootstrap replicate \(b\), for \(b=1,\ldots,B\). For any
+partition \(\mathcal C\) and variable \(i\), write
+\(\mathcal C(i)\subseteq\mathcal V\) for the block containing \(i\). The
+agreement of bootstrap partition \(\widehat{\mathcal C}^{(b)}\) with the true
+partition around variable \(i\) is defined as
+\[
+A\!\left(\widehat{\mathcal C}^{(b)},\mathcal C_0\mid i\right)
+=
+\frac{1}{d-1}\sum_{j\in\mathcal V\setminus\{i\}}
+\left[
+\mathbf{1}\{j\in\widehat{\mathcal C}^{(b)}(i)\cap\mathcal C_0(i)\}
++\mathbf{1}\{j\notin\widehat{\mathcal C}^{(b)}(i)\cup\mathcal C_0(i)\}
+\right].
+\]
+The reported variable-level stability score is the bootstrap expectation of this
+conditional agreement,
+\[
+S_i
+=
+\mathbb E_*\!\left[
+A\!\left(\widehat{\mathcal C}^{(*)},\mathcal C_0\mid i\right)
+\right]
+\approx
+\frac{1}{B}\sum_{b=1}^{B}
+A\!\left(\widehat{\mathcal C}^{(b)},\mathcal C_0\mid i\right),
+\]
+where \(\mathbb E_*\) denotes expectation over the bootstrap resampling
+mechanism. Equivalently, if \(P_{ij}^{\mathrm{co}}\) is the bootstrap
+co-clustering probability for variables \(i\) and \(j\), then
+\[
+S_i=\frac{1}{d-1}\sum_{j\ne i}
+\left[
+\mathbf{1}\{S_{0i}=S_{0j}\}P_{ij}^{\mathrm{co}}
++\mathbf{1}\{S_{0i}\ne S_{0j}\}\{1-P_{ij}^{\mathrm{co}}\}
+\right].
+\]
+High \(S_i\) means that variable \(i\)'s bootstrap co-clustering pattern agrees
+with the true grouped-t structure.
+
+\section*{Bootstrap Distance Uncertainty}
+
+The key design choice is to retain the full bootstrap distance array
+\(D_{ij}^{(b)}\), not only a median distance matrix. The median is still the
+natural clustering input, but the distribution around that median carries
+diagnostic information. In this experiment, the IQR and standard error decrease
+with sample size, which confirms that the bootstrap object is measuring
+finite-sample uncertainty rather than only producing another deterministic
+distance.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lrrr}
+\toprule
+Truth role and sample size & Mean median distance & Mean IQR & Mean SE \\
+\midrule
+grouped, \(n=200\) & 0.176 & 0.212 & 0.0146 \\
+t-null, \(n=200\) & 0.175 & 0.212 & 0.0146 \\
+grouped, \(n=500\) & 0.157 & 0.179 & 0.0117 \\
+t-null, \(n=500\) & 0.153 & 0.178 & 0.0117 \\
+grouped, \(n=1000\) & 0.147 & 0.160 & 0.0102 \\
+t-null, \(n=1000\) & 0.143 & 0.162 & 0.0102 \\
+\bottomrule
+\end{tabular}
+\caption{Sample-size sensitivity of bootstrap pair-distance summaries, averaged over the five focus variants.}
+\label{tab:sample-size}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.72\textwidth]{figures/uncertainty_iqr_by_sample_size.png}
+\caption{Bootstrap IQR decreases from \(n=200\) to \(n=1000\), but it remains non-negligible even at the main sample size.}
+\label{fig:iqr-size}
+\end{figure}
+
+This table also gives an important warning. The average distance and IQR levels
+are similar for grouped-t and ordinary t-null rows. Therefore, distance magnitude
+alone is not enough to distinguish ordinary t-copula from grouped-t copula in
+this design. The bootstrap information is more useful when it is read as a
+stability and structure diagnostic: which pairs are uncertain, which cluster
+blocks are diffuse, which variables are unstable, and whether a selected
+multi-cluster structure is repeatable.
+
+\subsection*{Three Stability Layers}
+
+At the method level, oracle ARI and Knee-WCSS selected ARI remain modest. This
+means the bootstrap does not rescue Method 3 as a high-accuracy estimator. At the
+cluster level, co-clustering probabilities are informative because they show
+whether the inferred tree has true block structure or only diffuse grouping. For
+the grouped-t rows at \(n=1000\), true within-group co-clustering is usually
+around \(0.54\)--\(0.57\), while true between-group co-clustering is still around
+\(0.19\)--\(0.24\). The contrast is real, but it is not close to deterministic.
+
+At the variable level, the least stable variables are usually variables 7, 8, and
+9. This is visible across C01, C02, and V01, and it matches the fact that the
+last true group has three variables and is easiest to partially split or merge
+with neighboring tail-heaviness levels. This variable-level view is the main
+extra information that is lost if the bootstrap is collapsed immediately to one
+median distance matrix.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.76\textwidth]{figures/variable_stability_grouped_n1000.png}
+\caption{Grouped-t variable-level stability at \(n=1000\), averaged over scenarios and truth gaps. Lower values identify variables whose co-clustering relationships are least aligned with the true grouping.}
+\label{fig:variable-stability}
+\end{figure}
+
+\section*{Sigma and Sign Robustness}
+
+The main Sigma question is whether C01 is the overall best variant. The answer is
+conditional. C01 is clearly strongest in the alternating-sign AR(1) scenario, but
+it is not the universal winner across all negative or mixed-sign scenarios. C02
+is best by oracle ARI in \code{equicorr_neg_005} and
+\code{signed_factor_050}; V09a is best by oracle ARI in
+\code{equicorr_neg_010}; and V04 is best by Knee-WCSS selected ARI in two
+scenarios.
+
+\begin{table}[H]
+\centering
+\scriptsize
+\begin{tabular}{llrrrr}
+\toprule
+Scenario & Method & Oracle ARI & Knee ARI & \(K_{\mathrm{knee}}\) & Pr(between \(>\) within) \\
+\midrule
+\code{ar1_neg_075} & \code{C01_V07_V01} & 0.160 & 0.140 & 3.517 & 0.642 \\
+\code{ar1_neg_075} & \code{C02_V07_V04} & 0.017 & 0.023 & 3.833 & 0.341 \\
+\code{ar1_neg_075} & \code{V04} & 0.001 & 0.003 & 3.767 & 0.305 \\
+\code{ar1_neg_075} & \code{V09a} & -0.005 & 0.013 & 3.750 & 0.496 \\
+\code{ar1_neg_075} & \code{V01} & -0.124 & -0.110 & 3.550 & 0.321 \\
+\midrule
+\code{equicorr_neg_005} & \code{C02_V07_V04} & 0.017 & 0.014 & 3.750 & 0.302 \\
+\code{equicorr_neg_005} & \code{V04} & 0.015 & 0.008 & 3.650 & 0.312 \\
+\code{equicorr_neg_005} & \code{V09a} & 0.003 & 0.009 & 3.517 & 0.496 \\
+\code{equicorr_neg_005} & \code{C01_V07_V01} & 0.002 & 0.003 & 3.650 & 0.506 \\
+\code{equicorr_neg_005} & \code{V01} & -0.002 & 0.020 & 3.650 & 0.497 \\
+\midrule
+\code{equicorr_neg_010} & \code{V09a} & 0.022 & 0.014 & 3.567 & 0.513 \\
+\code{equicorr_neg_010} & \code{V01} & 0.018 & 0.004 & 3.683 & 0.511 \\
+\code{equicorr_neg_010} & \code{V04} & 0.016 & 0.036 & 3.567 & 0.298 \\
+\code{equicorr_neg_010} & \code{C01_V07_V01} & -0.014 & 0.012 & 3.500 & 0.502 \\
+\code{equicorr_neg_010} & \code{C02_V07_V04} & -0.015 & -0.016 & 3.767 & 0.312 \\
+\midrule
+\code{signed_factor_050} & \code{C02_V07_V04} & 0.052 & 0.040 & 3.567 & 0.343 \\
+\code{signed_factor_050} & \code{V04} & 0.036 & 0.046 & 3.717 & 0.348 \\
+\code{signed_factor_050} & \code{V09a} & 0.008 & 0.020 & 3.750 & 0.526 \\
+\code{signed_factor_050} & \code{C01_V07_V01} & -0.015 & -0.006 & 3.483 & 0.526 \\
+\code{signed_factor_050} & \code{V01} & -0.077 & -0.079 & 3.483 & 0.446 \\
+\bottomrule
+\end{tabular}
+\caption{Grouped-t Sigma/sign robustness at \(n=1000\), averaged over the three grouped-t gap cases.}
+\label{tab:sigma-method}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/sigma_method_ari_n1000.png}
+\caption{Oracle ARI and Knee-WCSS selected ARI by Sigma scenario and method. C01 dominates the alternating-sign AR(1) case, but the best method changes by scenario and metric.}
+\label{fig:sigma-ari}
+\end{figure}
+
+The conclusion is therefore not ``C01 is best''. A safer conclusion is that the
+correlation-aware family is necessary for the main sign-stress question, but the
+best scale/shrinkage combination depends on the Sigma geometry. C01 is the most
+convincing choice under \code{ar1_neg_075}. C02 is more convincing under
+\code{signed_factor_050}. The weak negative equicorrelation scenarios are close
+to no-signal cases, so small ranking differences there should not drive the
+method choice.
+
+One requested metric, mean ARI over all candidate \(K\), is not retained in the
+current uncertainty-v2 production summaries. The report therefore uses oracle ARI
+and Knee-WCSS selected ARI as the comparable available metrics. Exact
+mean-over-\(K\) ARI should be added to the next Layer-1 summary output before
+making a final variant-selection claim.
+
+\section*{Ordinary t-Copula Null Signatures}
+
+The ordinary t-copula rows have \(K_{\mathrm{true}}=1\), so there are no true
+between-group pairs. This means separation metrics such as
+Pr(between \(>\) within) are undefined for the null rows. The relevant question
+is instead whether AR or bootstrapped AR produces a clearly different signature
+from grouped-t cases: weaker multi-cluster stability, less coherent block
+structure, and no exchangeability-score evidence for stable grouped structure.
+
+The current evidence is mixed. The t-null cases do not produce meaningful ARI
+against a multi-group truth, but Knee-WCSS still selects about three to four
+clusters on average. This is a direct warning that selected \(K>1\) is not
+enough to diagnose grouped-t structure. The same warning appears in the BIC
+confirmation layer, where ordinary t-copula rows are often reduced to about two
+groups rather than one.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lrrrr}
+\toprule
+Truth role and method & Mean \(K_{\mathrm{knee}}\) & Within mean & Oracle ARI & Knee ARI \\
+\midrule
+grouped, \code{C01_V07_V01} & 3.538 & 0.050 & 0.033 & 0.037 \\
+t-null, \code{C01_V07_V01} & 3.625 & 0.052 & 1.000 & 0.000 \\
+grouped, \code{C02_V07_V04} & 3.729 & 0.017 & 0.018 & 0.015 \\
+t-null, \code{C02_V07_V04} & 3.669 & 0.018 & 1.000 & 0.019 \\
+grouped, \code{V01} & 3.592 & 0.054 & -0.046 & -0.041 \\
+t-null, \code{V01} & 3.494 & 0.048 & 1.000 & 0.000 \\
+grouped, \code{V04} & 3.675 & 0.020 & 0.017 & 0.023 \\
+t-null, \code{V04} & 3.769 & 0.017 & 1.000 & 0.019 \\
+grouped, \code{V09a} & 3.646 & 0.596 & 0.007 & 0.014 \\
+t-null, \code{V09a} & 3.656 & 0.581 & 1.000 & 0.006 \\
+\bottomrule
+\end{tabular}
+\caption{Grouped-t and ordinary t-copula signature summaries at \(n=1000\), averaged over scenarios and grouped gaps or t-null cases. For t-null rows, oracle ARI is trivially 1 at \(K=1\) and does not indicate grouped recovery.}
+\label{tab:t-null}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.72\textwidth]{figures/tnull_vs_grouped_knee_k_n1000.png}
+\caption{Knee-WCSS selects multiple clusters for both grouped-t and ordinary t-copula cases. Selected \(K\) is therefore not a sufficient t-vs-grouped-t diagnostic.}
+\label{fig:t-null-k}
+\end{figure}
+
+V09a is included in the loop, and its current behavior is instructive. Its
+distance level is large because of the exchangeability-score scale, but the
+ordinary t-null and grouped-t averages remain close. This does not support using
+V09a distance magnitude alone as a clean t-vs-grouped-t classifier. The useful
+role of V09a is as a supporting diagnostic to be read together with co-clustering
+structure and selected-K stability, not as a standalone null test.
+
+\section*{BIC and Knee-WCSS Confirmation}
+
+BIC and selected-structure \(\nu\) estimation are downstream confirmation
+layers. They were run only for a reduced confirmation set: \(n=1000\),
+\code{ar1_neg_075}, \code{signed_factor_050}, and \code{equicorr_030}, with
+V01, V07, C01, and C02 in the negative/mixed rows and only V01/V07 for the
+positive baseline. V04 and V09a are not available in this confirmation layer.
+
+The first confirmation question is whether Knee-WCSS and BIC give a useful range
+of \(K\) candidates. They do give a range, but not a precise answer. For grouped-t
+rows, Knee-WCSS usually centers around \(K\approx3.4\)--\(4.1\), while BIC
+often centers around \(K\approx4.2\)--\(4.8\). The selected ranges are broad,
+typically covering \(K=2\) to \(K=6\). For t-null rows, Knee-WCSS still selects
+roughly \(K=3.3\)--\(3.9\), and BIC usually selects about \(K=2\). This again
+shows that a selected multi-cluster solution is not enough to reject the ordinary
+t-copula null.
+
+\begin{table}[H]
+\centering
+\scriptsize
+\begin{tabular}{lllrrrr}
+\toprule
+Scenario & Role & Method & \(K_{\mathrm{knee}}\) & \(K_{\mathrm{BIC}}\) & \(K\)-err knee & \(K\)-err BIC \\
+\midrule
+\code{ar1_neg_075} & grouped & \code{C01_V07_V01} & 3.600 & 4.650 & 0.900 & 1.150 \\
+\code{ar1_neg_075} & grouped & \code{C02_V07_V04} & 4.100 & 4.450 & 0.800 & 1.250 \\
+\code{ar1_neg_075} & grouped & \code{V01} & 3.700 & 4.750 & 1.000 & 1.350 \\
+\code{ar1_neg_075} & t-null & \code{C01_V07_V01} & 3.675 & 2.025 & 2.675 & 1.025 \\
+\code{ar1_neg_075} & t-null & \code{C02_V07_V04} & 3.775 & 2.075 & 2.775 & 1.075 \\
+\code{ar1_neg_075} & t-null & \code{V01} & 3.350 & 2.000 & 2.350 & 1.000 \\
+\midrule
+\code{equicorr_030} & grouped & \code{V01} & 3.500 & 4.950 & 1.000 & 1.150 \\
+\code{equicorr_030} & grouped & \code{V07} & 3.550 & 4.500 & 0.850 & 1.000 \\
+\code{equicorr_030} & t-null & \code{V01} & 3.600 & 2.000 & 2.600 & 1.000 \\
+\code{equicorr_030} & t-null & \code{V07} & 3.800 & 2.000 & 2.800 & 1.000 \\
+\midrule
+\code{signed_factor_050} & grouped & \code{C01_V07_V01} & 3.450 & 4.200 & 0.950 & 1.200 \\
+\code{signed_factor_050} & grouped & \code{C02_V07_V04} & 3.350 & 3.750 & 0.950 & 0.950 \\
+\code{signed_factor_050} & grouped & \code{V01} & 3.350 & 4.300 & 0.850 & 1.000 \\
+\code{signed_factor_050} & t-null & \code{C01_V07_V01} & 3.775 & 2.000 & 2.775 & 1.000 \\
+\code{signed_factor_050} & t-null & \code{C02_V07_V04} & 3.875 & 2.025 & 2.875 & 1.025 \\
+\code{signed_factor_050} & t-null & \code{V01} & 3.525 & 2.025 & 2.525 & 1.025 \\
+\bottomrule
+\end{tabular}
+\caption{Reduced BIC/Knee confirmation. \(K\)-error is computed against \(K_0=4\) for grouped-t rows and \(K_0=1\) for t-null rows.}
+\label{tab:bic-k}
+\end{table}
+
+The selected-structure \(\nu\) queue gives lower MAE for BIC-selected structures
+than for Knee-WCSS structures, but this is a confirmation result, not a primary
+tree-layer result. In the reduced confirmation set, BIC-selected MAE is about
+2.86--2.98 for V01/C01/C02, while Knee-WCSS-selected MAE is about 3.51--3.64.
+The missing V04 and V09a confirmation rows should be treated as an explicit
+scope limitation, not as evidence against those variants.
+
+\section*{Discussion}
+
+The central result is about bootstrap utility. The full bootstrap distance object
+contains information that is not visible from the median distance matrix alone:
+sample-size uncertainty, unstable pairs, diffuse cluster blocks, and unstable
+variables. These diagnostics are useful for deciding whether Method 3 has enough
+signal to justify expensive grouped-t fitting.
+
+The second result is about negative and mixed-sign robustness. The combined
+correlation-aware variants are useful, but not because one of them wins
+everywhere. C01 is strongest under alternating-sign AR(1). C02 is stronger in
+the signed-factor scenario and in some confirmation summaries. V04 remains a
+useful shrinkage baseline. V09a is informative as an exchangeability diagnostic,
+but its scale does not by itself separate ordinary t-copula from grouped-t cases.
+
+The ordinary t-copula cases are the strongest warning against overclaiming.
+Bootstrapped AR can still produce apparent multi-cluster structure under a null
+single-\(\nu\) copula. Therefore, a practical diagnostic should not be based on
+selected \(K\) alone. It should require coherent co-clustering structure, stable
+cluster blocks, and evidence that the ordinary t-null cases behave differently
+from grouped-t candidates under the same Sigma geometry.
+
+\section*{Critical Remarks}
+
+\begin{itemize}
+  \item Stability is not correctness. A wrong grouping can be stable, especially
+  when correlation geometry dominates the AR signal.
+  \item The exact mean-over-\(K\) ARI used in the previous exploratory report is
+  not retained in current uncertainty-v2 production summaries. It should be
+  added before making a final C01-versus-C02 selection claim.
+  \item The positive \code{equicorr_030} baseline is available in the reduced
+  BIC confirmation layer, but not as a fully comparable five-method Layer-1
+  uncertainty-v2 baseline.
+  \item The BIC/nu confirmation layer is intentionally reduced. It does not
+  include \code{equicorr_neg_005}, \code{equicorr_neg_010}, \(n=500\),
+  \(n=200\), V04, or V09a.
+  \item The \(n=500\) and \(n=200\) analyses are deterministic subsamples from
+  stored \(U_{1000}\), not independent simulations.
+\end{itemize}
+
+\section*{Next Steps}
+
+The next report iteration should add exact mean-over-\(K\) ARI to Layer-1
+uncertainty summaries, rerun or merge a comparable positive baseline for the five
+focus methods, and run the reduced BIC/nu confirmation loop for V04 and V09a if
+their t-null and exchangeability behavior remains central to the argument. A
+small variable-level plot or table should be kept in the thesis version because
+it makes the bootstrap utility argument more concrete than a method-level ARI
+table alone.
+
+\section*{Artifact Map}
+
+\begin{longtable}{p{0.42\linewidth}p{0.48\linewidth}}
+\toprule
+Artifact & Use \\
+\midrule
+\pathcode{../results/bootstrap_uncertainty_v2/production/truth_signature_summary.csv} & Main Layer-1 grouped and t-null summaries. \\
+\pathcode{../results/bootstrap_uncertainty_v2/production/pair_distance_uncertainty.csv} & Bootstrap median, IQR, and SE summaries. \\
+\pathcode{../results/bootstrap_uncertainty_v2/production/coclustering_stability.csv} & Cluster-level and variable-level stability summaries. \\
+\pathcode{../results/bootstrap_uncertainty_v2/production/sigma_diagnostics.csv} & Sigma validity and sign diagnostics. \\
+\pathcode{generated/distance_sensitivity_by_role.csv} & Table~\ref{tab:sample-size}. \\
+\pathcode{generated/sigma_method_grouped_n1000.csv} & Table~\ref{tab:sigma-method}. \\
+\pathcode{generated/variable_stability_n1000.csv} & Figure~\ref{fig:variable-stability}. \\
+\pathcode{generated/bic_k_confirmation_summary.csv} & Table~\ref{tab:bic-k}. \\
+\pathcode{figures/uncertainty_iqr_by_sample_size.png} & Figure~\ref{fig:iqr-size}. \\
+\pathcode{figures/sigma_method_ari_n1000.png} & Figure~\ref{fig:sigma-ari}. \\
+\pathcode{figures/tnull_vs_grouped_knee_k_n1000.png} & Figure~\ref{fig:t-null-k}. \\
+\pathcode{figures/variable_stability_grouped_n1000.png} & Figure~\ref{fig:variable-stability}. \\
+\bottomrule
+\end{longtable}
+
+\end{document}

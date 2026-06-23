@@ -1,0 +1,392 @@
+\documentclass{../../tudelft-report}
+
+\graphicspath{{../../}}
+
+\begin{document}
+\mainmatter
+
+\chapter*{Exploratory Results for AR}
+\addcontentsline{toc}{chapter}{Exploratory Results for AR\_Codex V2}
+\label{ch:ar-codex-v2-exploratory}
+
+This exploratory report shows that the asymmetry-ratio signal is informative but not yet strong enough to serve as a standalone grouping estimator. The strong suit is it is interpretable, computationally cheap. 
+
+The most useful finding is that different variants succeed for different reasons: V01 gives the best oracle tree recovery, V04 is more stable across uncertain K, V07 is strongest in the bootstrap-uncertainty diagnostic, and V09a gives useful re-estimated $\nu$ behavior despite weaker tree recovery. 
+Therefore, Method 3 is best viewed as a complementary or hybrid method, with a natural next step being a combined V07+V01 or V07+V04 distance.
+
+
+
+
+
+
+\section*{Experiment Setting}
+
+The primary evidence comes from the fixed-Sigma Tier A experiment. Each replicate simulates a grouped-t copula with \(d=9\) variables and the true degrees-of-freedom vector
+\[
+(2,2,5,5,8,8,15,15,15),
+\]
+which corresponds to \(K_0=4\) true groups. The sample size is \(N=1000\). The asymmetry-ratio dissimilarities are computed with \(B=100\) bootstrap samples, and each reported method is evaluated over 20 simulation replicates.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{ll}
+\toprule
+Component & Value \\
+\midrule
+Primary experiment & fixed-Sigma, $\rho = 0.8$ \\
+Replicates & 20 \\
+True degrees of freedom & \((2,2,5,5,8,8,15,15,15)\) \\
+Sample size & \(N=1000\) \\
+Bootstrap samples & \(B=100\) \\
+K-selection rules & Knee-WCSS and BIC \\
+Main candidates in this report & \(\textbf{V01}\), \(\textbf{V03}\), \(\textbf{V04}\), \(\textbf{V07}\), \(\textbf{V09a}\) \\
+Benchmark & \(\textbf{V02}\) \\
+\bottomrule
+\end{tabular}
+\caption{Fixed-Sigma Tier A experimental setting for the V2 exploratory analysis.}
+\label{tab:ar-v2-setting}
+\end{table}
+
+\section*{Method Variants}
+
+Each variant constructs a pairwise dissimilarity matrix and then applies complete-linkage hierarchical clustering. They differ only in how the pairwise asymmetry-ratio information is transformed before clustering. For bootstrap replicate \(b\), let
+\[
+\zeta_{ij}^{(b)}=\frac{A_{ij}^{(b)}+a}{B_{ij}^{(b)}+a},
+\qquad
+\ell_{ij}^{(b)}=\log\zeta_{ij}^{(b)},
+\qquad
+s_{ij}^{(b)}
+=\left\{\frac{1}{A_{ij}^{(b)}+a}+\frac{1}{B_{ij}^{(b)}+a}\right\}^{1/2},
+\]
+with \(a=0.5\). \(A_{ij}, B_{ij}\) are the same directional tail-count definitions as in Chapter 2. The candidate cuts are \(\mathcal K=\{2,\ldots,7\}\). For \(\textbf{V07}\), \(R_{ij}^{(b)}\) denotes the bootstrap-specific tail region:
+\[
+R_{ij}^{(b)}
+=
+\begin{cases}
+\mathrm{nwse}, & \hat\rho_{ij}^{(b)}<0,\\
+\mathrm{folded}, & \hat\rho_{ij}^{(b)}\ge 0,
+\end{cases}
+\]
+where \(\hat\rho_{ij}^{(b)}=\sin\{\pi\hat\tau_{ij}^{(b)}/2\}\) is obtained from bootstrap Kendall correlation. Thus \(\textbf{V07}\) changes the counting region before applying the log-ratio distance.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\begin{tabularx}{\textwidth}{llXX}
+\toprule
+ID & Short name & Definition of \(d_{ij}^{(b)}\) & Keywords \\
+\midrule
+\(\textbf{V01}\) & Reciprocal-balanced ratio &
+\(\displaystyle |A_{ij}^{(b)}-B_{ij}^{(b)}|/\max\{A_{ij}^{(b)}+B_{ij}^{(b)},\varepsilon\}\) &
+bounded imbalance; fast \\
+\(\textbf{V02}\) & Absolute-deviation \textbf{benchmark} &
+\(\displaystyle |\zeta_{ij}^{(b)}-1|\) &
+\textbf{benchmark}; absolute deviation \\
+\(\textbf{V03}\) & Smoothed log-ratio &
+\(\displaystyle |\ell_{ij}^{(b)}|\) &
+log scale; pseudo-count \\
+\(\textbf{V04}\) & Variance-adjusted log-ratio &
+\(\displaystyle \max\{0,|\ell_{ij}^{(b)}|-s_{ij}^{(b)}\}\) &
+noise adjustment; shrinkage \\
+\(\textbf{V07}\) & Correlation-aware region choice &
+\(\displaystyle |\ell_{ij}^{(b),R_{ij}^{(b)}}|\) &
+tail-region selection; slower \\
+\(\textbf{V09a}\) & Exchangeability score &
+\(\displaystyle 1-\exp\{-(\ell_{ij}^{(b)}/s_{ij}^{(b)})^2\}\) &
+exchangeability evidence \\
+\bottomrule
+\end{tabularx}
+\caption{V2 asymmetry-ratio variants considered in this report.}
+\label{tab:ar-v2-variants}
+\end{table}
+
+The reported distance matrix for variant \(m\) is the bootstrap median
+\[
+D_{ij,m}=\operatorname{median}_{1\le b\le B}d_{ij,m}^{(b)},\qquad B=100.
+\]
+Thus the bootstrap is aggregated at the pairwise-distance level before hierarchical clustering. The fixed-Sigma experiment then cuts each tree either at the oracle value \(K_0=4\), at the Knee-WCSS selected value, or at the BIC selected value.
+
+
+\section*{Metric Definitions}
+
+The following metrics are used because the group-selection problem has separate layers: recovering the tree, selecting \(K\), and estimating grouped degrees of freedom after a grouping is selected. Unless otherwise stated, reported values are means or frequencies over \(R=20\) outer simulation replicates.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\begin{tabularx}{\textwidth}{llX}
+\toprule
+Layer & Metric & Mathematical definition and role \\
+\midrule
+Tree quality & Oracle ARI &
+\(\operatorname{ARI}(S_{m,K_0},S_0)\). Primary tree metric; \(K_0=4\) is known only for evaluation. \\
+Tree quality & Mean ARI over \(K\) &
+\(|\mathcal K|^{-1}\sum_{K\in\mathcal K}\operatorname{ARI}(S_{m,K},S_0)\). Whole-tree usefulness when \(K\) is uncertain. \\
+Tree quality & Best ARI over \(K\) &
+\(\max_{K\in\mathcal K}\operatorname{ARI}(S_{m,K},S_0)\). Optimistic diagnostic of whether useful structure occurs at any cut. \\
+Stability & Mean rank of mean ARI &
+Mean replicate-wise rank induced by mean ARI over \(K\). Lower is better. \\
+Stability & Top-1 rank frequency &
+\(R^{-1}\sum_r\mathbf 1\{m\hbox{ ranks first in replicate }r\}\). Frequency of being the best tree by mean ARI. \\
+K selection & Selected ARI and \(K\)-error &
+\(\operatorname{ARI}(S_{m,\hat K},S_0)\) and \(|\hat K-K_0|\), for \(\hat K\) selected by Knee-WCSS or BIC. \\
+Re-estimated \(\nu\) & \(\hat\nu^\star\), MAE, RMSE &
+\(\hat\nu^\star\) is fitted after selecting \(S^\star=S_{m,\hat K}\);
+\(\operatorname{MAE}=d^{-1}\sum_i|\hat\nu_i^\star-\nu_i|\),
+\(\operatorname{RMSE}=\{d^{-1}\sum_i(\hat\nu_i^\star-\nu_i)^2\}^{1/2}\). \\
+Practical cost & Runtime &
+Mean seconds for distance construction or K selection, as stated in each table. Represent the computational cost.\\
+Other included & FM &
+Mean Fowlkes-Mallows index over candidate cuts in Table~\ref{tab:ar-v2-tree-results}. \\
+\bottomrule
+\end{tabularx}
+\caption{Evaluation metrics used for the exploratory V2 results.}
+\label{tab:ar-v2-metrics}
+\end{table}
+
+\section*{Tree Recovery Results}
+
+Table \ref{tab:ar-v2-tree-results} reports tree-quality metrics before a data-driven value of \(K\) is selected. The main metric is oracle ARI, because it evaluates the distance statistic and the resulting hierarchical tree without mixing in K-selection error.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lrrrrrr}
+\toprule
+Method & Oracle ARI & Median & Best ARI & Mean ARI & FM & Layer sec. \\
+\midrule
+\(\textbf{V01}\) & 0.260 & 0.200 & 0.338 & 0.174 & 0.333 & 0.138 \\
+\(\textbf{V04}\) & 0.206 & 0.178 & 0.333 & 0.191 & 0.354 & 0.132 \\
+\(\textbf{V03}\) & 0.178 & 0.188 & 0.301 & 0.145 & 0.306 & 0.131 \\
+\(\textbf{V07}\) & 0.175 & 0.166 & 0.298 & 0.147 & 0.309 & 9.843 \\
+\(\textbf{V09a}\) & 0.137 & 0.118 & 0.281 & 0.122 & 0.287 & 0.130 \\
+\(\textbf{V02}\) & 0.132 & 0.137 & 0.241 & 0.092 & 0.257 & 0.131 \\
+\bottomrule
+\end{tabular}
+\caption{Fixed-Sigma Tier A tree-recovery results. FM denotes the mean Fowlkes-Mallows index over candidate cuts.}
+\label{tab:ar-v2-tree-results}
+\end{table}
+
+\(\textbf{V01}\) gives the highest mean oracle ARI, so it is the strongest variant when the question is whether the tree recovers the true grouping at \(K_0=4\). \(\textbf{V04}\) gives the highest mean ARI over \(K\), which means it is the most stable tree when the cut level is uncertain. \(\textbf{V03}\) and \(\textbf{V07}\) are close in oracle ARI, but \(\textbf{V07}\) is much slower at the distance-layer stage. \(\textbf{V09a}\) produces useful re-estimated \(\nu\)-estimation behavior, but its tree-recovery result is weaker.
+
+The absolute level of tree recovery is still not satisfactory. The best oracle ARI, obtained by \(\textbf{V01}\), is only \(0.260\). This is a real improvement over the \(\textbf{V02}\) benchmark value \(0.132\), but the improvement is not large enough to treat the recovered tree as a reliable estimator of the true grouping.
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}{0.49\textwidth}
+\centering
+\includegraphics[width=\textwidth]{figures/chapter4-group-selection/ar-codex-v2-oracle-ari-fixed-sigma.png}
+\caption{Oracle ARI at \(K_0=4\).}
+\end{subfigure}
+\hfill
+\begin{subfigure}{0.49\textwidth}
+\centering
+\includegraphics[width=\textwidth]{figures/chapter4-group-selection/ar-codex-v2-ari-over-k-heatmap.png}
+\caption{ARI across candidate cuts.}
+\end{subfigure}
+\caption{Tree-recovery diagnostics for the fixed-Sigma V2 experiment. \(\textbf{V01}\) is strongest at the true cut, while \(\textbf{V04}\) is more stable across candidate values of \(K\).}
+\label{fig:ar-v2-tree-diagnostics}
+\end{figure}
+
+\section*{K Selection and Re-Estimated \(\nu\) Error}
+
+The grouping used in practice depends on a K-selection rule. Two selection rules were compared. Knee-WCSS is essentially free after the tree has been constructed. BIC is more expensive because it requires fitting candidate grouped-t models, but it can improve selected-structure quality and re-estimated \(\nu\) estimates.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{llrrrrr}
+\toprule
+Method & Rule & \(K\)-error & Correct \(K\) & Selected ARI & \(\nu\) MAE & Runtime sec. \\
+\midrule
+\(\textbf{V01}\) & BIC & 1.05 & 0.20 & 0.249 & 2.817 & 189.4 \\
+\(\textbf{V01}\) & Knee-WCSS & 0.95 & 0.30 & 0.216 & 3.101 & 0.0 \\
+\(\textbf{V02}\) & BIC & 1.40 & 0.35 & 0.140 & 2.906 & 187.9 \\
+\(\textbf{V02}\) & Knee-WCSS & 1.10 & 0.10 & 0.072 & 3.335 & 0.0 \\
+\(\textbf{V03}\) & BIC & 1.30 & 0.15 & 0.240 & 2.748 & 185.7 \\
+\(\textbf{V03}\) & Knee-WCSS & 0.85 & 0.40 & 0.134 & 3.126 & 0.0 \\
+\(\textbf{V04}\) & BIC & 1.10 & 0.35 & 0.243 & 3.021 & 189.6 \\
+\(\textbf{V04}\) & Knee-WCSS & 0.75 & 0.45 & 0.206 & 3.419 & 0.0 \\
+\(\textbf{V07}\) & BIC & 1.65 & 0.15 & 0.210 & 2.790 & 190.6 \\
+\(\textbf{V07}\) & Knee-WCSS & 0.90 & 0.35 & 0.158 & 2.886 & 0.0 \\
+\(\textbf{V09a}\) & BIC & 1.50 & 0.25 & 0.207 & 2.761 & 191.5 \\
+\(\textbf{V09a}\) & Knee-WCSS & 1.05 & 0.20 & 0.180 & 3.195 & 0.0 \\
+\bottomrule
+\end{tabular}
+\caption{Selected-grouping performance and re-estimated \(\nu\)-estimation error. Runtime is the mean K-selection runtime; it excludes the later grouped-\(\nu\) refit.}
+\label{tab:ar-v2-selection-results}
+\end{table}
+
+The best BIC-selected \(\nu\) MAE is obtained by \(\textbf{V03}\), with mean MAE \(2.748\). \(\textbf{V09a}\) is close, with mean MAE \(2.761\), and \(\textbf{V07}\) follows with \(2.790\). However, this does not mean these methods recover the tree best: \(\textbf{V01}\) has the best oracle ARI, \(0.260\), while \(\textbf{V03}\) and \(\textbf{V09a}\) have better BIC-selected re-estimated \(\nu\) MAE. Conversely, \(\textbf{V04}\) has the best mean ARI over \(K\), \(0.191\), but weaker BIC-selected MAE, \(3.021\). This is the main empirical contradiction: tree quality and re-estimated \(\nu\) accuracy are related but not identical targets.
+
+The replicate-level structures show why this can occur. In replicate 10, with
+\[
+S_0=(1,1,2,2,3,3,4,4,4),
+\]
+\(\textbf{V01}\) has oracle ARI \(0.475\). Nevertheless, BIC selects \(K=2\) and
+\[
+S^\star_{\mathrm{BIC}}=(1,1,1,2,1,1,1,1,1),
+\qquad
+\hat\nu^\star=(6.081,7.744),
+\]
+which gives MAE \(4.731\). The oracle tree contains some useful split information, but the BIC-selected structure collapses several low-, middle-, and high-\(\nu\) variables together. By contrast, in replicate 17, \(\textbf{V09a}\) has oracle ARI \(-0.031\), but BIC selects \(K=3\) and
+\[
+S^\star_{\mathrm{BIC}}=(1,1,2,1,3,2,2,3,3),
+\qquad
+\hat\nu^\star=(3.040,7.909,14.493),
+\]
+with MAE \(2.404\). This partition is not close to the true four-group labeling in ARI, but its fitted groups approximate low, middle, and high tail-heaviness levels. Hence re-estimated \(\nu\) accuracy can favor a coarser or differently biased grouping than the oracle tree criterion.
+
+Across the six highlighted fixed-Sigma variants, BIC improves the mean selected ARI from \(0.161\) to \(0.215\) and improves the mean \(\nu\) MAE from \(3.177\) to \(2.841\). At the same time, BIC increases the mean \(K\)-error from \(0.933\) to \(1.333\) and adds about \(189\) seconds of K-selection runtime per method-replicate.
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}{0.49\textwidth}
+\centering
+\includegraphics[width=\textwidth]{figures/chapter4-group-selection/ar-codex-v2-k-selection-ari.png}
+\caption{Selected ARI.}
+\end{subfigure}
+\hfill
+\begin{subfigure}{0.49\textwidth}
+\centering
+\includegraphics[width=\textwidth]{figures/chapter4-group-selection/ar-codex-v2-k-selection-mae.png}
+\caption{Re-estimated \(\nu\) MAE.}
+\end{subfigure}
+\caption{Effect of K-selection rule on selected-grouping quality and re-estimated \(\nu\)-estimation error.}
+\label{fig:ar-v2-selection-diagnostics}
+\end{figure}
+
+Figure~\ref{fig:ar-v2-selection-diagnostics} summarizes the same separation graphically. BIC tends to move selected ARI upward and re-estimated \(\nu\) MAE downward, but the ranking by \(\nu\)-accuracy is not the same as the ranking by oracle tree quality.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.78\textwidth]{figures/chapter4-group-selection/ar-codex-v2-runtime-pareto.png}
+\caption{Runtime and quality trade-off for fixed-Sigma V2 K selection. BIC improves some accuracy metrics but dominates the computational cost.}
+\label{fig:ar-v2-runtime-pareto}
+\end{figure}
+
+For a computationally cheap version of Method 3, the Knee-WCSS results should be argued prominently: Knee-WCSS is moderately good, has smaller mean \(K\)-error, and adds essentially no K-selection runtime after the tree has been built. BIC should instead be presented as an expensive validation or upper-quality option, useful when one can afford grouped-t refits for all candidate cuts.
+
+\section*{Uncertainty Robustness Check}
+
+The complementary uncertainty experiment stores the full bootstrap distance arrays rather than only the median distance. It uses four positive-correlation matrix designs:
+\[
+\Sigma_{ij}^{\mathrm{eq},0.30}=
+\begin{cases}
+1, & i=j,\\
+0.30, & i\ne j,
+\end{cases}
+\qquad
+\Sigma_{ij}^{\mathrm{eq},0.85}=
+\begin{cases}
+1, & i=j,\\
+0.85, & i\ne j,
+\end{cases}
+\]
+\[
+\Sigma_{ij}^{\mathrm{AR1}}=0.75^{|i-j|},
+\qquad
+\Sigma_{ij}^{\mathrm{block}}=
+\begin{cases}
+1, & i=j,\\
+0.75, & S_{0i}=S_{0j},\ i\ne j,\\
+0.25, & S_{0i}\ne S_{0j}.
+\end{cases}
+\]
+These correspond to \(\texttt{equicorr\_030}\), \(\texttt{equicorr\_085}\), \(\texttt{ar1\_075}\), and \(\texttt{block\_075\_025}\). The three true degrees-of-freedom designs are
+\[
+(4,4,5,5,6,6,8,8,8),\quad
+(2,2,4,4,7,7,12,12,12),\quad
+(2,2,5,5,10,10,25,25,25).
+\]
+In all cases \(d=9\), \(K_0=4\), \(N=1000\), \(B=100\), and \(R=20\). The variants are \(\textbf{V01}\), \(\textbf{V03}\), \(\textbf{V04}\), \(\textbf{V07}\), and \(\textbf{V09a}\). The experiment is an oracle-\(K_0\) bootstrap diagnostic: for each bootstrap distance matrix \(D_m^{(b)}\), the corresponding tree is cut at \(K_0=4\). It does not run BIC and does not re-estimate \(\nu\).
+
+For this section, let
+\[
+\Delta_m^{(b)}
+=\frac{1}{|G_B|}\sum_{(i,j)\in G_B}D_{ij,m}^{(b)}
+-\frac{1}{|G_W|}\sum_{(i,j)\in G_W}D_{ij,m}^{(b)},
+\]
+where \(G_W\) and \(G_B\) are the true within- and between-group pair sets. Also let
+\[
+p_m=\Pr\{D_{uv,m}^{(b)}>D_{ij,m}^{(b)}:(u,v)\in G_B,\ (i,j)\in G_W\},
+\]
+estimated by the matched bootstrap pair comparisons.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lrrrrr}
+\toprule
+Method & \(p_m\) & \(\Delta_m\) & Oracle ARI & Mean rank & Top-1 freq. \\
+\midrule
+\(\textbf{V07}\) & 0.572 & 0.025 & 0.067 & 2.548 & 0.270 \\
+\(\textbf{V04}\) & 0.424 & 0.012 & 0.063 & 3.327 & 0.071 \\
+\(\textbf{V01}\) & 0.562 & 0.009 & 0.056 & 3.575 & 0.106 \\
+\(\textbf{V03}\) & 0.561 & 0.018 & 0.056 & 2.810 & 0.029 \\
+\(\textbf{V09a}\) & 0.543 & 0.045 & 0.045 & 2.740 & 0.523 \\
+\bottomrule
+\end{tabular}
+\caption{Bootstrap-uncertainty robustness summary, averaged over four \(\Sigma\) designs and three \(\nu\)-gap designs. Mean rank and top-1 frequency rank variants by bootstrap separation \(\Delta_m^{(b)}\).}
+\label{tab:ar-v2-bootstrap-uncertainty}
+\end{table}
+
+\(\textbf{V07}\) is the strongest overall bootstrap-stability candidate by probability separation, mean rank, and oracle-\(K_0\) bootstrap ARI. Its oracle ARI increases with the true gap size, from \(0.026\) under the small-gap design to \(0.080\) under the medium-gap design and \(0.096\) under the large-gap design. The strongest single cell is \(\texttt{equicorr\_085}\) with the large gap, where \(\textbf{V07}\) has oracle ARI \(0.219\), \(p_m=0.704\), and \(\Delta_m=0.076\).
+
+\(\textbf{V09a}\) has the largest raw mean separation, \(\Delta_m=0.045\), and the highest top-1 frequency, \(0.523\). However, this separation does not translate into the best clustering: its mean oracle ARI is \(0.045\), below \(\textbf{V07}\), \(\textbf{V04}\), \(\textbf{V01}\), and \(\textbf{V03}\). Co-clustering probabilities are also not close to deterministic. Averaged over variants, true within-pair co-clustering is only about \(0.24\)--\(0.27\), while true between-pair co-clustering is about \(0.19\)--\(0.20\).
+
+The \textbf{\(\nu\)-gap effect} is monotone in the expected direction. Averaged over variants and \(\Sigma\) designs, the oracle ARI is \(0.025\) for the small-gap vector, \(0.067\) for the medium-gap vector, and \(0.081\) for the large-gap vector; \(p_m\) moves from \(0.496\) to \(0.545\) and then \(0.556\). This supports the interpretation that the asymmetry-ratio signal is mainly detecting sufficiently separated tail-heaviness levels. The \textbf{\(\Sigma\) design} also matters strongly. The high equicorrelation design \(\texttt{equicorr\_085}\) is the easiest case, with mean oracle ARI \(0.130\) and \(p_m=0.610\), whereas \(\texttt{equicorr\_030}\) is close to no-signal, with mean oracle ARI \(0.010\) and \(p_m=0.481\). The AR(1) and block designs are intermediate, with mean oracle ARI \(0.043\) and \(0.047\), respectively. Common dependence makes the tail-count imbalance more detectable in these simulations, while weak equicorrelation leaves the pairwise asymmetry estimates too noisy for stable clustering. it is not a proof about all grouped-t copula designs.
+
+Thus the uncertainty experiment confirms a real but moderate separation signal, not a sharply stable recovered grouping. The performance remains unsatisfying in absolute terms: even the best overall mean oracle ARI in Table~\ref{tab:ar-v2-bootstrap-uncertainty} is only \(0.067\), and the best single scenario cell still reaches only \(0.219\). These results support using the uncertainty experiment as a diagnostic of signal and method behavior, not as evidence that the bootstrap trees recover the true groups reliably.
+
+\section*{Discussion}
+
+The fixed-Sigma experiment shows that the asymmetry-ratio signal is informative but moderate. Table~\ref{tab:ar-v2-pros-cons} summarizes the operating role of each highlighted variant and selection rule.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{lXX}
+\toprule
+Object & Main advantage & Main limitation \\
+\midrule
+\(\textbf{V02}\) & Transparent benchmark \( |\zeta-1| \). & Weaker than the main candidates on tree quality and selected ARI. \\
+\midrule
+\(\textbf{V01}\) & Best fixed-Sigma oracle ARI; fast; simple bounded imbalance. & Absolute tree recovery remains low; BIC can still select poor \(\nu\) structures. \\
+\(\textbf{V04}\) & Best mean ARI over \(K\); useful whole-tree stability comparison. & Re-estimated \(\nu\) MAE is weaker, especially under Knee-WCSS. \\
+\(\textbf{V03}\) & Best BIC-selected re-estimated \(\nu\) MAE; natural log-ratio sensitivity check. & Does not have the best oracle tree recovery. \\
+
+\(\textbf{V07}\) & Best uncertainty rank; correlation-aware. & Distance-layer \textbf{runtime} is larger than direct transforms. \\
+\(\textbf{V09a}\) & Strong BIC-selected \(\nu\) MAE and large bootstrap separation. & Separation does not translate into strong clustering. \\
+\(\textbf{V09b}\) & Interpretable bootstrap probability score. & Current fixed-Sigma evidence is weaker than the main candidates. \\
+\(\textbf{Knee-WCSS}\) & Computationally cheap; lower mean \(K\)-error. & Lower selected ARI and weaker re-estimated \(\nu\) MAE than BIC on average. \\
+\(\textbf{BIC}\) & Better selected ARI and re-estimated \(\nu\) MAE on average. & Expensive; increases mean \(K\)-error in this experiment. \\
+\bottomrule
+\end{tabularx}
+\caption{Pros and cons of the highlighted AR\_Codex V2 variants and K-selection rules.}
+\label{tab:ar-v2-pros-cons}
+\end{table}
+
+\(\textbf{V09a}\) and \(\textbf{V09b}\) should be discussed separately from the direct distance transforms. They are best interpreted as exchangeability or bootstrap-probability diagnostics, not as the primary tree-recovery statistics. \(\textbf{V09a}\) is useful because it can give good re-estimated \(\nu\) behavior and large pairwise separation, but the current evidence shows that this does not imply strong tree recovery. \(\textbf{V09b}\) is conceptually attractive because the bootstrap probability is directly interpretable, but the current fixed-Sigma summaries rank it below the main candidates.
+
+
+The results also show that K selection should be discussed separately from distance construction. \(\textbf{Knee-WCSS}\) gives a cheap selected grouping and lower average \(K\)-error, while \(\textbf{BIC}\) tends to improve selected ARI and re-estimated \(\nu\) error at a high computational cost. These are different operating points, not a single winner.
+
+\section*{Critical Remarks}
+
+\begin{itemize}
+\item The fixed-Sigma evidence is stronger than the current uncertainty evidence for final method choice, because the uncertainty experiment is an oracle-\(K_0\) diagnostic and does not include BIC or re-estimated \(\nu\).
+\item The mean oracle ARI values are positive but not large. Method 3 should therefore be presented as a complementary screening and diagnostic method, not as a replacement for refit-based procedures.
+\item Re-estimated \(\nu\)-error rankings should not be used alone to select the distance statistic. \(\textbf{V09a}\) has strong BIC-selected \(\nu\) MAE, but weaker tree recovery.
+\item The fixed-Sigma pipeline  uses median bootstrap distances. This is robust, but it discards uncertainty information such as IQR, standard error, and pairwise rank stability. The bootstrap-uncertainty experiment shows that these quantities are useful diagnostics.
+\item BIC improves several quality metrics but makes the pipeline much slower. If Method 3 is presented as computationally cheap, Knee-WCSS results should remain central.
+\end{itemize}
+
+\section*{Next Steps}
+
+For the current experiment, \(\textbf{V01}\) has the best oracle tree recovery and very low distance-layer runtime.  \(\textbf{V04}\) is the best robustness comparison across uncertain \(K\). \(\textbf{V07}\) gains support from region selection but is  computationally more expensive. \(\textbf{V09a}\) and \(\textbf{V09b}\) remain useful exchangeability diagnostics rather than primary tree statistics.
+
+The next combined-variant experiment should test \(\textbf{V07}\)'s correlation-aware tail-region choice together with either \(\textbf{V01}\)'s bounded reciprocal-balanced scale or \(\textbf{V04}\)'s variance adjustment. In other words, a \(\textbf{V07}+\textbf{V01}\) or \(\textbf{V07}+\textbf{V04}\) distance is a natural next candidate. This is a suggested follow-up experiment, not a conclusion established by the present tables.
+
+\end{document}

@@ -4,6 +4,9 @@ source(file.path("scripts", "chapter4", "AR_Codex", "scripts", "v2_load.R"))
 
 design <- Sys.getenv("AR_CODEX_DESIGN", unset = "fixed_sigma")
 experiment <- ar_codex_v2_experiment_from_env(design)
+if (identical(experiment, "uncertainty_v2_confirm")) {
+  ar_codex_prepare_uncertainty_v2_confirmation_layer1()
+}
 queue <- ar_codex_create_bic_queue(experiment)
 
 ar_codex_log_message(sprintf("21_bic_make_queue.R created %s BIC jobs for %s.", nrow(queue$jobs), experiment))

@@ -15,6 +15,8 @@ source(file.path(AR_CODEX_PATHS$root, "R", "ar_combined_method.R"))
 source(file.path(AR_CODEX_PATHS$root, "R", "ar_v2_layer1.R"))
 source(file.path(AR_CODEX_PATHS$root, "R", "ar_bic_queue.R"))
 source(file.path(AR_CODEX_PATHS$root, "R", "ar_nu_queue.R"))
+source(file.path(AR_CODEX_PATHS$root, "R", "bootstrap_uncertainty_v2.R"))
+source(file.path(AR_CODEX_PATHS$root, "R", "uncertainty_v2_confirmation_queue.R"))
 
 ar_codex_v2_experiment_from_env <- function(design = Sys.getenv("AR_CODEX_DESIGN", unset = "fixed_sigma")) {
   explicit <- Sys.getenv("AR_CODEX_EXPERIMENT", unset = "")

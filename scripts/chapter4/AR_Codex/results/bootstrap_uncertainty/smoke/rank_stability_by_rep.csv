@@ -1,0 +1,11 @@
+"scenario","gap","rep","method","mean_rank","median_rank","rank_sd","p_rank_1"
+"equicorr_030","small_gap",1,"V01",4,4,0.816496580927726,0
+"equicorr_030","small_gap",1,"V03",2.25,2,1.25830573921179,0.25
+"equicorr_030","small_gap",1,"V04",1.5,1.5,0.577350269189626,0.5
+"equicorr_030","small_gap",1,"V07",4,5,2,0.25
+"equicorr_030","small_gap",1,"V09a",3.25,3,0.5,0
+"equicorr_030","small_gap",2,"V01",2.5,2.5,1.29099444873581,0.25
+"equicorr_030","small_gap",2,"V03",3.5,3.5,1.29099444873581,0
+"equicorr_030","small_gap",2,"V04",2.25,2.5,0.957427107756338,0.25
+"equicorr_030","small_gap",2,"V07",2,1.5,1.4142135623731,0.5
+"equicorr_030","small_gap",2,"V09a",4.75,5,0.5,0
