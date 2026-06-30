@@ -1,0 +1,211 @@
+---
+title: "Method 3 Consensus-Entropy Pilot Analysis"
+output:
+  html_document:
+    toc: true
+    toc_depth: 3
+    code_folding: hide
+params:
+  results_rds: "scripts/chapter4/v3_ConsensusEntropy/results/pilot_consensus_entropy.rds"
+---
+
+```{r setup, include=FALSE}
+find_project_root <- function(start) {
+  current <- normalizePath(start, mustWork = FALSE)
+  repeat {
+    if (file.exists(file.path(current, "Grouped T-copula.Rproj"))) return(current)
+    parent <- dirname(current)
+    if (identical(parent, current)) break
+    current <- parent
+  }
+  normalizePath(getwd())
+}
+input_dir <- dirname(knitr::current_input(dir = TRUE))
+project_root <- find_project_root(input_dir)
+knitr::opts_knit$set(root.dir = project_root)
+setwd(project_root)
+
+knitr::opts_chunk$set(
+  echo = FALSE,
+  message = FALSE,
+  warning = FALSE,
+  fig.width = 10,
+  fig.height = 6
+)
+
+required_packages <- c("ggplot2", "dplyr", "tidyr", "knitr")
+missing_packages <- required_packages[!vapply(required_packages, requireNamespace, logical(1), quietly = TRUE)]
+if (length(missing_packages)) {
+  stop("Missing required package(s): ", paste(missing_packages, collapse = ", "), call. = FALSE)
+}
+
+results_path <- params$results_rds
+if (!file.exists(results_path)) {
+  stop(
+    "Stored pilot results not found at ", results_path,
+    ". Run run_pilot_consensus_entropy.R first. This report does not regenerate data.",
+    call. = FALSE
+  )
+}
+
+pilot <- readRDS(results_path)
+config <- pilot$config
+replicate_summary <- pilot$replicate_summary
+k_metrics <- pilot$k_metrics
+consensus_heatmap_long <- pilot$consensus_heatmap_long
+entropy_heatmap_long <- pilot$entropy_heatmap_long
+
+library(ggplot2)
+library(dplyr)
+library(tidyr)
+```
+
+# Method Note
+
+Method 2 used the consensus matrix as a new distance object and clustered again for the final structure, for example with Ward-style consensus-distance clustering.
+
+This pilot separates the two decisions: consensus-entropy selects `K_star`, while the robust central AR-distance tree from the median bootstrap distance supplies `S_star`. The final structure is therefore not reconstructed by clustering the consensus matrix.
+
+# Configuration
+
+```{r configuration-table}
+config_table <- data.frame(
+  item = c("mode", "N", "R", "B", "rho", "S0", "nu0", "linkage", "method", "candidate K", "seed"),
+  value = c(
+    config$mode,
+    paste(config$N_values, collapse = ", "),
+    config$R,
+    config$B,
+    config$rho,
+    paste(config$S0, collapse = " "),
+    paste(config$nu0, collapse = " "),
+    config$linkage,
+    config$method,
+    paste(config$K_range, collapse = ", "),
+    config$seed_base
+  )
+)
+knitr::kable(config_table)
+```
+
+# K-Selection Curves
+
+```{r k-selection-curves}
+k_long <- k_metrics |>
+  select(N, rep, K, StableBlockScore_K, MeanEntropy_K, ConsensusContrast_K) |>
+  pivot_longer(
+    cols = c(StableBlockScore_K, MeanEntropy_K, ConsensusContrast_K),
+    names_to = "metric",
+    values_to = "value"
+  )
+
+ggplot(k_long, aes(x = K, y = value, group = interaction(rep, metric), color = metric)) +
+  geom_line(alpha = 0.65) +
+  geom_point(size = 1.5, alpha = 0.75) +
+  geom_vline(xintercept = config$K0, linetype = "dashed", color = "grey35") +
+  facet_grid(metric ~ N, scales = "free_y") +
+  scale_x_continuous(breaks = sort(unique(k_metrics$K))) +
+  theme_bw() +
+  labs(x = "K", y = NULL, color = NULL)
+```
+
+# K-Selection Tables
+
+```{r selected-k-counts}
+selected_k_counts <- replicate_summary |>
+  count(N, K_star, name = "replicates") |>
+  arrange(N, K_star)
+
+knitr::kable(selected_k_counts)
+```
+
+```{r replicate-summary-table}
+summary_cols <- c(
+  "N", "rep", "K_star", "S_star_string", "oracle_ARI_K4", "mean_ARI_over_K",
+  "selected_K_ARI", "K_error", "nu_MAE", "nu_RMSE", "structure_runtime_sec",
+  "nu_fit_runtime_sec", "total_runtime_sec"
+)
+
+replicate_summary |>
+  select(all_of(summary_cols)) |>
+  arrange(N, rep) |>
+  knitr::kable(digits = 4)
+```
+
+# Consensus Heatmaps
+
+```{r representative-replicates}
+representatives <- replicate_summary |>
+  mutate(preferred = K_star == config$K0) |>
+  arrange(N, desc(preferred), desc(selected_K_ARI), abs_K_error, total_runtime_sec) |>
+  group_by(N) |>
+  slice(1) |>
+  ungroup() |>
+  select(N, rep, K_star, selected_K_ARI, S_star_string)
+
+knitr::kable(representatives, digits = 4)
+```
+
+```{r consensus-heatmap}
+consensus_plot_data <- consensus_heatmap_long |>
+  inner_join(representatives |> select(N, rep), by = c("N", "rep")) |>
+  mutate(matrix_type = factor(
+    matrix_type,
+    levels = c("selected_K_ordered_by_S_star", "oracle_K0_ordered_by_S0")
+  ))
+
+ggplot(consensus_plot_data, aes(x = factor(col), y = factor(row), fill = value)) +
+  geom_tile(color = "white", linewidth = 0.2) +
+  coord_equal() +
+  facet_grid(N ~ matrix_type) +
+  scale_fill_gradient(limits = c(0, 1), low = "white", high = "#2C5F8A") +
+  theme_bw() +
+  labs(x = "Variable order", y = "Variable order", fill = "F")
+```
+
+# Entropy Heatmaps
+
+```{r entropy-heatmap}
+entropy_plot_data <- entropy_heatmap_long |>
+  inner_join(representatives |> select(N, rep), by = c("N", "rep")) |>
+  mutate(matrix_type = factor(
+    matrix_type,
+    levels = c("selected_K_ordered_by_S_star", "oracle_K0_ordered_by_S0")
+  ))
+
+ggplot(entropy_plot_data, aes(x = factor(col), y = factor(row), fill = value)) +
+  geom_tile(color = "white", linewidth = 0.2) +
+  coord_equal() +
+  facet_grid(N ~ matrix_type) +
+  scale_fill_gradient(limits = c(0, 1), low = "white", high = "#B34A4A") +
+  theme_bw() +
+  labs(x = "Variable order", y = "Variable order", fill = "Entropy")
+```
+
+# Runtime And Nu Fit
+
+```{r runtime-nu-summary}
+runtime_nu_summary <- replicate_summary |>
+  group_by(N) |>
+  summarise(
+    reps = n(),
+    selected_K_mean = mean(K_star, na.rm = TRUE),
+    selected_ARI_mean = mean(selected_K_ARI, na.rm = TRUE),
+    oracle_ARI_K4_mean = mean(oracle_ARI_K4, na.rm = TRUE),
+    nu_MAE_mean = mean(nu_MAE, na.rm = TRUE),
+    nu_RMSE_mean = mean(nu_RMSE, na.rm = TRUE),
+    structure_runtime_median = median(structure_runtime_sec, na.rm = TRUE),
+    total_runtime_median = median(total_runtime_sec, na.rm = TRUE),
+    .groups = "drop"
+  )
+
+knitr::kable(runtime_nu_summary, digits = 4)
+```
+
+```{r score-vs-ari}
+ggplot(k_metrics, aes(x = StableBlockScore_K, y = ARI_K, color = factor(K))) +
+  geom_point(size = 2, alpha = 0.8) +
+  facet_wrap(~ N) +
+  theme_bw() +
+  labs(x = "StableBlockScore_K", y = "Truth-based ARI at K", color = "K")
+```
