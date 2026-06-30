@@ -1,0 +1,120 @@
+---
+title: "Unsupervised Grouped-t Structure Discovery Performance Report"
+output:
+  html_document:
+    toc: true
+    toc_depth: 2
+---
+
+```{r setup, message=FALSE}
+knitr::opts_chunk$set(echo = FALSE, warning = FALSE, message = FALSE)
+project_root <- normalizePath(file.path(getwd(), "../../../../../.."), mustWork = TRUE)
+knitr::opts_knit$set(root.dir = project_root)
+setwd(project_root)
+source("scripts/chapter4/AR_Codex/goals/unsupervised_structure_discovery/R/load_goal.R")
+usd_source_goal()
+```
+
+# Executive Result
+
+```{r load-results}
+read_if_exists <- function(path) {
+  if (file.exists(path)) utils::read.csv(path, stringsAsFactors = FALSE) else NULL
+}
+
+pilot_gate <- read_if_exists(usd_path("results", "pilot", "all_cycle_gates.csv"))
+blocked <- read_if_exists(usd_path("results", "pilot", "blocked_after_three_cycles.csv"))
+freeze <- read_if_exists(usd_path("results", "pilot", "method_freeze.csv"))
+production_summary <- Sys.glob(usd_path("results", "production", "*_summary.csv"))
+production_rows <- Sys.glob(usd_path("results", "production", "*_replicate_rows.csv"))
+
+if (!is.null(freeze) && nrow(freeze)) {
+  cat("A pilot method passed the gate and was frozen for production.\\n")
+} else if (!is.null(blocked) && nrow(blocked)) {
+  cat("Blocked after three pilot-design cycles: no tested method reached both the grouped recovery and null false-positive gates.\\n")
+} else {
+  cat("No completed pilot-cycle gate file was found. Run `scripts/run_all_pilot_cycles.R` first.\\n")
+}
+```
+
+# Candidate Methods
+
+The evaluated candidates were:
+
+- `ar_v04_boot`: plain AR_Codex V04 bootstrap-median baseline.
+- `ar_c02_region_boot`: correlation-aware AR_Codex C02-style baseline.
+- `signed_ar_score`: signed multi-quantile variable-level asymmetry score.
+- `signed_ar_gap`: cycle-2 K-selection modification of the signed score.
+- `tail_gaussian_residual`: non-AR tail-excess profile after Gaussian pair calibration.
+- `df_profile_bic`: saturated grouped-t df profile with saturated-vs-one-group BIC evidence.
+- `hybrid_signal`: cycle-3 hybrid of C02, signed AR, and tail-residual distances.
+
+Full pre-pilot admissibility notes are in `method_admissibility.md`.
+
+# Pilot Gate Results
+
+```{r pilot-gate}
+if (!is.null(pilot_gate)) {
+  knitr::kable(pilot_gate[order(pilot_gate$cycle, -pilot_gate$selected_ari), ], digits = 3)
+} else {
+  cat("Pilot gate table not found.\\n")
+}
+```
+
+# Best Blocked Rows
+
+```{r blocked}
+if (!is.null(blocked)) {
+  show <- blocked[order(-blocked$selected_ari, blocked$false_grouped), ]
+  knitr::kable(utils::head(show, 12), digits = 3)
+} else {
+  cat("No blocked-after-three-cycles table found.\\n")
+}
+```
+
+# Production Results
+
+```{r production}
+if (length(production_summary)) {
+  prod_summary <- do.call(rbind, lapply(production_summary, utils::read.csv, stringsAsFactors = FALSE))
+  knitr::kable(prod_summary, digits = 3)
+} else {
+  cat("Production was not run. Under the experiment contract, production is blocked unless a pilot method passes the gate.\\n")
+}
+```
+
+# Diagnostics
+
+```{r diagnostics}
+if (!is.null(pilot_gate)) {
+  library(ggplot2)
+  ggplot(pilot_gate[pilot_gate$N >= 500, ], aes(x = method, y = selected_ari, fill = factor(cycle))) +
+    geom_col(position = "dodge") +
+    coord_flip() +
+    theme_bw() +
+    labs(x = NULL, y = "Mean selected-structure ARI at N >= 500", fill = "Cycle")
+}
+```
+
+```{r null-fp}
+if (!is.null(pilot_gate)) {
+  library(ggplot2)
+  ggplot(pilot_gate[pilot_gate$N >= 500, ], aes(x = method, y = false_grouped, fill = factor(cycle))) +
+    geom_col(position = "dodge") +
+    geom_hline(yintercept = 0.10, linetype = 2) +
+    coord_flip() +
+    theme_bw() +
+    labs(x = NULL, y = "Null false grouped rate", fill = "Cycle")
+}
+```
+
+# Interpretation
+
+The contract requires both strong grouped recovery and low null false positives. A method that controls null false positives by calibration but has low selected ARI is not accepted. A method that finds clusters in grouped data but also selects `K > 1` for ordinary t or Gaussian nulls is also not accepted.
+
+If this report shows the blocked state, the concrete next options are:
+
+- relax the target from exact selected-structure ARI `0.8` to detection plus coarse low/high df grouping;
+- use expensive model search over candidate partitions with stronger likelihood confirmation;
+- add a larger pilot budget for pairwise or partition-level grouped-t fits;
+- change the simulation assumptions, especially weak or sign-changing Sigma settings where pairwise tail asymmetry is near-noise.

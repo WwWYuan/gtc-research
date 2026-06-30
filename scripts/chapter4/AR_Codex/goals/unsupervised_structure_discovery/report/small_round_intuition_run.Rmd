@@ -1,0 +1,53 @@
+---
+title: "Small Intuition Run: Unsupervised Grouped-t Structure Discovery"
+output:
+  html_document:
+    toc: true
+    toc_depth: 2
+---
+
+```{r setup, message=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+project_root <- normalizePath(file.path(getwd(), "../../../../../.."), mustWork = TRUE)
+knitr::opts_knit$set(root.dir = project_root)
+setwd(project_root)
+stopifnot(file.exists("scripts/chapter4/AR_Codex/goals/unsupervised_structure_discovery/R/load_goal.R"))
+source("scripts/chapter4/AR_Codex/goals/unsupervised_structure_discovery/R/load_goal.R")
+source(file.path(usd_root(), "R", "run_experiment.R"))
+```
+
+# Purpose
+
+This small run is meant for intuition and plumbing checks, not for thesis-level claims. It runs the smoke grid with `N = 80`, `B = 5`, and `R = 2`, then shows how raw multi-cluster selections are calibrated back to `K = 1` under null evidence thresholds.
+
+# Run
+
+```{r run-smoke}
+res <- usd_run_experiment("smoke", cycle = 1, output_tag = "smoke_rmd")
+summary <- res$summary
+gate <- res$gate
+knitr::kable(summary, digits = 3)
+```
+
+# Gate View
+
+```{r gate}
+knitr::kable(gate, digits = 3)
+```
+
+# Replicate Rows
+
+```{r replicate-preview}
+cols <- c("truth_id", "sigma_id", "N", "rep", "method", "K_raw", "selected_K",
+          "evidence_score", "calibration_threshold", "selected_ari",
+          "oracle_K_ari", "false_grouped", "runtime_sec", "S_selected")
+knitr::kable(utils::head(res$rows[, cols], 30), digits = 3)
+```
+
+# Interpretation Checklist
+
+- `K_raw` is what the unsupervised method selected before null calibration.
+- `selected_K` is set to `1` if the method's evidence score does not exceed the null-calibrated threshold for the same method, sample size, and Sigma.
+- For grouped-t rows, `selected_ari` is the calibrated selected-structure ARI.
+- For null rows, `false_grouped` is `1` when the calibrated decision still selects `K > 1`.
+- Production remains blocked unless a pilot cycle reaches selected ARI `>= 0.8` for grouped cases with `N >= 500` and null false positive rate `<= 0.10`.
