@@ -53,6 +53,14 @@ env_num_vec <- function(name, default) {
   as.numeric(trimws(strsplit(value, ",", fixed = TRUE)[[1]]))
 }
 
+env_chr <- function(name, default) {
+  value <- Sys.getenv(name, unset = "")
+  if (!nzchar(value)) {
+    return(default)
+  }
+  value
+}
+
 log_progress <- function(..., start_time = NULL) {
   elapsed <- if (is.null(start_time)) {
     ""
@@ -90,6 +98,10 @@ make_scale <- function(d, pattern, rho = 0.7, ar1_rho = 0.75,
   stop("Unknown scale pattern: ", pattern, call. = FALSE)
 }
 
+format_scale_label <- function(x) {
+  sub("equicorrelation_rho_", "equi_", x, fixed = TRUE)
+}
+
 gaussian_fit_scale <- function(U) {
   Z <- stats::qnorm(clip_u(U))
   as.matrix(Matrix::nearPD(stats::cor(Z), corr = TRUE)$mat)
@@ -108,13 +120,13 @@ t_copula_sample <- function(n, P, df) {
 
 simulate_scenario <- function(spec, n) {
   if (spec$dgp == "Gaussian") {
-    return(normal_copula_sample(n, spec$scale))
+    return(normal_copula_sample(n, spec$scale_matrix))
   }
   if (spec$dgp == "t") {
-    return(t_copula_sample(n, spec$scale, spec$nu))
+    return(t_copula_sample(n, spec$scale_matrix, spec$nu))
   }
   nvmix::rgStudentcopula(n, groupings = spec$true_group, df = spec$nu,
-                         scale = spec$scale)
+                         scale = spec$scale_matrix)
 }
 
 normal_copula_loglik <- function(U) {
@@ -210,7 +222,7 @@ gtc_df_diagnostic <- function(fit, scenario_id, rep_id, spec, eta_eps = 1e-6) {
       scenario_id = scenario_id,
       rep = rep_id,
       dgp = spec$dgp,
-      pattern = spec$pattern,
+      scale = spec$scale,
       nu_label = spec$nu_label,
       group_label = spec$group_label,
       group_count = NA_integer_,
@@ -233,7 +245,7 @@ gtc_df_diagnostic <- function(fit, scenario_id, rep_id, spec, eta_eps = 1e-6) {
     scenario_id = scenario_id,
     rep = rep_id,
     dgp = spec$dgp,
-    pattern = spec$pattern,
+    scale = spec$scale,
     nu_label = spec$nu_label,
     group_label = spec$group_label,
     group_count = length(nu),
@@ -326,7 +338,7 @@ tail_diagnostics <- function(U, scenario_id, rep_id, spec, thresholds,
       scenario_id = scenario_id,
       rep = rep_id,
       dgp = spec$dgp,
-      pattern = spec$pattern,
+      scale = spec$scale,
       nu_label = spec$nu_label,
       group_label = spec$group_label
     )
@@ -335,7 +347,7 @@ tail_diagnostics <- function(U, scenario_id, rep_id, spec, thresholds,
         scenario_id = scenario_id,
         rep = rep_id,
         dgp = spec$dgp,
-        pattern = spec$pattern,
+        scale = spec$scale,
         nu_label = spec$nu_label,
         group_label = spec$group_label,
         u = u,
@@ -371,7 +383,7 @@ tail_diagnostics <- function(U, scenario_id, rep_id, spec, thresholds,
     scenario_id = scenario_id,
     rep = rep_id,
     dgp = spec$dgp,
-    pattern = spec$pattern,
+    scale = spec$scale,
     nu_label = spec$nu_label,
     group_label = spec$group_label,
     max_tail_gaussian_residual = max(tail_summary$tail_gaussian_residual, na.rm = TRUE),
@@ -513,14 +525,23 @@ make_scenarios <- function(d = 6) {
   }
 
   for (pattern in patterns) {
-    P <- make_scale(d, pattern = pattern, rho = 0.7, ar1_rho = 0.75)
+    rho <- 0.7
+    ar1_rho <- 0.75
+    P <- make_scale(d, pattern = pattern, rho = rho, ar1_rho = ar1_rho)
+    scale_label <- if (identical(pattern, "equicorrelation")) {
+      paste0("equi_", rho)
+    } else if (identical(pattern, "AR1")) {
+      paste0("AR1_", ar1_rho)
+    } else {
+      format_scale_label(pattern)
+    }
     add(list(
       dgp = "Gaussian",
-      label = paste("Gaussian", pattern, sep = "_"),
-      scale = P,
+      label = paste("Gaussian", scale_label, sep = "_"),
+      scale_matrix = P,
       true_group = rep(1, d),
       candidate_group = balanced_group,
-      pattern = pattern,
+      scale = scale_label,
       nu = NA_real_,
       nu_label = "none",
       group_label = "none"
@@ -529,11 +550,11 @@ make_scenarios <- function(d = 6) {
     for (nu in c(3, 8)) {
       add(list(
         dgp = "t",
-        label = paste("t", nu, pattern, sep = "_"),
-        scale = P,
+        label = paste("t", nu, scale_label, sep = "_"),
+        scale_matrix = P,
         true_group = rep(1, d),
         candidate_group = balanced_group,
-        pattern = pattern,
+        scale = scale_label,
         nu = nu,
         nu_label = as.character(nu),
         group_label = "none"
@@ -542,11 +563,11 @@ make_scenarios <- function(d = 6) {
 
     add(list(
       dgp = "GTC",
-      label = paste("GTC", "2-8", "balanced", pattern, sep = "_"),
-      scale = P,
+      label = paste("GTC", "2-8", "balanced", scale_label, sep = "_"),
+      scale_matrix = P,
       true_group = balanced_group,
       candidate_group = balanced_group,
-      pattern = pattern,
+      scale = scale_label,
       nu = c(2, 8),
       nu_label = "2,8",
       group_label = "balanced"
@@ -566,7 +587,8 @@ run_ch3_smoke <- function(output_path = file.path("scripts", "chapter3", "data",
                           tail_thresholds = env_num_vec("CH3_SMOKE_TAIL_U", c(0.85, 0.9, 0.95)),
                           gaussian_ref_reps = env_int("CH3_SMOKE_TAIL_GAUSS_B", 20),
                           k_values = seq_len(env_int("CH3_SMOKE_K_MAX", 4)),
-                          scenario_limit = env_int("CH3_SMOKE_SCENARIO_LIMIT", NA_integer_)) {
+                          scenario_limit = env_int("CH3_SMOKE_SCENARIO_LIMIT", NA_integer_),
+                          grid = env_chr("CH3_SMOKE_GRID", "smoke")) {
   set.seed(seed)
   start_time <- Sys.time()
   if (!grepl("^/", output_path)) {
@@ -613,7 +635,7 @@ run_ch3_smoke <- function(output_path = file.path("scripts", "chapter3", "data",
     truth_risk <- risk_from_u(U_truth)
     truth_risk_rows[[length(truth_risk_rows) + 1L]] <- transform(
       truth_risk,
-      scenario_id = scenario_id, dgp = spec$dgp, pattern = spec$pattern,
+      scenario_id = scenario_id, dgp = spec$dgp, scale = spec$scale,
       nu_label = spec$nu_label, group_label = spec$group_label
     )
     log_progress(sprintf("Scenario %d/%d: truth benchmark finished in %.1fs",
@@ -636,7 +658,7 @@ run_ch3_smoke <- function(output_path = file.path("scripts", "chapter3", "data",
       model_df[numeric_cols] <- lapply(model_df[numeric_cols], as.numeric)
       model_rows[[length(model_rows) + 1L]] <- transform(
         model_df,
-        scenario_id = scenario_id, rep = r, dgp = spec$dgp, pattern = spec$pattern,
+        scenario_id = scenario_id, rep = r, dgp = spec$dgp, scale = spec$scale,
         nu_label = spec$nu_label, group_label = spec$group_label
       )
       df_diagnostic_rows[[length(df_diagnostic_rows) + 1L]] <- gtc_df_diagnostic(
@@ -653,7 +675,7 @@ run_ch3_smoke <- function(output_path = file.path("scripts", "chapter3", "data",
         U_fit <- simulate_from_fit(model, fit, risk_n, ncol(U))
         risk_rows[[length(risk_rows) + 1L]] <- transform(
           risk_from_u(U_fit),
-          scenario_id = scenario_id, rep = r, dgp = spec$dgp, pattern = spec$pattern,
+          scenario_id = scenario_id, rep = r, dgp = spec$dgp, scale = spec$scale,
           nu_label = spec$nu_label, group_label = spec$group_label, model = model
         )
       }
@@ -703,7 +725,7 @@ run_ch3_smoke <- function(output_path = file.path("scripts", "chapter3", "data",
         method = ar_method,
         k = 2,
         dgp = spec$dgp,
-        pattern = spec$pattern,
+        scale = spec$scale,
         nu_label = spec$nu_label,
         group_label = spec$group_label,
         mean_entropy = consensus$mean_entropy,
@@ -717,7 +739,7 @@ run_ch3_smoke <- function(output_path = file.path("scripts", "chapter3", "data",
       exchange_sec <- elapsed_seconds(exch_timer)
       exchange_rows[[length(exchange_rows) + 1L]] <- transform(
         exch,
-        scenario_id = scenario_id, rep = r, dgp = spec$dgp, pattern = spec$pattern,
+        scenario_id = scenario_id, rep = r, dgp = spec$dgp, scale = spec$scale,
         nu_label = spec$nu_label, group_label = spec$group_label,
         reject_5pct = p_adj < 0.05
       )
@@ -731,7 +753,7 @@ run_ch3_smoke <- function(output_path = file.path("scripts", "chapter3", "data",
       }
       k_rows[[length(k_rows) + 1L]] <- transform(
         k_curve,
-        scenario_id = scenario_id, rep = r, dgp = spec$dgp, pattern = spec$pattern,
+        scenario_id = scenario_id, rep = r, dgp = spec$dgp, scale = spec$scale,
         nu_label = spec$nu_label, group_label = spec$group_label, ARI_k2 = ari
       )
 
@@ -739,7 +761,7 @@ run_ch3_smoke <- function(output_path = file.path("scripts", "chapter3", "data",
         scenario_id = scenario_id,
         rep = r,
         dgp = spec$dgp,
-        pattern = spec$pattern,
+        scale = spec$scale,
         nu_label = spec$nu_label,
         group_label = spec$group_label,
         fit_sec = fit_sec,
@@ -771,6 +793,7 @@ run_ch3_smoke <- function(output_path = file.path("scripts", "chapter3", "data",
       tail_thresholds = tail_thresholds,
       tail_gaussian_ref_reps = gaussian_ref_reps,
       k_values = k_values,
+      grid = grid,
       ar_method = "C02_V07_V04",
       ar_statistic = "median",
       generated_at = Sys.time()
