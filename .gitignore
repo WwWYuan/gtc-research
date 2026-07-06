@@ -20,6 +20,7 @@
 
 # Generated analysis outputs
 Output/
+others/
 Rplots.pdf
 output.txt
 *.nb.html
