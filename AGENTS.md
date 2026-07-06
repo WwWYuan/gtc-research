@@ -48,6 +48,12 @@ Before running a script, check its `library()` calls and use project-local or us
 - Preserve seeds when changing simulation code. Most experiments rely on fixed `set.seed()` values for reproducibility.
 - Prefer adding reusable statistical helpers under `Script/Functions/` or extending the chapter-specific pipeline file already used by the target script.
 - Avoid broad refactors of exploratory notebooks/Rmd files; many are records of experiments.
+- For long-running or multi-stage experiment work (production sims, BIC/nu queues, overnight runs), follow
+  [`low token rule for Codex.md`](low%20token%20rule%20for%20Codex.md) if working as Codex, or
+  [`low token rule for CC.md`](low%20token%20rule%20for%20CC.md) if working as Claude Code. Both encode the
+  same gate-based, low-chat-noise operating style; the CC version maps the same rules onto CC's own tools
+  (`run_in_background`, `Monitor`, `TaskCreate`/`TaskUpdate`) and explains how the two stay in sync (durable
+  state lives in versioned markdown — `task.md`, `THESIS_STATE.md` — never only in a tool-internal task list).
 
 ## Quick Checks
 
@@ -69,3 +75,9 @@ The chapter 4 group-selection work is organized around three layers:
 3. Estimate grouped degrees of freedom `nu` given `S`.
 
 The main clustering pipeline converts copula samples `U` into pairwise asymmetry ratios, transforms those into a dissimilarity matrix `D`, runs hierarchical clustering, selects `K` using WCSS knee or AIC/BIC criteria, and evaluates recovered grouping with ARI when true groups are known.
+
+## Long-Running Commands
+
+- Ask before launching production simulations, large bootstrap or repetitive runs, full LaTeX builds if they look slow, broad file-generation jobs, package installs, or similarly long-running commands.
+- First offer two options: the user runs it offline, or Codex stays online while it runs.
+- For verification, prefer small smoke checks with reduced `N`, `B`, `R`, or `K_range` before any production-sized run.
