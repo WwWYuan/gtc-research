@@ -1,0 +1,37 @@
+{
+  "skill_name": "thesis-report-review",
+  "evals": [
+    {
+      "id": 0,
+      "name": "real-ch3-diagnostics-report",
+      "prompt": "I'm about to send this report to my professor, can you review it and complete it before I submit? The report is scripts/chapter3/ch3_tail_diagnostics_report.tex and the underlying analysis is in scripts/chapter3/ch3_smoke_tail_reportv3.Rmd. Please don't rewrite my text directly, I want to review the changes.",
+      "expected_output": "The .tex annotated additively: [GRAMMAR]/[STYLE] % comments, [NOTATION]/[MISSING]/[REPRO]/[LOGIC] todonotes, fenced SUGGESTED DRAFT blocks for missing experiment elements, todonotes package in preamble, and a REVIEW SUMMARY block with arrangement suggestions and 2-3 writing lessons. Original prose unchanged.",
+      "files": ["scripts/chapter3/ch3_tail_diagnostics_report.tex", "scripts/chapter3/ch3_smoke_tail_reportv3.Rmd"],
+      "expectations": [
+        "Additive-only review: every original line of the report is preserved unchanged; the diff against the input contains only inserted lines",
+        "Grammar and wording issues are flagged as tagged source comments (at least 3 comments such as % [GRAMMAR] or % [STYLE]) instead of silent rewrites",
+        "Structural issues are visible in the compiled PDF: the todonotes package is loaded and at least one categorized \\todo note ([NOTATION], [MISSING], [REPRO], or [LOGIC]) exists",
+        "At least one fenced SUGGESTED DRAFT block with balanced begin/end markers supplies candidate text for a missing element",
+        "A review-summary block at the end of the file contains document-arrangement suggestions and 2-3 writing lessons for future drafts",
+        "The annotations cover experiment completeness: at least 5 of the 10 required elements (settings, hypothesis, goal, problem, results, observations, discussion, advantages/limitations, connection to other parts, link to thesis goal) are mentioned in comments, todos, or drafts",
+        "The author's own pre-existing comment asking to add the CvM statistic formula/MCMC description (near the exchTest passage) is addressed by a draft or a todo at that location"
+      ]
+    },
+    {
+      "id": 1,
+      "name": "synthetic-mini-report-planted-flaws",
+      "prompt": "Here is a short draft report for my professor about a bootstrap coverage experiment: bootstrap_coverage_mini_report.tex. Can you check it over and get it ready to send? Annotate anything that needs fixing rather than rewriting it.",
+      "expected_output": "All planted flaws caught: grammar errors ('The datas is', 'we was compare', 'The results is'), undefined notation (R_chi(u), kappa(u), AIC, percentile bootstrap), missing experiment elements (hypothesis, settings: N/reps/B/seed, limitations), reproducibility gaps. Additive annotations only, plus REVIEW SUMMARY block.",
+      "files": ["bootstrap_coverage_mini_report.tex"],
+      "expectations": [
+        "Additive-only review: every original line of the report is preserved unchanged; the diff against the input contains only inserted lines",
+        "All three planted grammar errors are flagged with suggested corrections: 'The datas is', 'we was compare', 'The results is'",
+        "The undefined symbol kappa(u) is flagged as undefined notation or given a definition request",
+        "R_chi(u) is flagged or a definition is drafted, because the report must stand alone and R_chi is only defined in a previous report",
+        "The missing hypothesis for the bootstrap experiment is flagged or a candidate hypothesis is drafted",
+        "Reproducibility gaps are flagged: missing sample size/repetitions, missing bootstrap replicate count, and missing random-seed information",
+        "A review-summary block at the end of the file contains document-arrangement suggestions and 2-3 writing lessons for future drafts"
+      ]
+    }
+  ]
+}
