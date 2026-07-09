@@ -54,3 +54,4 @@ ReportWorking_VScode/
 *.run.xml
 *.synctex.gz
 *.toc
+.claude/skills/thesis-report-review-workspace/
