@@ -456,6 +456,11 @@ scale design)</a></li>
 cells (empirical confirmation of the design’s negative-<code>ρ</code>
 claim)</a></li>
 <li><a href="#nwse-unit-test-provenance" id="toc-nwse-unit-test-provenance">NWSE unit test (provenance)</a></li>
+<li><a href="#assumption-invariance-of-the-pivotal-tau_alpha-reference-across-n-rho-and-nu" id="toc-assumption-invariance-of-the-pivotal-tau_alpha-reference-across-n-rho-and-nu">Assumption:
+invariance of the pivotal <code>tau_alpha</code> reference across
+<code>N</code>, <code>rho</code> and <code>nu</code></a></li>
+<li><a href="#possible-reason-that-t_zsum-fails" id="toc-possible-reason-that-t_zsum-fails">Possible reason that
+<code>T_zsum</code> fails</a></li>
 </ul></li>
 <li><a href="#power-curves" id="toc-power-curves">3. Power
 curves</a></li>
@@ -475,6 +480,42 @@ comparison</a></li>
 <li><a href="#preliminary-scope-robustness-map" id="toc-preliminary-scope-robustness-map">6. Preliminary scope /
 robustness map</a></li>
 <li><a href="#summary" id="toc-summary">Summary</a></li>
+<li><a href="#post-freeze-round-experiments-3-5-2026-07-09" id="toc-post-freeze-round-experiments-3-5-2026-07-09">Post-freeze round:
+Experiments 3 &amp; 5 (2026-07-09)</a>
+<ul>
+<li><a href="#aggregation-statistic-shootout-experiment-3" id="toc-aggregation-statistic-shootout-experiment-3">7.
+Aggregation-statistic shootout (Experiment 3)</a>
+<ul>
+<li><a href="#gate-g3-a-threshold-free-auc-ranking" id="toc-gate-g3-a-threshold-free-auc-ranking">Gate G3-A: threshold-free
+AUC ranking</a></li>
+<li><a href="#gate-g3-b-size-full-48-cell-grid-3-n-r-1000" id="toc-gate-g3-b-size-full-48-cell-grid-3-n-r-1000">Gate G3-B: size
+(full 48-cell grid × 3 N, R = 1000)</a></li>
+<li><a href="#gate-g3-c-power-at-the-operating-thresholds" id="toc-gate-g3-c-power-at-the-operating-thresholds">Gate G3-C: power at
+the operating thresholds</a></li>
+</ul></li>
+<li><a href="#why-t_zsum-failed-pair-level-autopsy-experiment-5" id="toc-why-t_zsum-failed-pair-level-autopsy-experiment-5">8. Why T_zsum
+failed: pair-level autopsy (Experiment 5)</a></li>
+<li><a href="#theoretical-calibration-line-scaled-%CF%87%C2%B2-approximation-experiment-5b" id="toc-theoretical-calibration-line-scaled-χ²-approximation-experiment-5b">9.
+Theoretical calibration line: scaled-χ² approximation (Experiment
+5b)</a></li>
+</ul></li>
+<li><a href="#next-steps" id="toc-next-steps">Next steps</a>
+<ul>
+<li><a href="#why-t_zsum-fails-to-improve-power" id="toc-why-t_zsum-fails-to-improve-power">1. why T_zsum fails to
+improve power</a></li>
+<li><a href="#test-top20z_ij-as-a-potential-improvement" id="toc-test-top20z_ij-as-a-potential-improvement">2. test top20(z_ij)
+as a potential improvement</a></li>
+<li><a href="#scope-robustness-map-is-definitely-needed." id="toc-scope-robustness-map-is-definitely-needed.">3. scope /
+robustness map is definitely needed.</a></li>
+<li><a href="#about-null-calibartion" id="toc-about-null-calibartion">4.
+About null calibartion</a>
+<ul>
+<li><a href="#alternative-1-effective-degrees-of-freedom-%CF%87%C2%B2-approximation" id="toc-alternative-1-effective-degrees-of-freedom-χ²-approximation">Alternative
+1: Effective Degrees-of-Freedom χ² Approximation</a></li>
+<li><a href="#alternative-2-covariance-adjusted-quadratic-form" id="toc-alternative-2-covariance-adjusted-quadratic-form">Alternative 2:
+Covariance-Adjusted Quadratic Form</a></li>
+</ul></li>
+</ul></li>
 </ul>
 </div>
 
@@ -876,6 +917,82 @@ negative-<code>ρ</code> cells only (<code>ρ</code> from -0.9 to -0.05):
 92 / 92 rows pass (empirical log-ratio within 6x analytic SE of the
 theoretical value at <code>N_mc = 300000</code>), i.e. a 100% pass rate
 — this is Gate G0, already recorded as PASS in <code>task.md</code>.</p>
+</div>
+<div id="assumption-invariance-of-the-pivotal-tau_alpha-reference-across-n-rho-and-nu" class="section level2">
+<h2>Assumption: invariance of the pivotal <code>tau_alpha</code>
+reference across <code>N</code>, <code>rho</code> and
+<code>nu</code></h2>
+<p>In theory, approximately yes for <code>T_chi2 / T_zsum</code> under
+ideal asymptotics, but not exactly in this experiment. If each pair
+score <code>z_ij = ell_ij / se_ij</code> were asymptotically standard
+normal under H0, and if the 36 pair scores were independent, then
+<code>T_chi2 = sum z_ij^2</code> would look like chi-square(36), whose
+threshold is invariant to <code>N</code>, <code>nu</code>, and
+<code>rho</code>. But the real statistic violates several parts of that
+ideal: the 36 pair scores are dependent because they share variables and
+observations; - tail counts are sparse at q=0.6, especially for N=200; -
+the pair regions depend on estimated Kendall-tau sign; -
+<code>ell_ij</code> is a nonlinear log-ratio with Laplace smoothing; -
+under different rho, the tail-region count distribution changes; - under
+different nu, tail dependence changes the count variance, even if the
+expected asymmetry is zero; - for <code>T_zsum</code>, bootstrap
+studentization adds its own finite-B randomness. So the better statement
+is: <code>tau_alpha</code> is hoped to be near-pivotal, meaning weakly
+dependent on nuisance parameters, but Experiment 1 exists exactly
+because this invariance is not guaranteed.</p>
+<p>For T_chi2_C02, the threshold was stable across <strong>N</strong>:
+about 55.7, 57.8, 58.0; but the achieved size still varied by
+<strong>scale</strong>, worst at high <code>rho</code>; nominal
+alpha=0.10 threshold over-rejected, so the nominal 0.05 threshold had to
+be used to get actual worst-case size 0.076. For <code>T_zsum</code>,
+thresholds were also around the same scale, but less stable: N=200,
+B=200: 58.68 N=500, B=200: 58.27 N=1000, B=200: 61.58</p>
+<p>Tested finite samples, especially N=200, it is only approximate. The
+report’s pivotal calibration is a pragmatic compromise: use one
+canonical null threshold, then verify worst-case size on a grid.</p>
+</div>
+<div id="possible-reason-that-t_zsum-fails" class="section level2">
+<h2>Possible reason that <code>T_zsum</code> fails</h2>
+<p>In theory, <code>T_zsum</code> can improve the SE estimate, mean
+<code>zeta_ij</code> can improve estimation. But failed to improve our
+power at N=200. <strong>Better standardization cannot create
+tail-asymmetry signal when the empirical ell_ij itself is too weak at
+n=200.</strong> Main reasons I think it did not help:</p>
+<ul>
+<li><p>Bootstrap SE may be larger, not smaller. The analytic SE is
+sqrt(1/(A+a)+1/(B+a)), which treats pair counts rather locally. The
+bootstrap SD of ell_ij includes more finite-sample instability from row
+resampling, small tail counts, dependence, and nonlinear log-ratio
+behavior. If analytic SE was optimistic, bootstrap studentization
+shrinks z_ij, especially at n=200.</p></li>
+<li><p>The bottleneck is weak ell_ij, not noisy se_ij. In the favorable
+case, rho=0.7, nu=(2,5,8,15), power was only 0.200 at N=200 for T_chi2.
+That says many simulated datasets simply do not show enough pairwise
+tail asymmetry above null variation. Bootstrap can estimate uncertainty
+better, but if ell_ij is often near null, there is no SE trick that
+recovers lost information.</p></li>
+<li><p>Bootstrap averaging can shrink rare extreme evidence. The
+implementation computes bootstrap ell_b, then uses mean(ell_b) /
+sd(ell_b). That is not just replacing analytic SE in ell_original / se;
+it also replaces the numerator with a bootstrap mean. For sparse or
+unstable tail counts, this can denoise, but it can also pull rare large
+empirical log-ratios back toward the center.</p></li>
+<li><p>The aggregate has 36 pairs, many of which are weak or null-like.
+T_zsum = sum z_ij^2 studentizes every pair. Under H1, not all pairs have
+strong signal; some are weak because of high-ν groups, small ν gaps, or
+effective correlation. Better SE on weak pairs can reduce noise, but it
+also reduces accidental large contributions. Net separation can stay
+almost unchanged.</p></li>
+<li><p>B=200 is not magic. The result still has bootstrap Monte Carlo
+noise. The report saw a noticeable B-sensitivity cell: at rho=0.7,
+N=200, power was 0.168 for B=100 and 0.234 for B=200. That suggests
+T_zsum itself is not perfectly stable in the small-n regime.</p></li>
+</ul>
+<p><strong>These results suggest the main problem is low signal-to-null
+separation in the tail asymmetry statistic itself, especially at N=200.
+T_zsum improves the uncertainty model, but after recalibration it does
+not materially improve the ranking/separation of H1 from H0.</strong>
+-&gt; <strong>might be useful to use top20(z_ij)</strong></p>
 </div>
 </div>
 <div id="power-curves" class="section level1">
@@ -1433,6 +1550,1076 @@ AR-based statistic is directionally far more sensitive, though the two
 are not a strict apples-to-apples comparison (different unit of
 analysis, <code>d</code>, and alternative design).</li>
 </ul>
+</div>
+<div id="post-freeze-round-experiments-3-5-2026-07-09" class="section level1">
+<h1>Post-freeze round: Experiments 3 &amp; 5 (2026-07-09)</h1>
+<p>Everything below reads durable CSVs produced by
+<code>run_exp3_stats_shootout.R</code>,
+<code>run_exp5_tzsum_autopsy.R</code>, and
+<code>run_exp5b_chisq_approx.R</code>
+(<code>experiment3_contract.md</code>; seed-pinned, BASE 20260709).
+Revised target for this round (user-approved): <strong>β ≥ 0.90 at N =
+500 on <code>alt_reference</code>, ρ ∈ {0.5, 0.7}</strong>, size gate
+unchanged. <code>q</code>/<code>a</code>/<code>B</code> stayed frozen;
+the sanctioned lever was a new scalarization of the per-pair
+<code>z</code> scores.</p>
+<div id="aggregation-statistic-shootout-experiment-3" class="section level2">
+<h2>7. Aggregation-statistic shootout (Experiment 3)</h2>
+<p>Candidates, all computed from the same <code>gtc_pairwise()</code>
+pass (C02 primitive unchanged): <code>T_top1/4/8/16</code> (sum of K
+largest z²), <code>T_rowsum</code> (signed variable-level pooling
+<code>s_i = Σ ±z</code>, <code>T = Σ s_i²</code>), <code>T_wchi2</code>
+(|ρ̂|-weighted Σ z²), <code>T_mahal</code> (Mahalanobis form with null
+moments from the canonical model), against the frozen
+<code>T_chi2_C02</code>.</p>
+<div id="gate-g3-a-threshold-free-auc-ranking" class="section level3">
+<h3>Gate G3-A: threshold-free AUC ranking</h3>
+<table>
+<caption>Stage-1 AUC on the primary cells (alt_reference,
+R=500/hypothesis; delta vs T_chi2_C02 with paired-bootstrap SE) —
+exp3_shootout_auc.csv.</caption>
+<thead>
+<tr class="header">
+<th align="right">rho</th>
+<th align="right">N</th>
+<th align="left">statistic</th>
+<th align="right">auc</th>
+<th align="right">delta_auc_vs_chi2</th>
+<th align="right">se_delta_boot</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="right">0.5</td>
+<td align="right">500</td>
+<td align="left">T_rowsum</td>
+<td align="right">0.691</td>
+<td align="right">0.009</td>
+<td align="right">0.006</td>
+</tr>
+<tr class="even">
+<td align="right">0.5</td>
+<td align="right">500</td>
+<td align="left">T_top16</td>
+<td align="right">0.684</td>
+<td align="right">0.001</td>
+<td align="right">0.002</td>
+</tr>
+<tr class="odd">
+<td align="right">0.5</td>
+<td align="right">500</td>
+<td align="left">T_chi2_C02</td>
+<td align="right">0.683</td>
+<td align="right">0.000</td>
+<td align="right">0.000</td>
+</tr>
+<tr class="even">
+<td align="right">0.5</td>
+<td align="right">500</td>
+<td align="left">T_top8</td>
+<td align="right">0.676</td>
+<td align="right">-0.007</td>
+<td align="right">0.005</td>
+</tr>
+<tr class="odd">
+<td align="right">0.5</td>
+<td align="right">500</td>
+<td align="left">T_wchi2</td>
+<td align="right">0.674</td>
+<td align="right">-0.009</td>
+<td align="right">0.003</td>
+</tr>
+<tr class="even">
+<td align="right">0.5</td>
+<td align="right">500</td>
+<td align="left">T_top4</td>
+<td align="right">0.661</td>
+<td align="right">-0.022</td>
+<td align="right">0.008</td>
+</tr>
+<tr class="odd">
+<td align="right">0.5</td>
+<td align="right">500</td>
+<td align="left">T_top1</td>
+<td align="right">0.623</td>
+<td align="right">-0.060</td>
+<td align="right">0.012</td>
+</tr>
+<tr class="even">
+<td align="right">0.5</td>
+<td align="right">500</td>
+<td align="left">T_mahal</td>
+<td align="right">0.609</td>
+<td align="right">-0.074</td>
+<td align="right">0.013</td>
+</tr>
+<tr class="odd">
+<td align="right">0.5</td>
+<td align="right">1000</td>
+<td align="left">T_rowsum</td>
+<td align="right">0.865</td>
+<td align="right">0.013</td>
+<td align="right">0.004</td>
+</tr>
+<tr class="even">
+<td align="right">0.5</td>
+<td align="right">1000</td>
+<td align="left">T_top16</td>
+<td align="right">0.853</td>
+<td align="right">0.000</td>
+<td align="right">0.002</td>
+</tr>
+<tr class="odd">
+<td align="right">0.5</td>
+<td align="right">1000</td>
+<td align="left">T_chi2_C02</td>
+<td align="right">0.852</td>
+<td align="right">0.000</td>
+<td align="right">0.000</td>
+</tr>
+<tr class="even">
+<td align="right">0.5</td>
+<td align="right">1000</td>
+<td align="left">T_top8</td>
+<td align="right">0.848</td>
+<td align="right">-0.004</td>
+<td align="right">0.004</td>
+</tr>
+<tr class="odd">
+<td align="right">0.5</td>
+<td align="right">1000</td>
+<td align="left">T_wchi2</td>
+<td align="right">0.846</td>
+<td align="right">-0.006</td>
+<td align="right">0.001</td>
+</tr>
+<tr class="even">
+<td align="right">0.5</td>
+<td align="right">1000</td>
+<td align="left">T_top4</td>
+<td align="right">0.829</td>
+<td align="right">-0.024</td>
+<td align="right">0.006</td>
+</tr>
+<tr class="odd">
+<td align="right">0.5</td>
+<td align="right">1000</td>
+<td align="left">T_top1</td>
+<td align="right">0.774</td>
+<td align="right">-0.078</td>
+<td align="right">0.010</td>
+</tr>
+<tr class="even">
+<td align="right">0.5</td>
+<td align="right">1000</td>
+<td align="left">T_mahal</td>
+<td align="right">0.711</td>
+<td align="right">-0.142</td>
+<td align="right">0.012</td>
+</tr>
+<tr class="odd">
+<td align="right">0.7</td>
+<td align="right">500</td>
+<td align="left">T_chi2_C02</td>
+<td align="right">0.864</td>
+<td align="right">0.000</td>
+<td align="right">0.000</td>
+</tr>
+<tr class="even">
+<td align="right">0.7</td>
+<td align="right">500</td>
+<td align="left">T_rowsum</td>
+<td align="right">0.863</td>
+<td align="right">0.000</td>
+<td align="right">0.003</td>
+</tr>
+<tr class="odd">
+<td align="right">0.7</td>
+<td align="right">500</td>
+<td align="left">T_top16</td>
+<td align="right">0.861</td>
+<td align="right">-0.003</td>
+<td align="right">0.002</td>
+</tr>
+<tr class="even">
+<td align="right">0.7</td>
+<td align="right">500</td>
+<td align="left">T_wchi2</td>
+<td align="right">0.855</td>
+<td align="right">-0.008</td>
+<td align="right">0.001</td>
+</tr>
+<tr class="odd">
+<td align="right">0.7</td>
+<td align="right">500</td>
+<td align="left">T_top8</td>
+<td align="right">0.851</td>
+<td align="right">-0.012</td>
+<td align="right">0.003</td>
+</tr>
+<tr class="even">
+<td align="right">0.7</td>
+<td align="right">500</td>
+<td align="left">T_top4</td>
+<td align="right">0.839</td>
+<td align="right">-0.024</td>
+<td align="right">0.005</td>
+</tr>
+<tr class="odd">
+<td align="right">0.7</td>
+<td align="right">500</td>
+<td align="left">T_top1</td>
+<td align="right">0.797</td>
+<td align="right">-0.067</td>
+<td align="right">0.009</td>
+</tr>
+<tr class="even">
+<td align="right">0.7</td>
+<td align="right">500</td>
+<td align="left">T_mahal</td>
+<td align="right">0.773</td>
+<td align="right">-0.090</td>
+<td align="right">0.011</td>
+</tr>
+<tr class="odd">
+<td align="right">0.7</td>
+<td align="right">1000</td>
+<td align="left">T_rowsum</td>
+<td align="right">0.978</td>
+<td align="right">0.001</td>
+<td align="right">0.001</td>
+</tr>
+<tr class="even">
+<td align="right">0.7</td>
+<td align="right">1000</td>
+<td align="left">T_chi2_C02</td>
+<td align="right">0.976</td>
+<td align="right">0.000</td>
+<td align="right">0.000</td>
+</tr>
+<tr class="odd">
+<td align="right">0.7</td>
+<td align="right">1000</td>
+<td align="left">T_top16</td>
+<td align="right">0.975</td>
+<td align="right">-0.001</td>
+<td align="right">0.001</td>
+</tr>
+<tr class="even">
+<td align="right">0.7</td>
+<td align="right">1000</td>
+<td align="left">T_wchi2</td>
+<td align="right">0.974</td>
+<td align="right">-0.002</td>
+<td align="right">0.000</td>
+</tr>
+<tr class="odd">
+<td align="right">0.7</td>
+<td align="right">1000</td>
+<td align="left">T_top8</td>
+<td align="right">0.970</td>
+<td align="right">-0.007</td>
+<td align="right">0.002</td>
+</tr>
+<tr class="even">
+<td align="right">0.7</td>
+<td align="right">1000</td>
+<td align="left">T_top4</td>
+<td align="right">0.960</td>
+<td align="right">-0.017</td>
+<td align="right">0.003</td>
+</tr>
+<tr class="odd">
+<td align="right">0.7</td>
+<td align="right">1000</td>
+<td align="left">T_top1</td>
+<td align="right">0.920</td>
+<td align="right">-0.057</td>
+<td align="right">0.006</td>
+</tr>
+<tr class="even">
+<td align="right">0.7</td>
+<td align="right">1000</td>
+<td align="left">T_mahal</td>
+<td align="right">0.895</td>
+<td align="right">-0.082</td>
+<td align="right">0.008</td>
+</tr>
+</tbody>
+</table>
+<p>Only <strong><code>T_rowsum</code> cleared the advance gate</strong>
+(ΔAUC +0.013 ± 0.004 at ρ=0.5, N=1000; no regression elsewhere). Two
+pre-registered expectations were confirmed and one refuted:
+max-type/top-K statistics lose (the signal is not ultra-sparse —
+consistent with the Stage-0 prior from
+<code>smoke_detection_auc_allstats.csv</code>), and <code>T_wchi2</code>
+is flat; but <code>T_mahal</code> — expected to help — is <strong>much
+worse</strong> (ΔAUC −0.08 to −0.14): decorrelating by the null
+covariance suppresses exactly the leading dependence directions along
+which the grouped-t signal lives.</p>
+</div>
+<div id="gate-g3-b-size-full-48-cell-grid-3-n-r-1000" class="section level3">
+<h3>Gate G3-B: size (full 48-cell grid × 3 N, R = 1000)</h3>
+<table>
+<caption>Worst-case size over the full null grid
+(exp3_size_pivotal.csv). Operating threshold = nominal 0.05, as in
+Experiment 1.</caption>
+<thead>
+<tr class="header">
+<th align="left">statistic</th>
+<th align="right">alpha</th>
+<th align="right">worst_case_size</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">T_chi2_C02</td>
+<td align="right">0.05</td>
+<td align="right">0.082</td>
+</tr>
+<tr class="even">
+<td align="left">T_chi2_C02</td>
+<td align="right">0.10</td>
+<td align="right">0.126</td>
+</tr>
+<tr class="odd">
+<td align="left">T_rowsum</td>
+<td align="right">0.05</td>
+<td align="right">0.098</td>
+</tr>
+<tr class="even">
+<td align="left">T_rowsum</td>
+<td align="right">0.10</td>
+<td align="right">0.157</td>
+</tr>
+</tbody>
+</table>
+<p><code>T_rowsum</code> is size-valid (worst-case 0.098 at the
+nominal-0.05 threshold). The re-run also re-validates
+<code>T_chi2_C02</code> under the new pinned-seed scheme (worst-case
+0.082, vs 0.076 in Experiment 1; thresholds match within Monte-Carlo
+error), and reproduces the threshold-label inversion (nominal-0.10 fails
+for both statistics).</p>
+</div>
+<div id="gate-g3-c-power-at-the-operating-thresholds" class="section level3">
+<h3>Gate G3-C: power at the operating thresholds</h3>
+<table>
+<caption>Power at the operating (nominal-0.05) thresholds, alt_reference
+(exp3_power.csv, R=500). Stage-3 reuses the Stage-1 datasets; numbers
+differ from exp2_power.csv only by seed scheme.</caption>
+<colgroup>
+<col width="5%" />
+<col width="7%" />
+<col width="24%" />
+<col width="21%" />
+<col width="21%" />
+<col width="18%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="right">rho</th>
+<th align="right">N</th>
+<th align="right">power_T_chi2_C02</th>
+<th align="right">power_T_rowsum</th>
+<th align="right">auc_T_chi2_C02</th>
+<th align="right">auc_T_rowsum</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="right">0.3</td>
+<td align="right">200</td>
+<td align="right">0.060</td>
+<td align="right">0.026</td>
+<td align="right">0.555</td>
+<td align="right">0.558</td>
+</tr>
+<tr class="even">
+<td align="right">0.3</td>
+<td align="right">500</td>
+<td align="right">0.068</td>
+<td align="right">0.046</td>
+<td align="right">0.567</td>
+<td align="right">0.574</td>
+</tr>
+<tr class="odd">
+<td align="right">0.3</td>
+<td align="right">1000</td>
+<td align="right">0.158</td>
+<td align="right">0.124</td>
+<td align="right">0.686</td>
+<td align="right">0.701</td>
+</tr>
+<tr class="even">
+<td align="right">0.5</td>
+<td align="right">200</td>
+<td align="right">0.102</td>
+<td align="right">0.092</td>
+<td align="right">0.603</td>
+<td align="right">0.609</td>
+</tr>
+<tr class="odd">
+<td align="right">0.5</td>
+<td align="right">500</td>
+<td align="right">0.190</td>
+<td align="right">0.166</td>
+<td align="right">0.683</td>
+<td align="right">0.691</td>
+</tr>
+<tr class="even">
+<td align="right">0.5</td>
+<td align="right">1000</td>
+<td align="right">0.486</td>
+<td align="right">0.450</td>
+<td align="right">0.852</td>
+<td align="right">0.865</td>
+</tr>
+<tr class="odd">
+<td align="right">0.7</td>
+<td align="right">200</td>
+<td align="right">0.260</td>
+<td align="right">0.260</td>
+<td align="right">0.694</td>
+<td align="right">0.701</td>
+</tr>
+<tr class="even">
+<td align="right">0.7</td>
+<td align="right">500</td>
+<td align="right">0.510</td>
+<td align="right">0.530</td>
+<td align="right">0.864</td>
+<td align="right">0.863</td>
+</tr>
+<tr class="odd">
+<td align="right">0.7</td>
+<td align="right">1000</td>
+<td align="right">0.876</td>
+<td align="right">0.870</td>
+<td align="right">0.976</td>
+<td align="right">0.978</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Verdict: NOT MET.</strong> Best β at the N=500 primary cells
+is 0.530 (<code>T_rowsum</code>, ρ=0.7), against 0.510 for
+<code>T_chi2_C02</code> — indistinguishable at R=500. At N=1000 both
+reach ≈0.87. The collapsed alternatives (<code>alt_no_low_nu</code>,
+<code>alt_small_gap</code>) stay at the size floor for every candidate.
+Per contract outcome 3: <strong><code>(C02, T_chi2, B = N/A)</code>
+stays frozen, and the thesis boundary moves to N = 1000</strong> (β ≈
+0.87–0.88 at ρ = 0.7). The conclusion is sharper than a failed tuning
+round: aggregation is <strong>not</strong> the binding constraint — no
+scalarization of the current per-pair scores recovers the missing power,
+so any future gain must come from the signal side
+(deeper/multi-<code>q</code> tail levels, continuous-weight primitives),
+each requiring a new contract.</p>
+</div>
+</div>
+<div id="why-t_zsum-failed-pair-level-autopsy-experiment-5" class="section level2">
+<h2>8. Why T_zsum failed: pair-level autopsy (Experiment 5)</h2>
+<p>Matched H0/H1 (<code>alt_reference</code> ρ=0.7 vs ordinary-t ν=8), N
+∈ {200, 500}, R=100, B=200 (<code>exp5_tzsum_autopsy_pairs.csv</code>).
+The five candidate failure modes resolve as:</p>
+<table>
+<caption>Pair-class autopsy (exp5_tzsum_autopsy_pairs.csv): |ell|
+levels, bootstrap-vs-analytic SE ratio, bootstrap bias, and pair-level
+AUC for both studentizations.</caption>
+<colgroup>
+<col width="4%" />
+<col width="10%" />
+<col width="8%" />
+<col width="12%" />
+<col width="12%" />
+<col width="13%" />
+<col width="14%" />
+<col width="12%" />
+<col width="12%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="right">N</th>
+<th align="left">pair_type</th>
+<th align="left">df_pair</th>
+<th align="right">abs_ell_H1</th>
+<th align="right">abs_ell_H0</th>
+<th align="right">se_ratio_H1</th>
+<th align="right">boot_bias_H1</th>
+<th align="right">auc_z_chi2</th>
+<th align="right">auc_z_boot</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="right">200</td>
+<td align="left">between</td>
+<td align="left">2-15</td>
+<td align="right">0.206</td>
+<td align="right">0.152</td>
+<td align="right">1.007</td>
+<td align="right">0.001</td>
+<td align="right">0.607</td>
+<td align="right">0.605</td>
+</tr>
+<tr class="even">
+<td align="right">200</td>
+<td align="left">between</td>
+<td align="left">2-8</td>
+<td align="right">0.201</td>
+<td align="right">0.151</td>
+<td align="right">1.005</td>
+<td align="right">0.002</td>
+<td align="right">0.602</td>
+<td align="right">0.600</td>
+</tr>
+<tr class="odd">
+<td align="right">200</td>
+<td align="left">between</td>
+<td align="left">2-5</td>
+<td align="right">0.186</td>
+<td align="right">0.156</td>
+<td align="right">1.005</td>
+<td align="right">0.001</td>
+<td align="right">0.558</td>
+<td align="right">0.557</td>
+</tr>
+<tr class="even">
+<td align="right">200</td>
+<td align="left">within</td>
+<td align="left">15-15</td>
+<td align="right">0.162</td>
+<td align="right">0.145</td>
+<td align="right">1.008</td>
+<td align="right">0.001</td>
+<td align="right">0.542</td>
+<td align="right">0.545</td>
+</tr>
+<tr class="odd">
+<td align="right">200</td>
+<td align="left">within</td>
+<td align="left">2-2</td>
+<td align="right">0.147</td>
+<td align="right">0.143</td>
+<td align="right">0.998</td>
+<td align="right">0.001</td>
+<td align="right">0.531</td>
+<td align="right">0.517</td>
+</tr>
+<tr class="even">
+<td align="right">200</td>
+<td align="left">within</td>
+<td align="left">8-8</td>
+<td align="right">0.153</td>
+<td align="right">0.145</td>
+<td align="right">1.003</td>
+<td align="right">0.002</td>
+<td align="right">0.521</td>
+<td align="right">0.526</td>
+</tr>
+<tr class="odd">
+<td align="right">200</td>
+<td align="left">between</td>
+<td align="left">5-15</td>
+<td align="right">0.160</td>
+<td align="right">0.158</td>
+<td align="right">1.009</td>
+<td align="right">0.001</td>
+<td align="right">0.509</td>
+<td align="right">0.507</td>
+</tr>
+<tr class="even">
+<td align="right">200</td>
+<td align="left">within</td>
+<td align="left">5-5</td>
+<td align="right">0.142</td>
+<td align="right">0.145</td>
+<td align="right">1.004</td>
+<td align="right">0.000</td>
+<td align="right">0.508</td>
+<td align="right">0.505</td>
+</tr>
+<tr class="odd">
+<td align="right">200</td>
+<td align="left">between</td>
+<td align="left">5-8</td>
+<td align="right">0.144</td>
+<td align="right">0.154</td>
+<td align="right">1.008</td>
+<td align="right">0.002</td>
+<td align="right">0.493</td>
+<td align="right">0.493</td>
+</tr>
+<tr class="even">
+<td align="right">200</td>
+<td align="left">between</td>
+<td align="left">8-15</td>
+<td align="right">0.144</td>
+<td align="right">0.150</td>
+<td align="right">1.010</td>
+<td align="right">0.002</td>
+<td align="right">0.488</td>
+<td align="right">0.490</td>
+</tr>
+<tr class="odd">
+<td align="right">500</td>
+<td align="left">between</td>
+<td align="left">2-15</td>
+<td align="right">0.179</td>
+<td align="right">0.095</td>
+<td align="right">1.002</td>
+<td align="right">0.001</td>
+<td align="right">0.750</td>
+<td align="right">0.749</td>
+</tr>
+<tr class="even">
+<td align="right">500</td>
+<td align="left">between</td>
+<td align="left">2-8</td>
+<td align="right">0.177</td>
+<td align="right">0.093</td>
+<td align="right">1.002</td>
+<td align="right">0.000</td>
+<td align="right">0.739</td>
+<td align="right">0.736</td>
+</tr>
+<tr class="odd">
+<td align="right">500</td>
+<td align="left">between</td>
+<td align="left">2-5</td>
+<td align="right">0.161</td>
+<td align="right">0.095</td>
+<td align="right">1.002</td>
+<td align="right">0.000</td>
+<td align="right">0.706</td>
+<td align="right">0.706</td>
+</tr>
+<tr class="even">
+<td align="right">500</td>
+<td align="left">between</td>
+<td align="left">5-15</td>
+<td align="right">0.109</td>
+<td align="right">0.103</td>
+<td align="right">1.004</td>
+<td align="right">0.000</td>
+<td align="right">0.521</td>
+<td align="right">0.522</td>
+</tr>
+<tr class="odd">
+<td align="right">500</td>
+<td align="left">between</td>
+<td align="left">5-8</td>
+<td align="right">0.103</td>
+<td align="right">0.101</td>
+<td align="right">1.004</td>
+<td align="right">0.000</td>
+<td align="right">0.508</td>
+<td align="right">0.506</td>
+</tr>
+<tr class="even">
+<td align="right">500</td>
+<td align="left">within</td>
+<td align="left">8-8</td>
+<td align="right">0.092</td>
+<td align="right">0.091</td>
+<td align="right">1.002</td>
+<td align="right">0.000</td>
+<td align="right">0.507</td>
+<td align="right">0.502</td>
+</tr>
+<tr class="odd">
+<td align="right">500</td>
+<td align="left">within</td>
+<td align="left">2-2</td>
+<td align="right">0.100</td>
+<td align="right">0.098</td>
+<td align="right">1.003</td>
+<td align="right">0.000</td>
+<td align="right">0.493</td>
+<td align="right">0.497</td>
+</tr>
+<tr class="even">
+<td align="right">500</td>
+<td align="left">within</td>
+<td align="left">15-15</td>
+<td align="right">0.091</td>
+<td align="right">0.093</td>
+<td align="right">1.000</td>
+<td align="right">0.000</td>
+<td align="right">0.488</td>
+<td align="right">0.490</td>
+</tr>
+<tr class="odd">
+<td align="right">500</td>
+<td align="left">between</td>
+<td align="left">8-15</td>
+<td align="right">0.096</td>
+<td align="right">0.101</td>
+<td align="right">0.999</td>
+<td align="right">0.001</td>
+<td align="right">0.476</td>
+<td align="right">0.480</td>
+</tr>
+<tr class="even">
+<td align="right">500</td>
+<td align="left">within</td>
+<td align="left">5-5</td>
+<td align="right">0.090</td>
+<td align="right">0.099</td>
+<td align="right">1.005</td>
+<td align="right">0.000</td>
+<td align="right">0.442</td>
+<td align="right">0.437</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>SE inflation: no.</strong>
+<code>sd_boot / se_analytic</code> = 1.00–1.01 in every pair class — the
+analytic delta-method SE is essentially exact, so bootstrap
+studentization had nothing to correct.</li>
+<li><strong>Bias shrinkage: no.</strong>
+<code>|ell_boot_mean| − |ell_original|</code> ≈ 0.000–0.002.</li>
+<li><strong>Threshold inflation: no.</strong> Null q95 of
+<code>T_zsum</code> ≈ <code>T_chi2</code>
+(exp5_tzsum_autopsy_aggregate.csv).</li>
+<li><strong>Signal-limited: yes.</strong> At N=200 even the strongest
+class (df 2–15) has mean |ell| 0.21 under H1 vs 0.15 under H0 against a
+per-pair SE of 0.19; best pair-level AUC is 0.61.</li>
+<li><strong>Pair dilution: yes.</strong> Only the ν=2-involving classes
+(2–5, 2–8, 2–15; 14 of 36 pairs) separate at all (AUC 0.71–0.75 at
+N=500); the remaining 22 pairs sit at AUC ≈ 0.5 and contribute only
+noise to any aggregate.</li>
+</ul>
+<p>This closes the report’s earlier open question: <code>T_zsum</code>
+was correctly rejected, and the same diagnosis (signal-limited +
+dilution) explains why the Experiment-3 aggregation variants could not
+help either — reweighting noise-dominated scores cannot manufacture
+separation.</p>
+</div>
+<div id="theoretical-calibration-line-scaled-χ²-approximation-experiment-5b" class="section level2">
+<h2>9. Theoretical calibration line: scaled-χ² approximation (Experiment
+5b)</h2>
+<p>Moment-matching the persisted pivotal null samples
+(<code>exp3_null_reference.csv</code>, M = 2000/N):
+<code>T ≈ c · χ²(ν_eff)</code> with <code>ν_eff = 2m²/v</code>,
+<code>c = v/(2m)</code>.</p>
+<table style="width:100%;">
+<caption>Scaled chi-square approximation vs empirical pivotal thresholds
+(exp5b_chisq_approx.csv). reject_H0raw_* = rejection rate of each
+threshold on the Stage-1 matched-H0 datasets.</caption>
+<colgroup>
+<col width="10%" />
+<col width="4%" />
+<col width="5%" />
+<col width="6%" />
+<col width="7%" />
+<col width="12%" />
+<col width="9%" />
+<col width="11%" />
+<col width="15%" />
+<col width="17%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">statistic</th>
+<th align="right">N</th>
+<th align="right">alpha</th>
+<th align="right">nu_eff</th>
+<th align="right">c_scale</th>
+<th align="right">tau_empirical</th>
+<th align="right">tau_chisq</th>
+<th align="right">tau_rel_diff</th>
+<th align="right">reject_H0raw_emp</th>
+<th align="right">reject_H0raw_chisq</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">T_chi2_C02</td>
+<td align="right">200</td>
+<td align="right">0.05</td>
+<td align="right">18.774</td>
+<td align="right">1.856</td>
+<td align="right">55.354</td>
+<td align="right">55.427</td>
+<td align="right">0.001</td>
+<td align="right">0.047</td>
+<td align="right">0.046</td>
+</tr>
+<tr class="even">
+<td align="left">T_chi2_C02</td>
+<td align="right">200</td>
+<td align="right">0.10</td>
+<td align="right">18.774</td>
+<td align="right">1.856</td>
+<td align="right">50.758</td>
+<td align="right">49.994</td>
+<td align="right">-0.015</td>
+<td align="right">0.086</td>
+<td align="right">0.092</td>
+</tr>
+<tr class="odd">
+<td align="left">T_chi2_C02</td>
+<td align="right">500</td>
+<td align="right">0.05</td>
+<td align="right">18.027</td>
+<td align="right">1.978</td>
+<td align="right">57.939</td>
+<td align="right">57.169</td>
+<td align="right">-0.013</td>
+<td align="right">0.042</td>
+<td align="right">0.044</td>
+</tr>
+<tr class="even">
+<td align="left">T_chi2_C02</td>
+<td align="right">500</td>
+<td align="right">0.10</td>
+<td align="right">18.027</td>
+<td align="right">1.978</td>
+<td align="right">51.675</td>
+<td align="right">51.470</td>
+<td align="right">-0.004</td>
+<td align="right">0.088</td>
+<td align="right">0.090</td>
+</tr>
+<tr class="odd">
+<td align="left">T_chi2_C02</td>
+<td align="right">1000</td>
+<td align="right">0.05</td>
+<td align="right">17.900</td>
+<td align="right">1.993</td>
+<td align="right">57.325</td>
+<td align="right">57.274</td>
+<td align="right">-0.001</td>
+<td align="right">0.045</td>
+<td align="right">0.046</td>
+</tr>
+<tr class="even">
+<td align="left">T_chi2_C02</td>
+<td align="right">1000</td>
+<td align="right">0.10</td>
+<td align="right">17.900</td>
+<td align="right">1.993</td>
+<td align="right">51.536</td>
+<td align="right">51.547</td>
+<td align="right">0.000</td>
+<td align="right">0.091</td>
+<td align="right">0.091</td>
+</tr>
+<tr class="odd">
+<td align="left">T_rowsum</td>
+<td align="right">200</td>
+<td align="right">0.05</td>
+<td align="right">8.218</td>
+<td align="right">24.019</td>
+<td align="right">380.143</td>
+<td align="right">379.930</td>
+<td align="right">-0.001</td>
+<td align="right">0.040</td>
+<td align="right">0.040</td>
+</tr>
+<tr class="even">
+<td align="left">T_rowsum</td>
+<td align="right">200</td>
+<td align="right">0.10</td>
+<td align="right">8.218</td>
+<td align="right">24.019</td>
+<td align="right">331.999</td>
+<td align="right">327.909</td>
+<td align="right">-0.012</td>
+<td align="right">0.080</td>
+<td align="right">0.084</td>
+</tr>
+<tr class="odd">
+<td align="left">T_rowsum</td>
+<td align="right">500</td>
+<td align="right">0.05</td>
+<td align="right">8.115</td>
+<td align="right">25.090</td>
+<td align="right">396.283</td>
+<td align="right">393.179</td>
+<td align="right">-0.008</td>
+<td align="right">0.038</td>
+<td align="right">0.039</td>
+</tr>
+<tr class="even">
+<td align="left">T_rowsum</td>
+<td align="right">500</td>
+<td align="right">0.10</td>
+<td align="right">8.115</td>
+<td align="right">25.090</td>
+<td align="right">336.230</td>
+<td align="right">339.077</td>
+<td align="right">0.008</td>
+<td align="right">0.083</td>
+<td align="right">0.080</td>
+</tr>
+<tr class="odd">
+<td align="left">T_rowsum</td>
+<td align="right">1000</td>
+<td align="right">0.05</td>
+<td align="right">7.907</td>
+<td align="right">25.657</td>
+<td align="right">392.669</td>
+<td align="right">394.486</td>
+<td align="right">0.005</td>
+<td align="right">0.039</td>
+<td align="right">0.039</td>
+</tr>
+<tr class="even">
+<td align="left">T_rowsum</td>
+<td align="right">1000</td>
+<td align="right">0.10</td>
+<td align="right">7.907</td>
+<td align="right">25.657</td>
+<td align="right">339.383</td>
+<td align="right">339.652</td>
+<td align="right">0.001</td>
+<td align="right">0.080</td>
+<td align="right">0.080</td>
+</tr>
+</tbody>
+</table>
+<p>The analytic threshold reproduces the empirical one within ±1.7% for
+every statistic and N, with identical achieved rejection on held-out
+null data. For <code>T_chi2_C02</code> the null is compactly
+<code>T ≈ 1.9 · χ²(18)</code>, stable in N: the mean matches χ²(36) (≈
+36), but dependence among the 36 pair scores halves the effective
+degrees of freedom and doubles the scale. This is the “theoretical line”
+for calibration — it still requires the one-off null-moment estimate (or
+the values above), and it does not replace the full-grid size
+validation, but it removes the need to re-simulate M = 2000 references
+for new <code>N</code>.</p>
+</div>
+</div>
+<div id="next-steps" class="section level1">
+<h1>Next steps</h1>
+<p><strong>Status (2026-07-09)</strong>: items 1, 2, and 4 below are now
+resolved by the post-freeze round — item 1 by Section 8 (verdict:
+signal-limited + pair dilution; bootstrap SE ≡ analytic SE), item 2 by
+Section 7 (top-K tested at K ∈ {1,4,8,16}: none beats T_chi2; only
+T_rowsum ties/edges it, and no candidate moves power materially), item 4
+by Section 9 (Alternative 1 works to ±1.7%; Alternative 2, T_mahal, is
+size-valid but <em>loses</em> power and was rejected). Item 3 (scope
+map) was already covered by Section 6 and is re-confirmed by the
+Experiment-3 collapsed cells. The remaining open lever is signal-side:
+deeper/multi-<code>q</code> tail levels or continuous-weight primitives
+(deferred, new contract required), plus the deferred decision-relevance
+experiment (<code>run_exp4_relevance.R</code> design in the planning
+notes) to defend the undetectable region. Original next-steps text kept
+below for the record.</p>
+<div id="why-t_zsum-fails-to-improve-power" class="section level2">
+<h2>1. why T_zsum fails to improve power</h2>
+<p>compare, pair by pair, under matched H0 and H1: ell_original,
+analytic se, bootstrap sd(ell_b), z_chi2, z_boot, and their AUC. That
+would tell whether bootstrap is shrinking true signal pairs, inflating
+null thresholds, or simply confirming that the signal is too small.</p>
+<p>Goal: determine why T_zsum did not improve power over T_chi2_C02.
+Core question: Did bootstrap studentization fail because it shrinks true
+signal pairs, because it raises the null threshold, or because the
+underlying ell_ij signal is too weak?</p>
+<ol style="list-style-type: decimal">
+<li>Use matched H0/H1 datasets Focus first on the most relevant cells:
+alt_reference, rho = 0.7, N = 200 alt_reference, rho = 0.7, N = 500
+matched ordinary-t null with common nu = round(mean(c(2,5,8,15)))
+optionally add rho = 0.5 after the first pass Use modest diagnostics
+first, e.g. R = 100, B = 200, because pair-level bootstrap summaries can
+get large.</li>
+<li>Record pair-level quantities For each dataset and each pair (i,j),
+store: pair_id, i, j true pair type: same group vs different group true
+group df pair: e.g. 2-5, 2-8, 8-15 A, B ell_original = log((A+a)/(B+a))
+analytic_se z_chi2 = ell_original / analytic_se bootstrap ell_b
+summary:ell_boot_mean ell_boot_sd ell_boot_bias = ell_boot_mean -
+ell_original z_boot = ell_boot_mean / ell_boot_sd</li>
+</ol>
+<p>contribution comparison:z_chi2_sq z_boot_sq delta_z_sq = z_boot_sq -
+z_chi2_sq</p>
+<ol start="3" style="list-style-type: decimal">
+<li>Compare H0 vs H1 separation pair-by-pair For each pair class,
+compute: mean/median abs(ell_original) under H0 and H1 mean/median
+analytic_se mean/median ell_boot_sd ratio ell_boot_sd / analytic_se AUC
+of abs(z_chi2) for H1 vs H0 AUC of abs(z_boot) for H1 vs H0 AUC
+difference: AUC_boot - AUC_chi2 This directly answers whether bootstrap
+improves ranking/separation, not just scale.</li>
+<li>Check aggregate behavior For each dataset, compute: T_chi2 =
+sum(z_chi2^2) T_zsum = sum(z_boot^2) null quantiles for both H1 score
+distributions separation measures:H1 mean minus H0 mean standardized
+separation AUC power at calibrated threshold</li>
+</ol>
+<p>Important: compare both the raw score distribution and the calibrated
+threshold. T_zsum may improve raw separation slightly but lose after its
+null threshold rises. 5. Interpret with three failure modes The final
+report should classify the result into one or more of these:
+Signal-limited: ell_original is small under H1; bootstrap cannot help.
+SE inflation: ell_boot_sd &gt; analytic_se, so true signal pairs are
+shrunk. Threshold inflation: H0 T_zsum distribution shifts upward,
+raising tau_alpha. Bias shrinkage: ell_boot_mean is closer to zero than
+ell_original, reducing useful rare tail evidence. Pair dilution: only a
+subset of between-group pairs carry signal; many weak pairs dominate
+aggregate noise.</p>
+<p>Expected Report Shape Setup: cells, R, B, matched null, seed.
+Pair-level table: df_pair, pair type, mean_abs_ell_H1, se_ratio,
+AUC_z_chi2, AUC_z_boot. Aggregate table: N, T_chi2_AUC, T_zsum_AUC,
+thresholds, power. Verdict: which failure mode dominates.
+Recommendation: whether T_zsum deserves more work or should remain
+rejected. My prior expectation: the dominant explanation will be
+signal-limited plus SE/threshold inflation. Bootstrap probably estimates
+uncertainty more honestly, but after recalibration it does not improve
+H1-vs-H0 separation enough to recover n=200 power.</p>
+<p>’Read scripts/chapter4/v4_GTCScreening/formal_test_goal.md,
+experiment1_contract.md, experiment2_contract.md, task.md, and
+R/gtc_screening_lib.R.</p>
+<p>Design and run a lightweight, read-only diagnostic if possible
+without modifying existing outputs. If code is needed, write only a
+temporary script under /tmp, not the repo.</p>
+<p>Goal: explain why T_zsum did not improve over T_chi2_C02 in
+Experiment 2.</p>
+<p>Use matched H0/H1 simulations for alt_reference, rho=0.7, N in
+{200,500}, R=100, B=200. For each pair, compute ell_original,
+analytic_se, bootstrap sd(ell_b), z_chi2, z_boot, pair type, df pair,
+and contribution differences. Summarize pair-level and aggregate H0/H1
+separation, AUC, threshold effects, and whether bootstrap shrinks true
+signal pairs or mainly raises null thresholds.</p>
+<p>Return a concise report with tables and a clear verdict. Do not
+modify repository files.’</p>
+</div>
+<div id="test-top20z_ij-as-a-potential-improvement" class="section level2">
+<h2>2. test top20(z_ij) as a potential improvement</h2>
+<p>T_top8 = sum largest 8 z^2</p>
+</div>
+<div id="scope-robustness-map-is-definitely-needed." class="section level2">
+<h2>3. scope / robustness map is definitely needed.</h2>
+<p>Requirement β ≥ 0.90 … for the detectable alternative set: grouped-t
+copulas that contain a low/moderate-ν group … Power is reported honestly
+across the alternative grid, including where it collapses”</p>
+</div>
+<div id="about-null-calibartion" class="section level2">
+<h2>4. About null calibartion</h2>
+<p>Right now it’s computed pairwise in advance. but i would like to see
+if there’s a theoretical way to compute the null distribution of
+T_chi2_C02 directly, which is related to certain distributions that can
+be used to compute the threshold without needing to simulate M=2000
+datasets per N.</p>
+<p>This would be a nice theoretical result, but not strictly necessary
+for the current report.</p>
+<div id="alternative-1-effective-degrees-of-freedom-χ²-approximation" class="section level3">
+<h3>Alternative 1: Effective Degrees-of-Freedom χ² Approximation</h3>
+<p>This keeps the simple statistic: <code>T = sum z_ij^2</code> Then
+approximate its null distribution by a scaled chi-square:
+<code>T ≈ c * χ²_νeff</code> Choose c and νeff so the approximation has
+the same null mean and variance as the empirical null.</p>
+<p>For a scaled chi-square: <code>E[c χ²_ν] = cν</code>
+<code>Var[c χ²_ν] = 2c²ν</code></p>
+<p>If the empirical null has mean m and variance v, solve:
+<code>νeff = 2m² / v</code> <code>c = v / (2m)</code> Then the threshold
+is: <code>tau_alpha = c * qchisq(1 - alpha, df = νeff)</code></p>
+</div>
+<div id="alternative-2-covariance-adjusted-quadratic-form" class="section level3">
+<h3>Alternative 2: Covariance-Adjusted Quadratic Form</h3>
+<p><code>z ~ approximately N(0, Sigma_z)</code>
+<code>T_mahal = z&#39; Sigma_z^{-1} z</code> , and
+<code>T_mahal ~ χ²(rank(Sigma_z))</code></p>
+</div>
+</div>
 </div>
 
 

@@ -1,0 +1,270 @@
+---
+title: "Grouped-t Screening — Oracle Ceiling Report"
+output:
+  html_document:
+    toc: true
+    toc_depth: 3
+    code_folding: hide
+---
+
+```{r setup, include=FALSE}
+find_root <- function(start) {
+  cur <- normalizePath(start, mustWork = FALSE)
+  while (!file.exists(file.path(cur, "THESIS_STATE.md")) && dirname(cur) != cur) cur <- dirname(cur)
+  cur
+}
+
+input_dir <- dirname(knitr::current_input(dir = TRUE))
+project_root <- find_root(input_dir)
+knitr::opts_knit$set(root.dir = project_root)
+setwd(project_root)
+
+knitr::opts_chunk$set(
+  echo = FALSE,
+  message = FALSE,
+  warning = FALSE,
+  fig.width = 10,
+  fig.height = 6
+)
+
+required_packages <- c("dplyr", "ggplot2", "tidyr", "knitr")
+missing_packages <- required_packages[!vapply(required_packages, requireNamespace, logical(1), quietly = TRUE)]
+if (length(missing_packages)) {
+  stop("Missing required package(s): ", paste(missing_packages, collapse = ", "), call. = FALSE)
+}
+
+library(dplyr)
+library(ggplot2)
+library(tidyr)
+library(knitr)
+
+res_dir <- file.path("scripts", "chapter4", "v4_GTCScreening", "results")
+
+read_res <- function(name, required_cols) {
+  path <- file.path(res_dir, name)
+  if (!file.exists(path)) stop("Missing durable CSV: ", path, call. = FALSE)
+  x <- read.csv(path, stringsAsFactors = FALSE)
+  missing <- setdiff(required_cols, names(x))
+  if (length(missing)) {
+    stop(name, " is missing required column(s): ", paste(missing, collapse = ", "), call. = FALSE)
+  }
+  x
+}
+
+ceilings <- read_res(
+  "oracle_ceilings.csv",
+  c("statistic", "q", "o3_role", "sparse_bin_rate", "threshold_stable", "nu1", "nu2", "rho", "N", "alpha", "threshold",
+    "size", "size_lwr", "size_upr", "power", "power_lwr", "power_upr", "auc", "runtime_sec")
+)
+params <- read_res(
+  "oracle_pseudotrue_parameters.csv",
+  c("comparison", "nu1", "nu2", "rho", "nu_hat", "kl", "runtime_sec")
+)
+qc <- read_res(
+  "oracle_numerical_qc.csv",
+  c("comparison", "nu1", "nu2", "rho", "density_noise", "kl_neighbour_gap")
+)
+
+alpha_main <- 0.05
+main <- ceilings %>% filter(abs(alpha - alpha_main) < 1e-10)
+
+method_label <- function(statistic, q) {
+  ifelse(statistic == "O2_tau", "O2-tau",
+    ifelse(statistic == "O2_KL", "O2-KL",
+      ifelse(statistic == "O3_count_pseudo_lr", paste0("O3(q=", format(q, trim = TRUE), ")"),
+        ifelse(statistic == "T_chi2_C02", "C02 q=.60", statistic))))
+}
+
+main <- main %>%
+  mutate(
+    df_pair = paste0("(", nu1, ", ", nu2, ")"),
+    rho_label = paste0("rho = ", rho),
+    method = method_label(statistic, q),
+    o3_role = ifelse(is.na(o3_role), "not_O3", o3_role)
+  )
+
+o2_target <- main %>%
+  filter(statistic == "O2_tau") %>%
+  transmute(
+    nu1, nu2, rho, N,
+    o2_power = power,
+    o2_lwr = power_lwr,
+    o2_upr = power_upr,
+    oracle_target = case_when(
+      power_upr < 0.90 ~ "blocks 90% target",
+      power_lwr >= 0.90 ~ "permits 90% target",
+      TRUE ~ "indeterminate"
+    )
+  )
+
+c02_target <- main %>%
+  filter(statistic == "T_chi2_C02") %>%
+  select(nu1, nu2, rho, N, c02_power = power, c02_lwr = power_lwr, c02_upr = power_upr)
+
+best_o3 <- main %>%
+  filter(statistic == "O3_count_pseudo_lr", o3_role == "formal_secondary") %>%
+  group_by(nu1, nu2, rho, N) %>%
+  slice_max(power, n = 1, with_ties = FALSE) %>%
+  ungroup() %>%
+  transmute(nu1, nu2, rho, N, best_o3_q = q, best_o3_power = power,
+            best_o3_lwr = power_lwr, best_o3_upr = power_upr)
+
+decision_cells <- o2_target %>%
+  left_join(best_o3, by = c("nu1", "nu2", "rho", "N")) %>%
+  left_join(c02_target, by = c("nu1", "nu2", "rho", "N")) %>%
+  mutate(
+    conclusion = case_when(
+      oracle_target == "blocks 90% target" ~ "information-limited for the 90% target",
+      !is.na(best_o3_upr) & best_o3_lwr >= 0.90 & c02_upr < 0.90 ~ "count representation has headroom; C02 loses it",
+      !is.na(best_o3_upr) & best_o3_upr < 0.90 & c02_upr < 0.90 ~ "even the tested count representations miss the target",
+      c02_lwr >= 0.90 ~ "C02 reaches the target",
+      TRUE ~ "indeterminate; retain intervals and do not over-claim"
+    )
+  )
+```
+
+# Scope and reading guide
+
+This report reads durable outputs from the oracle-ceiling run and performs no simulation or model
+fitting.  The primary result is the common-Kendall-scale O2-tau comparison at actual level 5%.
+O2-KL is an anchor-only robustness comparison.  O3(q=.75) and O3(q=.80) are formal secondary
+count-oracle results; O3(q=.95) is descriptive unless its stored `o3_role` is `formal_secondary`.
+
+# Critical numbers
+
+```{r primary-table}
+primary_table <- main %>%
+  filter(method %in% c("O2-tau", "O2-KL", "C02 q=.60") |
+           statistic == "O3_count_pseudo_lr") %>%
+  select(df_pair, rho, N, method, o3_role, threshold,
+         size, size_lwr, size_upr, power, power_lwr, power_upr, auc, runtime_sec) %>%
+  arrange(df_pair, rho, N, method)
+
+kable(
+  primary_table,
+  digits = 3,
+  caption = "Level-5% operating characteristics. O3(q=.95) is interpreted only according to its stored role."
+)
+```
+
+```{r pseudotrue-table}
+kable(
+  params %>% arrange(comparison, nu1, nu2, rho),
+  digits = 4,
+  caption = "Pseudo-true parameters and KL diagnostics. O2-tau fixes Sigma from population Kendall's tau; O2-KL optimizes scale only on the anchor cells."
+)
+```
+
+# Power and information plots
+
+```{r power-lines, fig.cap="Level-5% power versus sample size. Error bars are exact binomial 95% intervals."}
+plot_methods <- main %>%
+  filter(statistic %in% c("O2_tau", "O2_KL", "T_chi2_C02", "O3_count_pseudo_lr"))
+
+ggplot(plot_methods, aes(x = N, y = power, colour = method, group = method)) +
+  geom_hline(yintercept = 0.90, linetype = "dashed", colour = "grey45") +
+  geom_line() +
+  geom_point() +
+  geom_errorbar(aes(ymin = power_lwr, ymax = power_upr), width = 25) +
+  facet_grid(df_pair ~ rho_label) +
+  scale_y_continuous(limits = c(0, 1)) +
+  labs(x = "Sample size N", y = "Power", colour = "Statistic") +
+  theme_minimal(base_size = 11)
+```
+
+```{r o3-depth-lines, fig.cap="O3 count-oracle power by tail depth. The 0.95 curve is diagnostic unless its count-stability gate passed."}
+o3_depth <- main %>% filter(statistic == "O3_count_pseudo_lr")
+
+ggplot(o3_depth, aes(x = q, y = power, colour = factor(N), group = factor(N))) +
+  geom_hline(yintercept = 0.90, linetype = "dashed", colour = "grey45") +
+  geom_line() +
+  geom_point(aes(shape = o3_role)) +
+  geom_errorbar(aes(ymin = power_lwr, ymax = power_upr), width = 0.012) +
+  facet_grid(df_pair ~ rho_label) +
+  scale_y_continuous(limits = c(0, 1)) +
+  labs(x = "Tail threshold q", y = "O3(q) power", colour = "N", shape = "O3 role") +
+  theme_minimal(base_size = 11)
+```
+
+```{r size-lines, fig.cap="Achieved size at the nominal level 5% threshold; intervals should cover or lie below 0.05 for an interpretable power comparison."}
+ggplot(plot_methods, aes(x = N, y = size, colour = method, group = method)) +
+  geom_hline(yintercept = 0.05, linetype = "dashed", colour = "grey45") +
+  geom_line() +
+  geom_point() +
+  geom_errorbar(aes(ymin = size_lwr, ymax = size_upr), width = 25) +
+  facet_grid(df_pair ~ rho_label) +
+  scale_y_continuous(limits = c(0, 0.15)) +
+  labs(x = "Sample size N", y = "Achieved size", colour = "Statistic") +
+  theme_minimal(base_size = 11)
+```
+
+# O3 q=.95 stability gate
+
+```{r o3-stability-table}
+o3_stability <- main %>%
+  filter(statistic == "O3_count_pseudo_lr", q == 0.95) %>%
+  select(df_pair, rho, N, o3_role, sparse_bin_rate, threshold_stable,
+         size, size_lwr, size_upr, power, power_lwr, power_upr)
+
+kable(
+  o3_stability,
+  digits = 3,
+  caption = "Extreme-tail O3(q=.95) result. The runner must assign `formal_secondary` only after the independent sparse-count and threshold-stability gate passes."
+)
+```
+
+# Decision table
+
+```{r decision-table}
+kable(
+  decision_cells %>%
+    arrange(nu1, nu2, rho, N),
+  digits = 3,
+  caption = "Cell-level decision table. A 90% target is permitted or blocked only by the O2-tau confidence interval, not by a point estimate."
+)
+```
+
+# Numerical-quality checks
+
+```{r numerical-qc}
+kable(
+  qc %>% arrange(comparison, nu1, nu2, rho),
+  digits = 6,
+  caption = "Density-evaluation numerical quality. Evaluation noise must remain small relative to the local KL separation."
+)
+```
+
+# Claim--evidence handoff
+
+```{r claim-evidence-handoff}
+claim_evidence <- decision_cells %>%
+  transmute(
+    claim = case_when(
+      oracle_target == "blocks 90% target" ~ "The 90% level-5% target is blocked by the common-Kendall-scale oracle in this cell.",
+      conclusion == "count representation has headroom; C02 loses it" ~ "The count representation retains sufficient information, but fixed-q C02 does not reach the target in this cell.",
+      conclusion == "C02 reaches the target" ~ "The calibrated C02 screen reaches the predeclared target in this cell.",
+      TRUE ~ "No definitive target-level claim is supported in this cell."
+    ),
+    evidence = sprintf(
+      "O2-tau power %.3f [%.3f, %.3f]; best formal O3 q=%s power=%s; C02 power=%s.",
+      o2_power, o2_lwr, o2_upr,
+      ifelse(is.na(best_o3_q), "NA", format(best_o3_q, trim = TRUE)),
+      ifelse(is.na(best_o3_power), "NA", format(round(best_o3_power, 3), nsmall = 3)),
+      ifelse(is.na(c02_power), "NA", format(round(c02_power, 3), nsmall = 3))
+    ),
+    source = "results/oracle_ceilings.csv; this report's decision table",
+    limitation = "Applies only to the stated d=6 partition, DGP, scale, N, and common-Kendall-scale rule. O3(q=.95) is excluded unless its stability gate passed."
+  )
+
+kable(
+  claim_evidence,
+  caption = "Writing-ready claim--evidence handoff. Copy only claims whose stated cell and limitation remain visible in the thesis text."
+)
+```
+
+# Required interpretation discipline
+
+- Do not call an O3 depth the winner merely because its point estimate is largest.
+- Do not use O3(q=.95) as inferential evidence when its stored role is diagnostic.
+- Do not claim an intrinsic dataset limit when O2-tau's upper 95% power limit still reaches 0.90.
+- Do not extend any conclusion beyond the stated d=6, group partition, scale, and degrees-of-freedom cell.

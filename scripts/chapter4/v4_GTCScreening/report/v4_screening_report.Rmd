@@ -178,6 +178,60 @@ counts against the theoretical grid (`C02_V07_V04_theoretical_grid.csv`) at nega
 within 6x analytic SE of the theoretical value at `N_mc = 300000`), i.e. a 100% pass rate — this is
 Gate G0, already recorded as PASS in `task.md`.
 
+## Assumption: invariance of the pivotal `tau_alpha` reference across `N`, `rho` and `nu` 
+
+In theory, approximately yes for `T_chi2 / T_zsum` under ideal asymptotics, but not exactly in this experiment.
+If each pair score
+`z_ij = ell_ij / se_ij`
+were asymptotically standard normal under H0, and if the 36 pair scores were independent, then
+`T_chi2 = sum z_ij^2`
+would look like chi-square(36), whose threshold is invariant to `N`, `nu`, and `rho`.
+But the real statistic violates several parts of that ideal:
+the 36 pair scores are dependent because they share variables and observations;
+- tail counts are sparse at q=0.6, especially for N=200;
+- the pair regions depend on estimated Kendall-tau sign;
+- `ell_ij` is a nonlinear log-ratio with Laplace smoothing;
+- under different rho, the tail-region count distribution changes;
+- under different nu, tail dependence changes the count variance, even if the expected asymmetry is zero;
+- for `T_zsum`, bootstrap studentization adds its own finite-B randomness.
+So the better statement is:
+`tau_alpha` is hoped to be near-pivotal, meaning weakly dependent on nuisance parameters, but Experiment 1 exists exactly because this invariance is not guaranteed.
+
+For T_chi2_C02, the threshold was stable across **N**: about 55.7, 57.8, 58.0;
+but the achieved size still varied by **scale**, worst at high `rho`;
+nominal alpha=0.10 threshold over-rejected, so the nominal 0.05 threshold had to be used to get actual worst-case size 0.076.
+For `T_zsum`, thresholds were also around the same scale, but less stable:
+N=200, B=200: 58.68
+N=500, B=200: 58.27
+N=1000, B=200: 61.58
+
+Tested finite samples, especially N=200, it is only approximate. The report’s pivotal calibration is a pragmatic compromise: use one canonical null threshold, then verify worst-case size on a grid.
+
+## Possible reason that `T_zsum` fails 
+
+In theory, `T_zsum` can improve the SE estimate, mean `zeta_ij` can improve estimation. But failed to improve our power at N=200.
+**Better standardization cannot create tail-asymmetry signal when the empirical ell_ij itself is too weak at n=200.**
+Main reasons I think it did not help:
+
+
+- Bootstrap SE may be larger, not smaller.
+The analytic SE is sqrt(1/(A+a)+1/(B+a)), which treats pair counts rather locally. The bootstrap SD of ell_ij includes more finite-sample instability from row resampling, small tail counts, dependence, and nonlinear log-ratio behavior. If analytic SE was optimistic, bootstrap studentization shrinks z_ij, especially at n=200.
+
+- The bottleneck is weak ell_ij, not noisy se_ij.
+In the favorable case, rho=0.7, nu=(2,5,8,15), power was only 0.200 at N=200 for T_chi2. That says many simulated datasets simply do not show enough pairwise tail asymmetry above null variation. Bootstrap can estimate uncertainty better, but if ell_ij is often near null, there is no SE trick that recovers lost information.
+
+- Bootstrap averaging can shrink rare extreme evidence.
+The implementation computes bootstrap ell_b, then uses mean(ell_b) / sd(ell_b). That is not just replacing analytic SE in ell_original / se; it also replaces the numerator with a bootstrap mean. For sparse or unstable tail counts, this can denoise, but it can also pull rare large empirical log-ratios back toward the center.
+
+- The aggregate has 36 pairs, many of which are weak or null-like.
+T_zsum = sum z_ij^2 studentizes every pair. Under H1, not all pairs have strong signal; some are weak because of high-ν groups, small ν gaps, or effective correlation. Better SE on weak pairs can reduce noise, but it also reduces accidental large contributions. Net separation can stay almost unchanged.
+
+- B=200 is not magic.
+The result still has bootstrap Monte Carlo noise. The report saw a noticeable B-sensitivity cell: at rho=0.7, N=200, power was 0.168 for B=100 and 0.234 for B=200. That suggests T_zsum itself is not perfectly stable in the small-n regime.
+
+**These results suggest the main problem is low signal-to-null separation in the tail asymmetry statistic itself, especially at N=200. T_zsum improves the uncertainty model, but after recalibration it does not materially improve the ranking/separation of H1 from H0.**
+-> **might be useful to use top20(z_ij)**
+
 # 3. Power curves
 
 Power is read from `exp2_power.csv` (Stage A: `R = 500`/cell) for the frozen `(C02, T_chi2)` at the
@@ -466,3 +520,285 @@ design failure to be tuned away reactively (`experiment2_contract.md` Acceptance
   per-pair rejection rates even under GTC alternatives at matched `N`; the aggregate AR-based
   statistic is directionally far more sensitive, though the two are not a strict apples-to-apples
   comparison (different unit of analysis, `d`, and alternative design).
+
+# Post-freeze round: Experiments 3 & 5 (2026-07-09)
+
+Everything below reads durable CSVs produced by `run_exp3_stats_shootout.R`,
+`run_exp5_tzsum_autopsy.R`, and `run_exp5b_chisq_approx.R` (`experiment3_contract.md`; seed-pinned,
+BASE 20260709). Revised target for this round (user-approved): **β ≥ 0.90 at N = 500 on
+`alt_reference`, ρ ∈ {0.5, 0.7}**, size gate unchanged. `q`/`a`/`B` stayed frozen; the sanctioned
+lever was a new scalarization of the per-pair `z` scores.
+
+```{r exp3-load}
+exp3_auc   <- read_res("exp3_shootout_auc.csv")
+exp3_size  <- read_res("exp3_size_pivotal.csv")
+exp3_power <- read_res("exp3_power.csv")
+exp5_pairs <- read_res("exp5_tzsum_autopsy_pairs.csv")
+exp5_agg   <- read_res("exp5_tzsum_autopsy_aggregate.csv")
+exp5b      <- read_res("exp5b_chisq_approx.csv")
+```
+
+## 7. Aggregation-statistic shootout (Experiment 3)
+
+Candidates, all computed from the same `gtc_pairwise()` pass (C02 primitive unchanged):
+`T_top1/4/8/16` (sum of K largest z²), `T_rowsum` (signed variable-level pooling
+`s_i = Σ ±z`, `T = Σ s_i²`), `T_wchi2` (|ρ̂|-weighted Σ z²), `T_mahal` (Mahalanobis form with
+null moments from the canonical model), against the frozen `T_chi2_C02`.
+
+### Gate G3-A: threshold-free AUC ranking
+
+```{r exp3-auc-table}
+auc_primary <- exp3_auc %>%
+  filter(alt == "alt_reference", rho %in% c(0.5, 0.7), N %in% c(500, 1000)) %>%
+  select(rho, N, statistic, auc, delta_auc_vs_chi2, se_delta_boot) %>%
+  arrange(rho, N, desc(auc))
+kable(auc_primary, digits = 3,
+      caption = "Stage-1 AUC on the primary cells (alt_reference, R=500/hypothesis; delta vs T_chi2_C02 with paired-bootstrap SE) — exp3_shootout_auc.csv.")
+```
+
+Only **`T_rowsum` cleared the advance gate** (ΔAUC +0.013 ± 0.004 at ρ=0.5, N=1000; no
+regression elsewhere). Two pre-registered expectations were confirmed and one refuted:
+max-type/top-K statistics lose (the signal is not ultra-sparse — consistent with the Stage-0
+prior from `smoke_detection_auc_allstats.csv`), and `T_wchi2` is flat; but `T_mahal` — expected
+to help — is **much worse** (ΔAUC −0.08 to −0.14): decorrelating by the null covariance
+suppresses exactly the leading dependence directions along which the grouped-t signal lives.
+
+### Gate G3-B: size (full 48-cell grid × 3 N, R = 1000)
+
+```{r exp3-size-table}
+size_summary3 <- exp3_size %>%
+  group_by(statistic, alpha) %>%
+  summarise(worst_case_size = max(reject_rate), .groups = "drop") %>%
+  arrange(statistic, alpha)
+kable(size_summary3, digits = 3,
+      caption = "Worst-case size over the full null grid (exp3_size_pivotal.csv). Operating threshold = nominal 0.05, as in Experiment 1.")
+```
+
+`T_rowsum` is size-valid (worst-case 0.098 at the nominal-0.05 threshold). The re-run also
+re-validates `T_chi2_C02` under the new pinned-seed scheme (worst-case 0.082, vs 0.076 in
+Experiment 1; thresholds match within Monte-Carlo error), and reproduces the threshold-label
+inversion (nominal-0.10 fails for both statistics).
+
+### Gate G3-C: power at the operating thresholds
+
+```{r exp3-power-table}
+pow3 <- exp3_power %>%
+  filter(alt == "alt_reference") %>%
+  select(statistic, rho, N, power, auc) %>%
+  tidyr::pivot_wider(names_from = statistic, values_from = c(power, auc)) %>%
+  arrange(rho, N)
+kable(pow3, digits = 3,
+      caption = "Power at the operating (nominal-0.05) thresholds, alt_reference (exp3_power.csv, R=500). Stage-3 reuses the Stage-1 datasets; numbers differ from exp2_power.csv only by seed scheme.")
+```
+
+**Verdict: NOT MET.** Best β at the N=500 primary cells is 0.530 (`T_rowsum`, ρ=0.7), against
+0.510 for `T_chi2_C02` — indistinguishable at R=500. At N=1000 both reach ≈0.87. The collapsed
+alternatives (`alt_no_low_nu`, `alt_small_gap`) stay at the size floor for every candidate.
+Per contract outcome 3: **`(C02, T_chi2, B = N/A)` stays frozen, and the thesis boundary moves
+to N = 1000** (β ≈ 0.87–0.88 at ρ = 0.7). The conclusion is sharper than a failed tuning round:
+aggregation is **not** the binding constraint — no scalarization of the current per-pair scores
+recovers the missing power, so any future gain must come from the signal side (deeper/multi-`q`
+tail levels, continuous-weight primitives), each requiring a new contract.
+
+## 8. Why T_zsum failed: pair-level autopsy (Experiment 5)
+
+Matched H0/H1 (`alt_reference` ρ=0.7 vs ordinary-t ν=8), N ∈ {200, 500}, R=100, B=200
+(`exp5_tzsum_autopsy_pairs.csv`). The five candidate failure modes resolve as:
+
+```{r exp5-pair-table}
+pair_summary <- exp5_pairs %>%
+  group_by(N, pair_type, df_pair) %>%
+  summarise(
+    abs_ell_H1 = mean(abs(ell_original[hypothesis == "H1"])),
+    abs_ell_H0 = mean(abs(ell_original[hypothesis == "H0"])),
+    se_ratio_H1 = mean((ell_boot_sd / analytic_se)[hypothesis == "H1"]),
+    boot_bias_H1 = mean((abs(ell_boot_mean) - abs(ell_original))[hypothesis == "H1"]),
+    .groups = "drop"
+  )
+auc_pair <- exp5_pairs %>%
+  group_by(N, pair_type, df_pair) %>%
+  summarise(
+    auc_z_chi2 = {
+      x1 <- abs(z_chi2[hypothesis == "H1"]); x0 <- abs(z_chi2[hypothesis == "H0"])
+      rk <- rank(c(x1, x0)); (sum(rk[seq_along(x1)]) - length(x1) * (length(x1) + 1) / 2) / (length(x1) * length(x0))
+    },
+    auc_z_boot = {
+      x1 <- abs(z_boot[hypothesis == "H1"]); x0 <- abs(z_boot[hypothesis == "H0"])
+      rk <- rank(c(x1, x0)); (sum(rk[seq_along(x1)]) - length(x1) * (length(x1) + 1) / 2) / (length(x1) * length(x0))
+    },
+    .groups = "drop"
+  )
+kable(inner_join(pair_summary, auc_pair, by = c("N", "pair_type", "df_pair")) %>% arrange(N, desc(auc_z_chi2)),
+      digits = 3,
+      caption = "Pair-class autopsy (exp5_tzsum_autopsy_pairs.csv): |ell| levels, bootstrap-vs-analytic SE ratio, bootstrap bias, and pair-level AUC for both studentizations.")
+```
+
+- **SE inflation: no.** `sd_boot / se_analytic` = 1.00–1.01 in every pair class — the analytic
+  delta-method SE is essentially exact, so bootstrap studentization had nothing to correct.
+- **Bias shrinkage: no.** `|ell_boot_mean| − |ell_original|` ≈ 0.000–0.002.
+- **Threshold inflation: no.** Null q95 of `T_zsum` ≈ `T_chi2` (exp5_tzsum_autopsy_aggregate.csv).
+- **Signal-limited: yes.** At N=200 even the strongest class (df 2–15) has mean |ell| 0.21 under
+  H1 vs 0.15 under H0 against a per-pair SE of 0.19; best pair-level AUC is 0.61.
+- **Pair dilution: yes.** Only the ν=2-involving classes (2–5, 2–8, 2–15; 14 of 36 pairs) separate
+  at all (AUC 0.71–0.75 at N=500); the remaining 22 pairs sit at AUC ≈ 0.5 and contribute only
+  noise to any aggregate.
+
+This closes the report's earlier open question: `T_zsum` was correctly rejected, and the same
+diagnosis (signal-limited + dilution) explains why the Experiment-3 aggregation variants could
+not help either — reweighting noise-dominated scores cannot manufacture separation.
+
+## 9. Theoretical calibration line: scaled-χ² approximation (Experiment 5b)
+
+Moment-matching the persisted pivotal null samples (`exp3_null_reference.csv`, M = 2000/N):
+`T ≈ c · χ²(ν_eff)` with `ν_eff = 2m²/v`, `c = v/(2m)`.
+
+```{r exp5b-table}
+kable(exp5b %>%
+        filter(statistic %in% c("T_chi2_C02", "T_rowsum")) %>%
+        select(statistic, N, alpha, nu_eff, c_scale, tau_empirical, tau_chisq, tau_rel_diff,
+               reject_H0raw_emp, reject_H0raw_chisq) %>%
+        arrange(statistic, N, alpha),
+      digits = 3,
+      caption = "Scaled chi-square approximation vs empirical pivotal thresholds (exp5b_chisq_approx.csv). reject_H0raw_* = rejection rate of each threshold on the Stage-1 matched-H0 datasets.")
+```
+
+The analytic threshold reproduces the empirical one within ±1.7% for every statistic and N, with
+identical achieved rejection on held-out null data. For `T_chi2_C02` the null is compactly
+`T ≈ 1.9 · χ²(18)`, stable in N: the mean matches χ²(36) (≈ 36), but dependence among the 36
+pair scores halves the effective degrees of freedom and doubles the scale. This is the
+"theoretical line" for calibration — it still requires the one-off null-moment estimate (or the
+values above), and it does not replace the full-grid size validation, but it removes the need to
+re-simulate M = 2000 references for new `N`.
+
+# Next steps
+
+**Status (2026-07-09)**: items 1, 2, and 4 below are now resolved by the post-freeze round —
+item 1 by Section 8 (verdict: signal-limited + pair dilution; bootstrap SE ≡ analytic SE), item 2
+by Section 7 (top-K tested at K ∈ {1,4,8,16}: none beats T_chi2; only T_rowsum ties/edges it, and
+no candidate moves power materially), item 4 by Section 9 (Alternative 1 works to ±1.7%;
+Alternative 2, T_mahal, is size-valid but *loses* power and was rejected). Item 3 (scope map)
+was already covered by Section 6 and is re-confirmed by the Experiment-3 collapsed cells. The
+remaining open lever is signal-side: deeper/multi-`q` tail levels or continuous-weight
+primitives (deferred, new contract required), plus the deferred decision-relevance experiment
+(`run_exp4_relevance.R` design in the planning notes) to defend the undetectable region.
+Original next-steps text kept below for the record.
+
+## 1. why T_zsum fails to improve power
+
+compare, pair by pair, under matched H0 and H1:
+ell_original, analytic se, bootstrap sd(ell_b), z_chi2, z_boot, and their AUC.
+That would tell whether bootstrap is shrinking true signal pairs, inflating null thresholds, or simply confirming that the signal is too small.
+
+Goal: determine why T_zsum did not improve power over T_chi2_C02.
+Core question:
+Did bootstrap studentization fail because it shrinks true signal pairs, because it raises the null threshold, or because the underlying ell_ij signal is too weak?
+
+1. Use matched H0/H1 datasets
+Focus first on the most relevant cells:
+alt_reference, rho = 0.7, N = 200
+alt_reference, rho = 0.7, N = 500
+matched ordinary-t null with common nu = round(mean(c(2,5,8,15)))
+optionally add rho = 0.5 after the first pass
+Use modest diagnostics first, e.g. R = 100, B = 200, because pair-level bootstrap summaries can get large.
+2. Record pair-level quantities
+For each dataset and each pair (i,j), store:
+pair_id, i, j
+true pair type: same group vs different group
+true group df pair: e.g. 2-5, 2-8, 8-15
+A, B
+ell_original = log((A+a)/(B+a))
+analytic_se
+z_chi2 = ell_original / analytic_se
+bootstrap ell_b summary:ell_boot_mean
+ell_boot_sd
+ell_boot_bias = ell_boot_mean - ell_original
+z_boot = ell_boot_mean / ell_boot_sd
+
+contribution comparison:z_chi2_sq
+z_boot_sq
+delta_z_sq = z_boot_sq - z_chi2_sq
+
+3. Compare H0 vs H1 separation pair-by-pair
+For each pair class, compute:
+mean/median abs(ell_original) under H0 and H1
+mean/median analytic_se
+mean/median ell_boot_sd
+ratio ell_boot_sd / analytic_se
+AUC of abs(z_chi2) for H1 vs H0
+AUC of abs(z_boot) for H1 vs H0
+AUC difference: AUC_boot - AUC_chi2
+This directly answers whether bootstrap improves ranking/separation, not just scale.
+4. Check aggregate behavior
+For each dataset, compute:
+T_chi2 = sum(z_chi2^2)
+T_zsum = sum(z_boot^2)
+null quantiles for both
+H1 score distributions
+separation measures:H1 mean minus H0 mean
+standardized separation
+AUC
+power at calibrated threshold
+
+Important: compare both the raw score distribution and the calibrated threshold. T_zsum may improve raw separation slightly but lose after its null threshold rises.
+5. Interpret with three failure modes
+The final report should classify the result into one or more of these:
+Signal-limited: ell_original is small under H1; bootstrap cannot help.
+SE inflation: ell_boot_sd > analytic_se, so true signal pairs are shrunk.
+Threshold inflation: H0 T_zsum distribution shifts upward, raising tau_alpha.
+Bias shrinkage: ell_boot_mean is closer to zero than ell_original, reducing useful rare tail evidence.
+Pair dilution: only a subset of between-group pairs carry signal; many weak pairs dominate aggregate noise.
+
+Expected Report Shape
+Setup: cells, R, B, matched null, seed.
+Pair-level table: df_pair, pair type, mean_abs_ell_H1, se_ratio, AUC_z_chi2, AUC_z_boot.
+Aggregate table: N, T_chi2_AUC, T_zsum_AUC, thresholds, power.
+Verdict: which failure mode dominates.
+Recommendation: whether T_zsum deserves more work or should remain rejected.
+My prior expectation: the dominant explanation will be signal-limited plus SE/threshold inflation. Bootstrap probably estimates uncertainty more honestly, but after recalibration it does not improve H1-vs-H0 separation enough to recover n=200 power.
+
+'Read scripts/chapter4/v4_GTCScreening/formal_test_goal.md, experiment1_contract.md, experiment2_contract.md, task.md, and R/gtc_screening_lib.R.
+
+Design and run a lightweight, read-only diagnostic if possible without modifying existing outputs. If code is needed, write only a temporary script under /tmp, not the repo.
+
+Goal: explain why T_zsum did not improve over T_chi2_C02 in Experiment 2.
+
+Use matched H0/H1 simulations for alt_reference, rho=0.7, N in {200,500}, R=100, B=200. For each pair, compute ell_original, analytic_se, bootstrap sd(ell_b), z_chi2, z_boot, pair type, df pair, and contribution differences. Summarize pair-level and aggregate H0/H1 separation, AUC, threshold effects, and whether bootstrap shrinks true signal pairs or mainly raises null thresholds.
+
+Return a concise report with tables and a clear verdict. Do not modify repository files.'
+
+## 2. test top20(z_ij) as a potential improvement
+
+T_top8 = sum largest 8 z^2
+
+
+## 3. scope / robustness map is definitely needed. 
+Requirement β ≥ 0.90 … for the detectable alternative set: grouped-t copulas that contain a low/moderate-ν group … Power is reported honestly across the alternative grid, including where it collapses”
+
+## 4. About null calibartion 
+Right now it's computed pairwise in advance. but i would like to see if there's a theoretical way to compute the null distribution of T_chi2_C02 directly, which is related to certain distributions that can be used to compute the threshold without needing to simulate M=2000 datasets per N. 
+
+This would be a nice theoretical result, but not strictly necessary for the current report.
+
+### Alternative 1: Effective Degrees-of-Freedom χ² Approximation
+This keeps the simple statistic:
+`T = sum z_ij^2`
+Then approximate its null distribution by a scaled chi-square:
+`T ≈ c * χ²_νeff`
+Choose c and νeff so the approximation has the same null mean and variance as the empirical null.
+
+For a scaled chi-square:
+`E[c χ²_ν] = cν`
+`Var[c χ²_ν] = 2c²ν`
+
+If the empirical null has mean m and variance v, solve:
+`νeff = 2m² / v`
+`c = v / (2m)`
+Then the threshold is:
+`tau_alpha = c * qchisq(1 - alpha, df = νeff)`
+
+### Alternative 2: Covariance-Adjusted Quadratic Form
+
+`z ~ approximately N(0, Sigma_z)`
+`T_mahal = z' Sigma_z^{-1} z` , and `T_mahal ~ χ²(rank(Sigma_z))`
+
+

@@ -81,3 +81,8 @@ The main clustering pipeline converts copula samples `U` into pairwise asymmetry
 - Ask before launching production simulations, large bootstrap or repetitive runs, full LaTeX builds if they look slow, broad file-generation jobs, package installs, or similarly long-running commands.
 - First offer two options: the user runs it offline, or Codex stays online while it runs.
 - For verification, prefer small smoke checks with reduced `N`, `B`, `R`, or `K_range` before any production-sized run.
+
+## Experiment Recommendations
+
+- When recommending an action, experiment, simulation, or computational redesign, always state the estimated compute cost before the recommendation: relevant workload dimensions, serial CPU time, plausible parallel wall time, and the main uncertainty in the estimate.
+- Then give a clear recommendation and the smallest decision gate or smoke check that can validate the estimate before a production run.  Do not present a computational suggestion without its expected cost and a recommendation.

@@ -35,6 +35,12 @@ state. See `low token rule for CC.md` §4.
   Experiment 2 if power at that conservative threshold proves inadequate, or if the ≤0.05
   preferred bar is later required.
 
+- 2026-07-12 — `formal_test_goal.md` §7 power requirement restratified by N (supersedes the
+  β≥0.90@n=200 target, which Exp 2/3 showed to be information-limited): N=200 descriptive only;
+  N=500 requirement conditional on the oracle-LRT ceiling experiment (kill criterion: ceiling
+  < 0.90 ⇒ stop all statistic iteration, freeze the N=1000 boundary); N≥1000 operating regime
+  with β ≥ 0.85 at ρ ≥ 0.7 and both errors ≤ 0.10. Size status recorded as met-at-target (0.076).
+
 ## Gates (update as reached)
 
 - [x] G0  `nwse_new` empirical counts implemented + unit-tested vs theoretical grid. PASS
@@ -134,3 +140,47 @@ state. See `low token rule for CC.md` §4.
       warning from the shared `find_root()`/`setwd()` house-style pattern, consistent with
       `run_exp1_size.R`'s own root-finding convention). Mirrored to `THESIS_STATE.md` (Experiment
       Log new row + Claim-Evidence Matrix new row).
+
+## Experiment 3 — aggregation-statistic shootout (experiment3_contract.md, 2026-07-09)
+
+Context: user-approved power-improvement round. Revised target: β ≥ 0.90 at N = 500 on
+alt_reference ρ ∈ {0.5, 0.7} (supersedes the n=200 target). q/a/B stay frozen; the sanctioned
+lever was a new scalarization of the per-pair z scores. Oracle-LRT benchmark and q re-opening
+explicitly deferred by user decision. New in Exp 3: pinned per-dataset seed scheme (BASE
+20260709) and the full M=2000 pivotal null samples persisted (exp3_null_reference.csv).
+
+- [x] G3-A AUC gate (exp3_shootout_auc.csv, R=500/hypothesis, paired-bootstrap SE): only
+      **T_rowsum advanced** (ΔAUC +0.013 ± 0.004 at ρ=0.5 N=1000; no regression elsewhere).
+      T_top1/4/8/16 all ≤ T_chi2 (max-type statistics lose, consistent with the pre-registered
+      Stage-0 prior from smoke_detection_auc_allstats.csv — the signal is not ultra-sparse);
+      T_wchi2 marginally negative; **T_mahal much worse** (ΔAUC −0.08 to −0.14: decorrelating by
+      the null covariance destroys the signal alignment along the leading dependence directions).
+- [x] G3-B size gate (exp3_size_pivotal.csv, full 48-cell grid × 3 N, R=1000): T_rowsum worst-case
+      size 0.098 at the nominal-0.05 threshold (PASS ≤ 0.10); T_chi2_C02 re-validated at 0.082
+      (Exp-1 cross-check: τ_0.05 = 55.35/57.94/57.32 vs Exp-1 55.73/57.76/58.02, within MC error).
+      Nominal-0.10 thresholds fail for both (0.157 / 0.126) — the Exp-1 threshold-label inversion
+      reproduces under the new seed scheme.
+- [x] G3-C power gate (exp3_power.csv): **NOT MET.** Best β at N=500 primary cells = 0.530
+      (T_rowsum, ρ=0.7; T_chi2 0.510 — indistinguishable). At N=1000: 0.870 vs 0.876. Collapsed
+      alternatives (alt_no_low_nu, alt_small_gap) stay at the size floor for every candidate.
+      **Contract outcome 3: (C02, T_chi2, B=N/A) stays frozen; thesis boundary moves to N=1000;**
+      aggregation is NOT the binding constraint — the per-pair scores themselves are
+      information-limited. Deferred signal-side levers (q re-opening, continuous-weight
+      primitives, oracle-LRT ceiling) are the recorded next step, each needing a new contract.
+
+## Experiment 5 — T_zsum autopsy + scaled-χ² calibration (2026-07-09)
+
+- [x] Exp 5 pair-level autopsy (exp5_tzsum_autopsy_pairs.csv / _aggregate.csv; alt_reference
+      ρ=0.7, N ∈ {200,500}, matched null ν=8, R=100, B=200): verdict **signal-limited + pair
+      dilution**. Bootstrap SD ≡ analytic SE (ratio 1.00–1.01 in every pair class → no SE
+      inflation), ell_boot_bias ≈ 0 (no shrinkage), null q95 thresholds equal (no threshold
+      inflation). Only the 14 ν=2-involving pairs carry signal (pair AUC 0.71–0.75 at N=500,
+      0.56–0.61 at N=200); the other 22 pairs are noise. Confirms the Exp-2 rejection of T_zsum
+      and explains why Exp-3 aggregation variants could not help either.
+- [x] Exp 5b scaled-χ² null approximation (exp5b_chisq_approx.csv, from exp3_null_reference.csv):
+      T ≈ c·χ²(ν_eff) by moment matching reproduces every empirical pivotal threshold within
+      ±1.7% (rejection rates on matched-H0 data equal to 3rd decimal). For T_chi2_C02:
+      ν_eff ≈ 18, c ≈ 1.9, stable across N — i.e. mean ≈ 36 as for χ²(36), but pair-score
+      dependence halves the effective df and doubles the scale. Usable as the theoretical
+      calibration line (still requires the one-off null-moment estimate; grid re-validation
+      unchanged).
