@@ -1,0 +1,644 @@
+---
+title: "Chapter 3 Smoke Test: Gaussian, t, and Grouped-t Separation"
+output:
+  html_document:
+    toc: true
+    toc_depth: 3
+    number_sections: true
+params:
+  regenerate: false
+  data_path: "scripts/chapter3/data/ch3_smoke_results.rds"
+  ar_method: "C02_V07_V04"
+  ar_rep: 1
+  ar_scenarios: !r character(0)
+---
+
+```{r setup, include=FALSE, message=TRUE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE,
+                      fig.width = 8, fig.height = 5, dpi = 120)
+
+required_pkgs <- c("ggplot2", "dplyr", "tidyr", "knitr", "scales")
+missing_pkgs <- required_pkgs[!vapply(required_pkgs, requireNamespace, logical(1), quietly = TRUE)]
+if (length(missing_pkgs)) {
+  stop("Missing required package(s): ", paste(missing_pkgs, collapse = ", "), call. = FALSE)
+}
+
+library(ggplot2)
+library(dplyr)
+library(tidyr)
+library(knitr)
+
+input_dir <- dirname(knitr::current_input(dir = TRUE))
+project_root <- normalizePath(file.path(input_dir, "..", ".."), mustWork = TRUE)
+knitr::opts_knit$set(root.dir = project_root)
+
+data_path <- if (grepl("^/", params$data_path)) {
+  params$data_path
+} else {
+  file.path(project_root, params$data_path)
+}
+
+generate_smoke_data <- function() {
+  generator_path <- file.path(project_root, "scripts", "chapter3", "generate_ch3_smoke_data.R")
+  generator_expr <- sprintf(
+    "source(%s); run_ch3_smoke(output_path = %s)",
+    dQuote(generator_path),
+    dQuote(data_path)
+  )
+  status <- system2(
+    file.path(R.home("bin"), "Rscript"),
+    args = c("-e", shQuote(generator_expr)),
+    stdout = "",
+    stderr = ""
+  )
+  if (!identical(status, 0L)) {
+    stop("Smoke data generation failed with exit status ", status, call. = FALSE)
+  }
+}
+
+if (isTRUE(params$regenerate) || !file.exists(data_path)) {
+  generate_smoke_data()
+}
+
+smoke <- readRDS(data_path)
+cache_ar_method <- smoke$config$ar_method
+cache_missing_new_diagnostics <- is.null(smoke$df_diagnostics) ||
+  is.null(smoke$consensus_long) ||
+  is.null(smoke$consensus_summary)
+cache_ar_method_mismatch <- is.null(cache_ar_method) ||
+  !identical(as.character(cache_ar_method), as.character(params$ar_method))
+
+if (cache_missing_new_diagnostics || cache_ar_method_mismatch) {
+  message("Cached smoke RDS is stale or uses a different AR method; regenerating.")
+  generate_smoke_data()
+  smoke <- readRDS(data_path)
+}
+
+model_results <- smoke$model_results
+df_diagnostics <- smoke$df_diagnostics
+if (is.null(df_diagnostics)) {
+  df_diagnostics <- data.frame()
+}
+risk_results <- smoke$risk_results
+truth_risk <- smoke$truth_risk
+ar_long <- smoke$ar_long
+if (!"method" %in% names(ar_long)) {
+  ar_long$method <- "V09a"
+}
+consensus_long <- smoke$consensus_long
+if (is.null(consensus_long)) {
+  consensus_long <- data.frame()
+}
+consensus_summary <- smoke$consensus_summary
+if (is.null(consensus_summary)) {
+  consensus_summary <- data.frame()
+}
+exchangeability <- smoke$exchangeability
+k_curves <- smoke$k_curves
+```
+
+# Purpose
+This smoke test checks whether the proposed diagnostic stack separates three cases:
+
+1.  Gaussian copula: no tail dependence.
+2.  ordinary t-copula: tail dependence with one common tail mechanism.
+3.  grouped-t copula: tail dependence with heterogeneous group-specific degrees of freedom.
+
+The smoke run is not the final production experiment. Its role is to verify that the code path works, identify unstable metrics, and decide which metrics deserve the large grid.
+
+# Smoke Configuration
+
+```{r configuration-table}
+config_table <- data.frame(
+  item = names(smoke$config),
+  value = vapply(smoke$config, as.character, character(1))
+)
+kable(config_table, caption = "Smoke-test configuration read from cached RDS output.")
+```
+
+The run uses a deliberately small dimension and replication count. If the separation signal is already absent here, production should not be started until the metric or decision rule is revised.
+
+
+# Risk Consequence: VaR and ES
+
+```{r risk-bias-table}
+risk_with_truth <- risk_results %>%
+  left_join(truth_risk,
+            by = c("scenario_id", "dgp", "pattern", "nu_label", "group_label", "level"),
+            suffix = c("_fit", "_truth")) %>%
+  mutate(
+    VaR_bias = VaR_fit - VaR_truth,
+    ES_bias = ES_fit - ES_truth
+  )
+
+risk_summary <- risk_with_truth %>%
+  group_by(dgp, pattern, model, level) %>%
+  summarise(
+    mean_VaR_bias = mean(VaR_bias, na.rm = TRUE),
+    mean_ES_bias = mean(ES_bias, na.rm = TRUE),
+    rmse_VaR = sqrt(mean(VaR_bias^2, na.rm = TRUE)),
+    rmse_ES = sqrt(mean(ES_bias^2, na.rm = TRUE)),
+    .groups = "drop"
+  )
+
+# kable(risk_summary, digits = 4,
+#       caption = "Risk-estimate bias and RMSE relative to the true DGP Monte Carlo benchmark.")
+```
+
+This table connects statistical mis-specification to the financial consequence. ES is the more important diagnostic here because it uses the tail beyond VaR and should react more strongly to an over-flexible or wrongly selected tail model.
+
+```{r risk-bias-plot}
+risk_long <- risk_with_truth %>%
+  select(dgp, pattern, model, level, VaR_bias, ES_bias) %>%
+  pivot_longer(c(VaR_bias, ES_bias), names_to = "risk_metric", values_to = "bias")
+
+ggplot(risk_long,
+       aes(x = model, y = bias, fill = model)) +
+  geom_hline(yintercept = 0, linetype = "dashed") +
+  geom_boxplot(outlier.alpha = 0.35) +
+  facet_grid(risk_metric + level ~ dgp, scales = "free_y") +
+  labs(
+    x = "Fitted model",
+    y = "Fitted risk minus true risk",
+    fill = "Fitted model",
+    title = "Mis-specification changes VaR and ES estimates"
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(legend.position = "none")
+```
+
+If ordinary t data are modeled as GTC, portfolio VaR/ES may not change much, but the inferred block/tree structure may be unstable. The main risk is not only risk-level bias; it is false structural interpretation and unstable group-level risk attribution.
+
+Over-fitting GTC under Gaussian or ordinary t can create a false tail signal, which can not be generalized. 
+
+1. Overfitting tail noise. 
+GTC can interpret random finite-sample tail imbalance as group-specific tail behavior. Since tail observations are rare, this is especially dangerous for n = 250 or 500.
+
+2. False group/tree discovery.
+If the data are ordinary t, there is no true grouped df structure. Any recovered block structure is artificial. 
+
+3. Unstable degrees of freedom.
+Group-specific df estimates can be volatile. One group may get an artificially low df because of a few extreme observations, making that group appear systemically riskier.
+
+5. Reduced out-of-sample reliability
+A more flexible model may fit historical dependence better but perform worse on future data. This is the classic overfitting/generalization problem.
+
+
+4. Misleading capital allocation
+Even if total portfolio VaR/ES is similar, GTC may redistribute tail risk across groups incorrectly. In finance, this matters for desk-level capital, hedging, and stress attribution.
+
+6. Computational cost
+GTC fitting is much more expensive. If the practical gain over t is small, the extra cost is hard to justify.
+
+#  Method 1: BIC Model Selection
+
+This chapter later serves as part of chapter 3. I need the AIC, BIC, exchangeability test, and likelihood ratio test to be run on the same data. The smoke test is a small-scale check that the code path works and that the metrics are stable enough to justify a larger production run. 
+
+Later, I need a table, for each true DGP, the fitted model, and the mean AIC, BIC, exchangeability test p-value, and likelihood ratio test p-value. Method 5 then becomes a part of this model selection method. 
+
+
+
+
+
+```{r model-selection-summary}
+model_choice <- model_results %>%
+  group_by(scenario_id, rep) %>%
+  filter(!is.na(BIC)) %>%
+  slice_min(BIC, n = 1, with_ties = FALSE) %>%
+  ungroup() %>%
+  select(scenario_id, rep, selected_model = model, dgp, pattern, nu_label, group_label)
+
+selection_summary <- model_choice %>%
+  count(dgp, pattern, selected_model, name = "count") %>%
+  group_by(dgp, pattern) %>%
+  mutate(rate = count / sum(count)) %>%
+  ungroup()
+
+kable(selection_summary, digits = 3,
+      caption = "BIC-selected model frequencies by true data-generating family.")
+```
+
+This table is the first false-positive check of choosing model by BIC.
+
+
+
+
+`{# {r model-selection-plot} # ggplot(selection_summary, #        aes(x = dgp, y = rate, fill = selected_model)) + #   geom_col(position = "fill", color = "white", linewidth = 0.2) + #   facet_wrap(~ pattern) + #   scale_y_continuous(labels = scales::percent_format()) + #   labs( #     x = "True data-generating family", #     y = "Selection frequency", #     fill = "BIC-selected model", #     title = "BIC model selection separates parsimony from grouped-tail structure" #   ) + #   theme_minimal(base_size = 12)`
+
+<!--#Interpretation: this plot should be read from left to right as a decision rule. If Gaussian and ordinary t nulls frequently move into the GTC category, the production pipeline needs stricter grouped-structure evidence before allowing GTC.  -->
+
+## BIC Gap Diagnostics
+
+```{r bic-gap-table}
+bic_wide <- model_results %>%
+  select(scenario_id, rep, dgp, pattern, nu_label, group_label, model, BIC) %>%
+  pivot_wider(names_from = model, values_from = BIC) %>%
+  mutate(
+    gap_gtc_minus_t = GTC - t,
+    gap_t_minus_gaussian = t - Gaussian,
+    gap_gaussian_minus_gtc = Gaussian - GTC
+  )
+
+bic_gap_summary <- bic_wide %>%
+  group_by(dgp, pattern) %>%
+  summarise(
+    median_gtc_minus_t = median(gap_gtc_minus_t, na.rm = TRUE),
+    median_t_minus_gaussian = median(gap_t_minus_gaussian, na.rm = TRUE),
+    median_gaussian_minus_gtc = median(gap_gaussian_minus_gtc, na.rm = TRUE),
+    .groups = "drop"
+  )
+
+kable(bic_gap_summary, digits = 2,
+      caption = "Median BIC gaps. Negative values favor the first model in the gap name.")
+```
+
+`GTC - t < 0` means grouped-t beats ordinary t after the BIC penalty. 
+`t - Gaussian < 0` means tail dependence improves over Gaussian. 
+`Gaussian - GTC < 0` means Gaussian beats grouped-t. 
+The strongest evidence for GTC is a negative `GTC - t` gap under true GTC but not under ordinary t.
+
+
+BIC chooses all Gaussian and grouped t correctly, but all ordinary t is  mis-classified as grouped-t. This is not a huge surprise because the BIC penalty for grouped-t is only 1 extra parameter per group.
+
+
+For d = 6, the correlation matrix contributes 15 parameters to all models. The real BIC difference between ordinary t and two-group GTC is only:log(500) * 1 ≈ 6.2, and That is not a huge penalty. If we're testing more groups, the BIC penalty grows linearly with the number of groups. 
+
+
+```{r bic-gap-plot}
+bic_plot_df <- bic_wide %>%
+  select(dgp, pattern, gap_gtc_minus_t, gap_t_minus_gaussian) %>%
+  pivot_longer(starts_with("gap"), names_to = "gap", values_to = "value")
+
+ggplot(bic_plot_df, aes(x = value, fill = dgp)) +
+  geom_density(alpha = 0.35, na.rm = TRUE) +
+  geom_vline(xintercept = 0, linetype = "dashed") +
+  facet_grid(gap ~ pattern, scales = "free_y") +
+  labs(
+    x = "BIC difference",
+    y = "Density",
+    fill = "True DGP",
+    title = "BIC gaps show whether separation is strong or marginal"
+  ) +
+  theme_minimal(base_size = 12)
+```
+
+
+
+This plot showing that Gaussian is separated from ordinary t and grouped-t. But t and grouped-t are not separated by BIC alone. We need other diagnostics. 
+The next section shows that the risk consequence to mis-specification.
+
+
+
+## Method 5: Pairwise Exchangeability Rejection
+
+```{r exchangeability-summary}
+exchange_summary <- exchangeability %>%
+  group_by(dgp, pattern) %>%
+  summarise(
+    rejection_rate = mean(reject_5pct, na.rm = TRUE),
+    median_abs_z = median(abs(z), na.rm = TRUE),
+    .groups = "drop"
+  )
+
+kable(exchange_summary, digits = 3,
+      caption = "Pairwise exchangeability rejection rate after BH adjustment.")
+```
+
+Exchangeability is useful as a screening signal, not as a complete model selector. Ordinary t can have tail dependence, so the question is whether rejections are systematic and structured rather than scattered.
+
+```{r exchangeability-plot}
+ggplot(exchangeability,
+       aes(x = dgp, y = as.numeric(reject_5pct), fill = dgp)) +
+  stat_summary(fun = mean, geom = "col", color = "white", linewidth = 0.2) +
+  facet_wrap(~ pattern) +
+  scale_y_continuous(labels = scales::percent_format()) +
+  labs(
+    x = "True data-generating family",
+    y = "Adjusted pairwise rejection rate",
+    fill = "True DGP",
+    title = "Exchangeability rejection should concentrate under grouped-t structure"
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(legend.position = "none")
+```
+
+
+Although the rejection rate for grouped t is significantly higher than for Gaussian or ordinary t, the absolute rejection rate of grouped t is not high enough to be a standalone decision rule. 
+
+
+# Method 2: AR-Distance Heatmaps
+
+This section shows the AR-based distance C02_V07_V04 heatmaps for the selected scenarios of grouped t copula, also for t and null. To have an intuitive visual comparison and build up for the next section Method 4: Stable blocks means group structure. 
+
+I'll only choose 1 grouped t scenario (df = (2,8), balanced, equicorrelation), 1 ordinary t scenario (nu = 8, equicorrelation), and 1 Gaussian scenario (equicorrelation) to show the heatmaps. Still for median, q75 and q95.  The selected scenarios are controlled by params$ar_scenarios. If params$ar_scenarios is empty, all available scenarios will be used.
+
+In previous experiments, blocked scale matrix, the blocks are less obvious. 
+
+Quesiton to answer later: For grouped t, the balanced, 1 vs 5, or 2 vs 4 block structure matter or not? 
+
+
+```{r ar-heatmap-data}
+available_ar_scenarios <- ar_long %>%
+  distinct(scenario_id) %>%
+  arrange(scenario_id) %>%
+  pull(scenario_id)
+
+selected_ar_scenarios <- unlist(params$ar_scenarios, use.names = FALSE)
+if (!length(selected_ar_scenarios)) {
+  selected_ar_scenarios <- available_ar_scenarios
+}
+unknown_ar_scenarios <- setdiff(selected_ar_scenarios, available_ar_scenarios)
+if (length(unknown_ar_scenarios)) {
+  stop("Unknown AR scenario(s): ", paste(unknown_ar_scenarios, collapse = ", "),
+       call. = FALSE)
+}
+
+available_ar_methods <- sort(unique(ar_long$method))
+selected_ar_method <- params$ar_method
+if (!selected_ar_method %in% available_ar_methods) {
+  warning("AR method ", selected_ar_method, " is not available in this RDS; using ",
+          available_ar_methods[1], " instead.", call. = FALSE)
+  selected_ar_method <- available_ar_methods[1]
+}
+ar_heatmap_stats <- c("median", "q75", "q95")
+
+ar_heatmap_df <- ar_long %>%
+  filter(
+    rep == params$ar_rep,
+    method == selected_ar_method,
+    scenario_id %in% selected_ar_scenarios,
+    statistic %in% ar_heatmap_stats
+  ) %>%
+  left_join(
+    model_results %>%
+      distinct(scenario_id, dgp, pattern, nu_label, group_label),
+    by = "scenario_id"
+  ) %>%
+  mutate(
+    scenario_id = factor(scenario_id, levels = selected_ar_scenarios),
+    statistic = factor(statistic, levels = ar_heatmap_stats)
+  )
+
+missing_ar_stats <- setdiff(ar_heatmap_stats, unique(as.character(ar_heatmap_df$statistic)))
+if (length(missing_ar_stats)) {
+  warning("Missing AR heatmap statistic(s): ", paste(missing_ar_stats, collapse = ", "),
+          call. = FALSE)
+}
+
+kable(
+  data.frame(
+    scenario_id = available_ar_scenarios,
+    selected = available_ar_scenarios %in% selected_ar_scenarios
+  ),
+  caption = "Available AR scenarios. Set params$ar_scenarios to choose a subset."
+)
+```
+
+
+
+
+```{r ar-heatmap-plot}
+ggplot(ar_heatmap_df, aes(x = factor(col), y = factor(row), fill = value)) +
+  geom_tile(color = "white", linewidth = 0.2) +
+  facet_grid(statistic ~ scenario_id) +
+  scale_fill_viridis_c(option = "C") +
+  coord_equal() +
+  labs(
+    x = "Variable",
+    y = "Variable",
+    fill = "AR distance",
+    title = paste("Bootstrap", selected_ar_method, "heatmaps diagnose persistent grouped asymmetry")
+  ) +
+  theme_minimal(base_size = 12)
+```
+
+The heatmaps are intentionally shown for the same bootstrap replicate summaries: 
+median, 75% quantile, and 95% quantile. A block that appears only in the median but disappears in high quantiles is not stable enough for a production decision.
+
+Interpretation: Gaussian data should look mostly flat, ordinary t may show tail dependence but should not create a stable block pattern, and true GTC should show clearer block contrast. The 95% quantile panel is the conservative view of whether the signal survives bootstrap noise.
+
+<!-- 
+# Method 3: Bayesian-Shrinkage-Inspired Grouped DF Diagnostic
+
+```{r df-diagnostic-summary}
+if (!nrow(df_diagnostics)) {
+  df_diagnostic_summary <- data.frame(
+    note = "df_diagnostics is missing. Regenerate the RDS with the updated generator."
+  )
+} else {
+  df_diagnostic_summary <- df_diagnostics %>%
+    group_by(dgp, pattern) %>%
+    summarise(
+      median_df_contrast = median(df_contrast, na.rm = TRUE),
+      median_eta_sd = median(eta_sd, na.rm = TRUE),
+      median_eta_range = median(eta_range, na.rm = TRUE),
+      median_shrinkage_score = median(shrinkage_score, na.rm = TRUE),
+      clipped_eta_rate = mean(eta_clipped, na.rm = TRUE),
+      .groups = "drop"
+    )
+}
+
+kable(df_diagnostic_summary, digits = 3,
+      caption = "Grouped df heterogeneity from fitted GTC df estimates.")
+```
+
+This is a lightweight approximation, not a Bayesian posterior calculation. The transformation is `eta_g = log(nu_g - 2)` with safe clipping when `nu_g <= 2`. Ordinary t data should have weak fitted group-df heterogeneity, while true grouped-t data should more often show larger `df_contrast`, `eta_sd`, and `eta_range`.
+
+```{r df-diagnostic-plot}
+if (!nrow(df_diagnostics)) {
+  ggplot() +
+    annotate("text", x = 0, y = 0,
+             label = "df_diagnostics is missing.\nRegenerate the smoke-test RDS.") +
+    theme_void()
+} else {
+  df_plot_df <- df_diagnostics %>%
+    select(dgp, pattern, df_contrast, eta_sd, eta_range, shrinkage_score) %>%
+    pivot_longer(c(df_contrast, eta_sd, eta_range, shrinkage_score),
+                 names_to = "metric", values_to = "value")
+
+  ggplot(df_plot_df, aes(x = dgp, y = value, fill = dgp)) +
+    geom_boxplot(outlier.alpha = 0.35) +
+    facet_grid(metric ~ pattern, scales = "free_y") +
+    labs(
+      x = "True data-generating family",
+      y = "Diagnostic value",
+      fill = "True DGP",
+      title = "Fitted GTC df heterogeneity is a shrinkage-inspired diagnostic"
+    ) +
+    theme_minimal(base_size = 12) +
+    theme(legend.position = "none")
+}
+```
+
+Interpretation: this plot asks whether GTC estimates collapse toward a common df under ordinary t but separate under true grouped-t. A high score under ordinary t is a warning that finite-sample tail noise can be over-interpreted as group-specific tail behavior. -->
+
+<!-- # Method 4: Bootstrap Consensus and Entropy Heatmaps
+This is my main method for chapter 4. 
+But now I need it to separate scale matrix scenarios. In the plots, different scale matrix scenarios are shown in different plots.  
+
+The heatmaps are intentionally shown for the same bootstrap replicate summaries: consensus and entropy.
+
+True DGP |	Mean AR D |	Consensus	Entropy
+Gaussian | weak/no structure |	unstable or trivial	high or uninformative
+ordinary t	| tail signal but no group block	| no persistent multi-block	high for nontrivial K
+GTC	| visible block contrast	| clear block diagonal	low within/between uncertainty
+
+
+```{r consensus-heatmap-data}
+if (!nrow(consensus_long)) {
+  consensus_heatmap_df <- data.frame()
+  consensus_selected_scenarios <- character(0)
+} else {
+  available_consensus_scenarios <- consensus_long %>%
+    distinct(scenario_id) %>%
+    arrange(scenario_id) %>%
+    pull(scenario_id)
+
+  consensus_selected_scenarios <- unlist(params$ar_scenarios, use.names = FALSE)
+  if (!length(consensus_selected_scenarios)) {
+    consensus_selected_scenarios <- available_consensus_scenarios
+  }
+
+  available_consensus_methods <- sort(unique(consensus_long$method))
+  selected_consensus_method <- params$ar_method
+  if (!selected_consensus_method %in% available_consensus_methods) {
+    warning("Consensus method ", selected_consensus_method,
+            " is not available in this RDS; using ",
+            available_consensus_methods[1], " instead.", call. = FALSE)
+    selected_consensus_method <- available_consensus_methods[1]
+  }
+
+  consensus_heatmap_df <- consensus_long %>%
+    filter(
+      rep == params$ar_rep,
+      method == selected_consensus_method,
+      scenario_id %in% consensus_selected_scenarios,
+      statistic %in% c("consensus", "entropy")
+    ) %>%
+    left_join(
+      model_results %>%
+        distinct(scenario_id, dgp, pattern, nu_label, group_label),
+      by = "scenario_id"
+    ) %>%
+    mutate(
+      scenario_id = factor(scenario_id, levels = consensus_selected_scenarios),
+      statistic = factor(statistic, levels = c("consensus", "entropy"))
+    )
+}
+
+kable(
+  if (length(consensus_selected_scenarios)) {
+    data.frame(scenario_id = consensus_selected_scenarios)
+  } else {
+    data.frame(note = "consensus_long is missing. Regenerate the RDS with the updated generator.")
+  },
+  caption = "Consensus/entropy scenarios selected for heatmap display."
+)
+```
+
+The consensus matrix estimates how often two variables are assigned to the same bootstrap cluster at `K = 2`. The entropy matrix converts that probability into uncertainty: values near zero are stable, while values near one are unstable around `C_ij = 0.5`.
+
+```{r consensus-heatmap-plot}
+if (!nrow(consensus_heatmap_df)) {
+  ggplot() +
+    annotate("text", x = 0, y = 0,
+             label = "consensus_long is missing.\nRegenerate the smoke-test RDS.") +
+    theme_void()
+} else {
+  ggplot(filter(consensus_heatmap_df, statistic == "consensus"),
+         aes(x = factor(col), y = factor(row), fill = value)) +
+    geom_tile(color = "white", linewidth = 0.2) +
+    facet_wrap(~ scenario_id) +
+    scale_fill_viridis_c(option = "C", limits = c(0, 1)) +
+    coord_equal() +
+    labs(
+      x = "Variable",
+      y = "Variable",
+      fill = "Consensus",
+      title = "Bootstrap consensus heatmap for K = 2 clusters"
+    ) +
+    theme_minimal(base_size = 12)
+}
+```
+
+Interpretation: true grouped-t data should show persistent block structure: high consensus within true groups and low consensus between groups. Gaussian and ordinary t should not produce a stable, interpretable block pattern unless the AR distance is overreacting to noise or correlation structure.
+
+```{r entropy-heatmap-plot}
+if (!nrow(consensus_heatmap_df)) {
+  ggplot() +
+    annotate("text", x = 0, y = 0,
+             label = "consensus_long is missing.\nRegenerate the smoke-test RDS.") +
+    theme_void()
+} else {
+  ggplot(filter(consensus_heatmap_df, statistic == "entropy"),
+         aes(x = factor(col), y = factor(row), fill = value)) +
+    geom_tile(color = "white", linewidth = 0.2) +
+    facet_wrap(~ scenario_id) +
+    scale_fill_viridis_c(option = "magma", limits = c(0, 1)) +
+    coord_equal() +
+    labs(
+      x = "Variable",
+      y = "Variable",
+      fill = "Entropy",
+      title = "Bootstrap entropy heatmap highlights unstable pair assignments"
+    ) +
+    theme_minimal(base_size = 12)
+}
+```
+
+Interpretation: low entropy inside and between stable blocks is useful evidence. High entropy means the apparent grouping is not reliable enough to justify moving from ordinary t to GTC.
+
+```{r stable-block-score-summary}
+if (!nrow(consensus_summary)) {
+  stable_block_summary <- data.frame(
+    note = "consensus_summary is missing. Regenerate the RDS with the updated generator."
+  )
+} else {
+  stable_block_summary <- consensus_summary %>%
+    group_by(dgp, pattern) %>%
+    summarise(
+      median_mean_entropy = median(mean_entropy, na.rm = TRUE),
+      median_consensus_contrast = median(consensus_contrast, na.rm = TRUE),
+      median_stable_block_score = median(stable_block_score, na.rm = TRUE),
+      .groups = "drop"
+    )
+}
+
+kable(stable_block_summary, digits = 3,
+      caption = "Bootstrap consensus/entropy summary for K = 2.")
+```
+
+The stable block score combines separation and stability: `consensus_contrast * (1 - mean_entropy)`. For one-group nulls, the contrast is set to zero because there is no true between-group structure to recover.
+
+```{r stable-block-score-plot}
+if (!nrow(consensus_summary)) {
+  ggplot() +
+    annotate("text", x = 0, y = 0,
+             label = "consensus_summary is missing.\nRegenerate the smoke-test RDS.") +
+    theme_void()
+} else {
+  ggplot(consensus_summary,
+         aes(x = dgp, y = stable_block_score, fill = dgp)) +
+    geom_hline(yintercept = 0, linetype = "dashed") +
+    geom_boxplot(outlier.alpha = 0.35) +
+    facet_wrap(~ pattern) +
+    labs(
+      x = "True data-generating family",
+      y = "Stable block score",
+      fill = "True DGP",
+      title = "Stable block score combines consensus contrast and bootstrap certainty"
+    ) +
+    theme_minimal(base_size = 12) +
+    theme(legend.position = "none")
+}
+```
+
+Interpretation: this score should be near zero for Gaussian and ordinary t nulls and larger for true grouped-t data. If ordinary t scores highly, the pipeline should not use consensus alone; it should require agreement with df-heterogeneity and model-based diagnostics. 
+
+
+
+
+
+
+
+
