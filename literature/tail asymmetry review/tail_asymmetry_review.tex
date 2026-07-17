@@ -1,0 +1,902 @@
+\documentclass[11pt]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=2.4cm]{geometry}
+\usepackage{microtype}
+\usepackage{setspace}
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{booktabs,longtable,tabularx,array}
+\usepackage{pdflscape}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage{float}
+\usepackage[hidelinks]{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+\usepackage[
+  backend=biber,
+  style=authoryear,
+  maxcitenames=3,
+  giveninits=true,
+  doi=true,
+  url=false,
+  isbn=false
+]{biblatex}
+\addbibresource{references.bib}
+
+\setstretch{1.08}
+\setlist{nosep,leftmargin=*}
+\setcounter{secnumdepth}{3}
+\setcounter{tocdepth}{2}
+\emergencystretch=2em
+
+\newcommand{\ind}{\mathbf{1}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Prob}{\mathbb{P}}
+\newcommand{\Cov}{\operatorname{Cov}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\se}{\operatorname{se}}
+\newcommand{\argmax}{\operatorname*{arg\,max}}
+\newcommand{\iid}{\mathrm{iid}}
+\newcommand{\Ga}{\mathrm{Ga}}
+\newcommand{\gt}{\mathrm{gt}}
+
+\definecolor{boundary}{RGB}{145,35,35}
+\definecolor{inference}{RGB}{25,75,125}
+\newcommand{\boundary}[1]{\textcolor{boundary}{\textbf{Boundary.}} #1}
+\newcommand{\thesispoint}[1]{\textcolor{inference}{\textbf{Thesis implication.}} #1}
+
+\title{Tail Asymmetry, Tail-Copula Inference, and a Count-Based Screen\\
+for Distinguishing Gaussian, Student-$t$, and Grouped-$t$ Copulas}
+\author{Literature review for the grouped-$t$ copula thesis}
+\date{14 July 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+This review connects six papers on copula symmetry and tail dependence to two thesis problems: the count-based Method~3 statistic and the Chapter~3 discrimination of Gaussian, ordinary Student-$t$, and grouped-$t$ copulas.  The papers address three different objects that should not be conflated: coordinate exchangeability, lower-versus-upper (radial) tail balance, and equality or magnitude of limiting tail copulas.  The central conclusion is that Method~3 is presently a \emph{finite-threshold directional-region moment test}.  At its fixed threshold $q=0.6$, it is not an empirical tail-copula test in the classical intermediate-sequence sense.  Its rejection can support a localized non-exchangeability claim, but it does not identify grouped-$t$ structure without a model-specific confirmation step.  Conversely, Kato, Yoshiba and Eguchi's lower-versus-upper measure is not a test of the grouped-$t$ mechanism because a grouped-$t$ copula can be radially symmetric while failing coordinate exchangeability.  The empirical-tail-copula procedures of B\"ucher--Dette and Can--Einmahl--Laeven require non-vanishing tail dependence and therefore do not supply the Gaussian gate.  A defensible decision architecture has three stages: (i) Gaussian-like versus heavy-tailed dependence, (ii) localized coordinate non-exchangeability, and (iii) grouped-$t$ confirmation by likelihood or out-of-sample fit.  The review also identifies two implementation requirements: resampling must reproduce rank estimation, and the joint statistic must be calibrated for dependence among pairwise scores rather than compared with a naive chi-square law.
+
+\medskip
+\noindent\textbf{Keywords:} copula exchangeability; tail copula; grouped-$t$ copula; tail asymmetry; multiplier bootstrap; count statistic.
+\end{abstract}
+
+\tableofcontents
+\clearpage
+
+\section{Scope, questions, and evidence discipline}
+
+The review is based on the full texts of the six requested articles: \textcite{kojadinovicYan2012}, \textcite{genestNeslehovaQuessy2012}, \textcite{bucherDette2013}, \textcite{canEinmahlLaeven2024}, \textcite{katoYoshibaEguchi2022}, and \textcite{koikeKatoHofert2023}.  Bibliographic metadata were checked against DOI records.  A related weighted empirical-copula result was added because the authors' publication page for \textcite{kojadinovicYan2012} records an error in the proof of its Supplementary Lemma~2 and points to \textcite{berghausBucherVolgushev2017}.  The locally piecewise time-series procedure of \textcite{bormannSchienle2020} is included in the final landscape table because it supplies a practically distinct use case.
+
+The review asks four questions.
+
+\begin{enumerate}
+  \item What population object does each paper measure or test?
+  \item What mathematical and resampling assumptions make its inference valid?
+  \item Which conclusions transfer to Method~3, and which do not?
+  \item How should Chapter~3 separate Gaussian, ordinary-$t$, and grouped-$t$ copulas?
+\end{enumerate}
+
+Each paper is reported through a twelve-item reading card: research question, prior gap, reconstructed argument, intuition, procedure, essential mathematics, evidence, conclusion, most fragile assumption, minimal reproduction, strongest counterexample, and thesis-specific follow-up.  Statements labelled ``thesis implication'' are reasoned transfers from the source and are not claims made by the cited authors.  Numerical statements about the current thesis experiments are treated as internal evidence and are scoped to the designs recorded in the frozen Chapter~4 screening specification; they are not generalized beyond those designs.
+
+\section{Common mathematical framework}
+\label{sec:framework}
+
+Let $N\in\mathbb{N}$ be the sample size, let $d\in\mathbb{N}$ be the dimension, and let
+\(
+\boldsymbol X_r=(X_{r1},\ldots,X_{rd})
+\), $r=1,\ldots,N$, be independent observations with continuous univariate distribution functions $F_1,\ldots,F_d$.  The latent copula observations are
+\[
+  U_{ri}=F_i(X_{ri}),
+  \qquad r=1,\ldots,N,\quad i=1,\ldots,d.
+\]
+When $F_i$ is unknown, let $R_{ri}$ be the rank of $X_{ri}$ among $X_{1i},\ldots,X_{Ni}$ and define the pseudo-observation
+\[
+  \widehat U_{ri}=\frac{R_{ri}}{N+1}.
+\]
+The matrix $\widehat U=(\widehat U_{ri})\in(0,1)^{N\times d}$ is the rank-based input used by the thesis.
+
+For a pair $1\leq i<j\leq d$, let $C_{ij}$ denote the copula of $(U_i,U_j)$, where $(U_i,U_j)$ is a generic observation distributed as $(U_{ri},U_{rj})$.  Its transpose is
+\[
+  C_{ij}^{\top}(u,v)=C_{ij}(v,u),\qquad (u,v)\in[0,1]^2.
+\]
+The pair is \emph{coordinate exchangeable} if $C_{ij}=C_{ij}^{\top}$.  By contrast, the survival copula is
+\[
+  C_{ij}^{S}(u,v)=u+v-1+C_{ij}(1-u,1-v),
+\]
+and \emph{radial symmetry} means $C_{ij}=C_{ij}^{S}$.  These are different symmetries: a copula may be radially symmetric but not invariant to interchanging its coordinates.  This distinction is decisive for the grouped-$t$ model.
+
+For $(x,y)\in[0,\infty)^2$, define the lower and upper tail copulas, when the limits exist, by
+\begin{align}
+  \Lambda_L(x,y)
+  &=\lim_{t\to\infty}t\,C_{ij}(x/t,y/t),\\
+  \Lambda_U(x,y)
+  &=\lim_{t\to\infty}t\,C_{ij}^{S}(x/t,y/t).
+\end{align}
+The lower tail-dependence coefficient is $\lambda_L=\Lambda_L(1,1)$ and the upper coefficient is $\lambda_U=\Lambda_U(1,1)$.  A tail copula is positively homogeneous: $\Lambda_L(sx,sy)=s\Lambda_L(x,y)$ for every $s\geq0$.  Strict tail independence corresponds to $\Lambda_L\equiv0$ (and analogously in the upper tail).
+
+The thesis compares three model families.  The Gaussian copula is denoted by $C_{\Sigma}^{\Ga}$, where $\Sigma\in\R^{d\times d}$ is a correlation matrix.  The ordinary Student-$t$ copula is $C_{\nu,\Sigma}^{t}$, where the common degrees of freedom are $\nu>0$.  The grouped-$t$ copula is $C_{\boldsymbol\nu,\Sigma}^{\gt}$, where $\boldsymbol\nu=(\nu_1,\ldots,\nu_d)^{\mathsf T}$ contains variable- or group-specific degrees of freedom.  A bivariate Gaussian or ordinary-$t$ copula is coordinate exchangeable.  A grouped-$t$ margin can fail coordinate exchangeability when $\nu_i\neq\nu_j$ and the dependence is sufficiently informative, even though the construction remains radially symmetric.  Therefore, a lower-versus-upper tail-balance statistic and a coordinate-swap statistic answer different questions.
+
+\section{The thesis statistic: what Method~3 currently tests}
+\label{sec:method3}
+
+Let $q\in(1/2,1)$ be a fixed threshold and set $\ell_q=1-q$.  For a positively associated pair, define two reflected directional regions
+\begin{align}
+  \mathcal A^+(q)
+  &=\{(u,v):q<u<v<1\}\cup\{(u,v):0<v<u<\ell_q\},\\
+  \mathcal B^+(q)
+  &=\{(u,v):q<v<u<1\}\cup\{(u,v):0<u<v<\ell_q\}.
+\end{align}
+For a negatively associated pair, the current code uses anti-diagonal regions
+\begin{align}
+  \mathcal A^-(q)
+  &=\{(u,v):u<\ell_q,\ v>1-u\}
+    \cup\{(u,v):u>q,\ v<1-u\},\\
+  \mathcal B^-(q)
+  &=\{(u,v):u>q,\ 1-u<v<\ell_q\}
+    \cup\{(u,v):u<\ell_q,\ q<v<1-u\}.
+\end{align}
+Let $\widehat\tau_{ij}$ be the sample Kendall correlation of columns $i$ and $j$, and let
+\(
+\widehat\rho_{ij}=\sin(\pi\widehat\tau_{ij}/2)
+\)
+be its elliptical-copula correlation transform.  The selected regions are
+\(
+(\mathcal A_{ij},\mathcal B_{ij})=(\mathcal A^+,\mathcal B^+)
+\)
+when $\widehat\rho_{ij}\geq0$ and $(\mathcal A^-,\mathcal B^-)$ otherwise.  The two counts are
+\begin{align}
+  A_{ij}(q)&=\sum_{r=1}^{N}\ind\{(\widehat U_{ri},\widehat U_{rj})\in\mathcal A_{ij}(q)\},\\
+  B_{ij}(q)&=\sum_{r=1}^{N}\ind\{(\widehat U_{ri},\widehat U_{rj})\in\mathcal B_{ij}(q)\}.
+\end{align}
+With smoothing constant $a=1/2$, Method~3 uses
+\begin{align}
+  \widehat L_{ij}(q)
+  &=\log\frac{A_{ij}(q)+a}{B_{ij}(q)+a},\\
+  \widehat s_{ij}(q)
+  &=\left\{\frac{1}{A_{ij}(q)+a}+\frac{1}{B_{ij}(q)+a}\right\}^{1/2},\\
+  Z_{ij}(q)&=\frac{\widehat L_{ij}(q)}{\widehat s_{ij}(q)},\\
+  T_{\chi^2}(q)&=\sum_{1\leq i<j\leq d}Z_{ij}(q)^2.
+\end{align}
+Here $\widehat L_{ij}$ is a smoothed log probability-ratio estimator, $\widehat s_{ij}$ is its Poisson-style analytic standard-error approximation, $Z_{ij}$ is a pair score, and $T_{\chi^2}$ aggregates all $m=d(d-1)/2$ pair scores.  The subscript $\chi^2$ describes the quadratic form; it does not establish a chi-square null law.
+
+The exact operational null for this statistic is
+\begin{equation}
+  H_0^{\mathrm{count}}:
+  \Prob\{(U_i,U_j)\in\mathcal A_{ij}(q)\}
+  =
+  \Prob\{(U_i,U_j)\in\mathcal B_{ij}(q)\}
+  \quad\text{for every }i<j.
+  \label{eq:count-null}
+\end{equation}
+This is a collection of moment restrictions.  It is not logically equivalent, over the class of all copulas, to full coordinate exchangeability, equality of degrees of freedom, or membership in the ordinary-$t$ family.  A non-exchangeable copula can satisfy \cref{eq:count-null} by cancellation inside the chosen regions; conversely, a rejection can be generated by asymmetric mechanisms other than a grouped-$t$ copula.
+
+At the frozen threshold $q=0.6$, $q$ does not move with $N$.  Classical empirical-tail-copula theory instead uses an intermediate sequence $k_N$ such that
+\[
+  k_N\to\infty,
+  \qquad \frac{k_N}{N}\to0,
+  \qquad q_N=1-\frac{k_N}{N}\to1.
+\]
+Thus the present Method~3 statistic estimates a finite-threshold region contrast.  Calling it ``tail-localized'' is reasonable in the thesis's geometric sense, but calling it an empirical tail-copula test would require a moving-threshold theory or an explicit connection between the fixed regions and a limiting tail copula.
+
+The internal screening evidence supports a deliberately narrow claim.  In the frozen $d=9$ design, the pivotal calibration of $(\widehat L_{ij},T_{\chi^2})$ has worst-case rejection probability approximately $0.076$ over the recorded null grid at the threshold labelled nominal $5\%$.  For the favourable grouped-$t$ alternative containing a low-$\nu$ group and $\rho=0.7$, recorded power is approximately $0.200$, $0.576$, and $0.872$ at $N=200$, $500$, and $1000$, respectively.  High-$\nu$-only, small-gap, and near-zero-correlation alternatives remain close to the null rejection floor.  These results justify a cheap, sample-size-dependent screen; they do not justify a universal grouped-$t$ detector.
+
+\section{A three-gate interpretation for Chapter~3}
+\label{sec:gates}
+
+For $u\in(0,1)$, define the finite-level upper co-exceedance coefficient
+\[
+  \chi_{ij}(u)
+  =\frac{\Prob(U_i>u,U_j>u)}{1-u},
+\]
+and define
+\[
+  \bar\chi_{ij}(u)
+  =\frac{2\log(1-u)}{\log\Prob(U_i>u,U_j>u)}-1
+\]
+when the joint exceedance probability is positive.  The limit of $\chi_{ij}(u)$ as $u\uparrow1$ is the upper tail-dependence coefficient, whereas $\bar\chi_{ij}(u)$ helps describe residual dependence under asymptotic independence.  If $\widehat\chi_{ij,\mathrm{obs}}(u)$ is the sample estimate and Gaussian-null simulations provide mean $\mu_{ij,0}(u)$ and standard deviation $\sigma_{ij,0}(u)>0$, define the Gaussian-null residual
+\[
+  R_{\chi,ij}(u)
+  =\frac{\widehat\chi_{ij,\mathrm{obs}}(u)-\mu_{ij,0}(u)}
+  {\sigma_{ij,0}(u)}.
+\]
+
+The literature and the thesis evidence imply the following sequential decision rule.
+
+\begin{enumerate}[label=\textbf{Gate \arabic*:}]
+  \item \textbf{Gaussian-like versus heavy-tailed dependence.}
+  Use BIC contrasts, the curves $\chi_{ij}(u)$ and $\bar\chi_{ij}(u)$, and $R_{\chi,ij}(u)$.  For a fitted model with maximized log-likelihood $\widehat{\mathcal L}$ and $K$ free parameters, define
+  \(
+  \mathrm{BIC}=-2\widehat{\mathcal L}+K\log N
+  \).
+  BIC is a useful screen but should be combined with tail diagnostics because grouped-$t$ flexibility can overfit an ordinary-$t$ sample.
+
+  \item \textbf{Common versus heterogeneous tail mechanism.}
+  After evidence of non-negligible tail dependence, apply a tail-localized coordinate-exchangeability statistic.  Method~3 is a computationally cheap candidate.  A tail-weighted empirical-copula or transposed-tail-copula statistic is a stronger benchmark because it is not restricted to one region moment.
+
+  \item \textbf{Grouped-$t$ confirmation.}
+  A localized rejection establishes that the fitted homogeneous model misses directional dependence; it does not name the alternative.  Confirm a grouped-$t$ interpretation through a pre-specified grouped structure, likelihood/BIC comparison, parameter stability, and, preferably, out-of-sample tail fit.  A likelihood-ratio reference is nonstandard when group structure or equality constraints are selected from the data, so a naive chi-square calibration is diagnostic rather than definitive.
+\end{enumerate}
+
+The existing Chapter~3 full-domain benchmark requires a calibration correction before its very low rejection rate can be interpreted as low power.  \texttt{copula::exchTest()} implements the statistic $N S_N$ of \textcite{genestNeslehovaQuessy2012}, whereas the chapter displays the unscaled integral $S_N$ schematically.  More importantly, the cached calculation uses only $50$ multiplier replicates.  With the package's continuity correction, its smallest raw $p$-value is $0.5/51\approx0.0098$.  For $d=6$, there are $m=15$ pairwise tests; under Benjamini--Hochberg adjustment at $5\%$, one isolated minimum $p$-value cannot be rejected because $0.0098>0.05/15$.  At least three $p$-values must lie at the minimum grid point before the third BH boundary $3(0.05)/15=0.01$ can be crossed.  The old $0$--$1.2\%$ rejection summary therefore mixes statistical power with an avoidable $p$-value-resolution constraint.  The planned $999$-replicate recalculation is the appropriate benchmark.
+
+\section{Structured reviews of the six papers}
+
+\subsection{Kojadinovic and Yan: structural exchangeability tests}
+\label{sec:ky}
+
+\paragraph{1. Research question.}
+\textcite{kojadinovicYan2012} ask whether a bivariate copula is exchangeable when it belongs to the extreme-value class, and whether the same structural idea can be extended to copulas that are left-tail decreasing (LTD) in both arguments.
+
+\paragraph{2. Prior gap.}
+General empirical-copula tests compare an entire two-dimensional surface with its transpose.  The authors exploit one-dimensional structure available in an extreme-value copula, seeking greater power when that structure is correct.
+
+\paragraph{3. Reconstructed argument.}
+An extreme-value copula can be represented as
+\[
+ C(u,v)=\exp\!\left[
+ \log(uv)A\!\left\{\frac{\log v}{\log(uv)}\right\}
+ \right],
+\]
+where $A:[0,1]\to[1/2,1]$ is the Pickands dependence function and satisfies $\max(t,1-t)\leq A(t)\leq1$.  In this class, $C=C^{\top}$ if and only if $A(t)=A(1-t)$ for every $t\in[0,1]$.  The test therefore estimates $A$, compares the estimate with its reflection, and calibrates the resulting process using multipliers.
+
+\paragraph{4. Intuition.}
+Instead of asking whether two noisy surfaces differ anywhere, the test asks whether one curve is symmetric around $t=1/2$.  This removes irrelevant directions of variation and explains why the structural test can outperform a general exchangeability test.
+
+\paragraph{5. Procedure.}
+For a bivariate sample $(X_r,Y_r)$, $r=1,\ldots,N$, let $U_{r,N}$ and $V_{r,N}$ be normalized ranks divided by $N+1$.  Define
+\[
+ S_{r,N}=-\log U_{r,N},\qquad
+ T_{r,N}=-\log V_{r,N},
+\]
+and, for $t\in(0,1)$,
+\[
+ \xi_{r,N}(t)=
+ \min\!\left\{\frac{S_{r,N}}{1-t},\frac{T_{r,N}}{t}\right\}.
+\]
+The rank-based Pickands and Cap\'{e}ra\`a--Foug\`eres--Genest (CFG) estimators are
+\begin{align}
+ A_N^{P}(t)&=\left\{N^{-1}\sum_{r=1}^{N}\xi_{r,N}(t)\right\}^{-1},\\
+ A_N^{CFG}(t)&=\exp\!\left\{-\gamma-N^{-1}\sum_{r=1}^{N}\log\xi_{r,N}(t)\right\},
+\end{align}
+where $\gamma$ is Euler's constant.  The paper applies endpoint corrections and uses multiplier copies of the complete rank-based process.
+
+\paragraph{6. Essential mathematics.}
+For either corrected estimator $\widehat A_N$, the Cram\'{e}r--von Mises statistic is
+\[
+ S_N^{A}=N\int_0^1\{\widehat A_N(t)-\widehat A_N(1-t)\}^2\,dt.
+\]
+The multiplier construction approximates the empirical-copula limit
+\[
+ \mathbb C(u,v)=\alpha(u,v)
+ -\dot C_1(u,v)\alpha(u,1)
+ -\dot C_2(u,v)\alpha(1,v),
+\]
+where $\alpha$ is a $C$-Brownian bridge and $\dot C_1,\dot C_2$ are the first partial derivatives of $C$.  For an LTD copula outside the extreme-value class, the estimators converge to pseudo-Pickands projections.  For example,
+\[
+ A_C^{P}(t)=
+ \left\{\int_0^1 C(x^{1-t},x^t)\frac{dx}{x}\right\}^{-1}.
+\]
+The extension is consistent only when such a projection is asymmetric for at least one $t$.
+
+\paragraph{7. Evidence.}
+The simulation study covers exchangeable and Khoudraji-asymmetric Gumbel--Hougaard, Clayton, Frank, Gaussian, Student-$t_4$, and Plackett copulas at $N=50$ and $200$.  In one reported asymmetric Gumbel--Hougaard case with $N=200$, Kendall's $\tau=0.5$, and asymmetry parameter $0.4$, the two CFG structural variants reject in approximately $92.8\%$ and $93.4\%$ of samples, compared with approximately $66.2\%$ and $65.1\%$ for two direct empirical-copula tests.  The advantage is not uniform across every family.  In the insurance example with $1{,}466$ uncensored observations, exchangeability is not rejected; the two reported $p$-values are about $0.12$.
+
+\paragraph{8. Supported conclusion.}
+When the extreme-value structure is credible, reducing exchangeability to Pickands-function symmetry can yield a material power gain.  The LTD extension broadens the construction, but it is a projection test rather than an omnibus exchangeability test over all copulas.
+
+\paragraph{9. Fragile assumption and proof boundary.}
+\boundary{The high-power conclusion relies on extreme-value or smooth LTD structure.}  The paper does not establish that a heterogeneous grouped-$t$ copula, especially with negative association, satisfies the required LTD conditions.  Moreover, the authors' publication page records that the proof of Supplementary Lemma~2 is incorrect.  That lemma controls replacement of latent uniforms by ranks in a weighted empirical process.  A sounder weighted-process route is supplied by \textcite{berghausBucherVolgushev2017}; the original proof should therefore be cited with this qualification.
+
+\paragraph{10. Minimal reproduction.}
+Simulate one exchangeable and one Khoudraji-asymmetric copula at $N=200$; compute the corrected CFG estimator on a dense grid of $t$; evaluate $S_N^A$; and obtain a $p$-value from at least several hundred multiplier replicates.  Size should also be checked separately under strong dependence because the paper reports slow convergence there.
+
+\paragraph{11. Strongest counterexample.}
+A non-exchangeable LTD copula can in principle have a symmetric pseudo-Pickands projection, making the extension blind.  For the thesis, a more direct counterexample is a between-group pair with $\nu_i\neq\nu_j$ but $\rho_{ij}=0$: if the resulting bivariate copula is exchangeable, no exchangeability statistic can recover the hidden group difference.
+
+\paragraph{12. Thesis-specific follow-up.}
+\thesispoint{The paper supports structural targeting, not direct transplantation.}  It explains why a grouped-$t$-specific one-dimensional or region-based projection can beat the full-domain Chapter~3 test.  It cannot distinguish Gaussian from ordinary-$t$, since both are exchangeable, and a rejection is not unique to grouped-$t$ because the paper also generates power against asymmetric members of several other families.
+
+\subsection{Genest, Ne\v{s}lehov\'{a} and Quessy: general copula symmetry}
+\label{sec:gnq}
+
+\paragraph{1. Research question.}
+\textcite{genestNeslehovaQuessy2012} develop nonparametric tests of the omnibus null $H_0:C=C^{\top}$ without imposing an extreme-value or LTD model.
+
+\paragraph{2. Prior gap.}
+Earlier cell-count approaches treated mirrored cells as if their standardized differences were independent chi-square components.  The paper shows that this is generally false and also supplies process-based alternatives.
+
+\paragraph{3. Reconstructed argument.}
+Let
+\[
+ \widehat C_N(u,v)=N^{-1}\sum_{r=1}^{N}
+ \ind(\widehat U_{r1}\leq u,\widehat U_{r2}\leq v)
+\]
+be the empirical copula of a bivariate rank sample.  If $C=C^{\top}$, then the process $\sqrt N\{\widehat C_N(u,v)-\widehat C_N(v,u)\}$ has a centered Gaussian limit.  Functionals of this process yield tests, while multiplier replicates estimate their nonpivotal null distributions.
+
+\paragraph{4. Intuition.}
+Every point $(u,v)$ is paired with its reflection $(v,u)$.  A persistent population difference survives empirical averaging; random rank fluctuations are reproduced by the multiplier process.
+
+\paragraph{5. Procedure.}
+The three unscaled discrepancies are
+\begin{align}
+ R_N&=\int_{[0,1]^2}\{\widehat C_N(u,v)-\widehat C_N(v,u)\}^2\,du\,dv,\\
+ S_N&=\int_{[0,1]^2}\{\widehat C_N(u,v)-\widehat C_N(v,u)\}^2\,d\widehat C_N(u,v),\\
+ T_N&=\sup_{(u,v)\in[0,1]^2}|\widehat C_N(u,v)-\widehat C_N(v,u)|.
+\end{align}
+The null-scaled test statistics are $N R_N$, $N S_N$, and $\sqrt N T_N$.  The thesis's \texttt{exchTest()} benchmark is the $N S_N$ version.
+
+\paragraph{6. Essential mathematics.}
+If $\dot C_1$ is continuous on $(0,1)\times[0,1]$ and $\dot C_2$ is continuous on $[0,1]\times(0,1)$, the empirical-copula process has the usual rank-corrected Gaussian limit.  Under a fixed alternative, for example,
+\[
+ S_N\xrightarrow{p}
+ \int_{[0,1]^2}\{C(u,v)-C(v,u)\}^2\,dC(u,v),
+\]
+where $\xrightarrow{p}$ denotes convergence in probability.  For an $L\times L$ grid, let $W_N^L$ collect mirrored cell-proportion differences and let $\widehat\Sigma_L$ estimate their covariance.  The repaired count statistic is
+\[
+ J_N^L=(W_N^L)^{\mathsf T}\widehat\Sigma_L^{-1}W_N^L,
+\]
+not a sum that ignores covariance.
+
+\paragraph{7. Evidence.}
+The paper studies $N=100$ and $250$ under several exchangeable null copulas and Khoudraji-type alternatives.  The empirical-copula-weighted statistic $S_N$ is usually the most powerful of the three proposed omnibus tests.  In a reported asymmetric Cuadras--Aug\'{e} case with $N=100$, asymmetry parameter $1/2$, and Kendall's $\tau=0.7$, rejection frequencies are about $77.0\%$ for $R_N$, $96.2\%$ for $S_N$, and $61.8\%$ for $T_N$.  Size is less accurate at $N=100$ under strong dependence, partly because observations are sparse near the off-diagonal corners.
+
+\paragraph{8. Supported conclusion.}
+General bivariate exchangeability can be tested consistently without specifying a copula family.  The multiplier method is needed because the null distribution depends on $C$, and the empirical-copula-weighted Cram\'{e}r--von Mises statistic is a strong general-purpose choice in the paper's experiments.
+
+\paragraph{9. Fragile assumption and scope boundary.}
+\boundary{The statistic is full-domain.}  An alternative concentrated in a shrinking extreme-tail region contributes little integrated probability mass and can therefore be practically invisible.  The theory also assumes independent observations, continuous margins, and a regular copula; ties, singular models, and serial dependence require separate treatment.
+
+\paragraph{10. Minimal reproduction.}
+Generate bivariate pseudo-observations, compute $N S_N$, use at least $999$ multiplier replicates to obtain a sufficiently fine $p$-value grid, and compare empirical size and power for a full-domain asymmetric alternative and a tail-localized alternative of equal overall effect size.
+
+\paragraph{11. Strongest counterexample.}
+For a grid count test, construct a density that is asymmetric inside each mirrored cell but assigns the same total mass to every mirrored cell pair.  Then $W_N^L$ has zero population signal although a finer process test can detect the asymmetry.  For $S_N$, concentrate the asymmetry in $[q_N,1]^2$ with $q_N\uparrow1$; the affected mass vanishes even if the local distortion remains substantively severe.
+
+\paragraph{12. Thesis-specific follow-up.}
+\thesispoint{This is both the closest formal predecessor and the correct warning for Method~3.}  The two triangular counts are a deliberately low-dimensional mirrored-region contrast.  The paper shows why dependence among count differences must be retained.  It also explains why Chapter~3's full-domain benchmark can be weak against grouped-tail heterogeneity, while the cache audit shows that its present BH conclusion is additionally limited by only $50$ multipliers.
+
+\subsection{B\"ucher and Dette: multiplier bootstrap for empirical tail copulas}
+\label{sec:bd}
+
+\paragraph{1. Research question.}
+\textcite{bucherDette2013} study weak convergence and bootstrap inference for empirical lower and upper tail copulas when marginal distributions are estimated rather than known.
+
+\paragraph{2. Prior gap.}
+Earlier smoothness assumptions at the origin were too strong for nontrivial tail copulas, and a naive multiplier construction did not reproduce the rank-estimation terms in the limiting process.
+
+\paragraph{3. Reconstructed argument.}
+Let $C_N$ be the empirical copula and let $k=k_N$ be an intermediate sequence.  The rank-based lower-tail estimator is
+\[
+ \widehat\Lambda_L(x,y)=\frac{N}{k}
+ C_N\!\left(\frac{kx}{N},\frac{ky}{N}\right).
+\]
+The authors first derive the rank-corrected Gaussian limit under partial-derivative conditions away from the problematic origin.  They then show why a naive multiplier process targets the known-margin limit, and construct two valid corrections.
+
+\paragraph{4. Intuition.}
+Tail-copula counts fluctuate for two reasons: the number of joint tail points changes, and the empirical marginal thresholds move.  Perturbing only the joint count freezes the second source of randomness and therefore estimates the wrong distribution.
+
+\paragraph{5. Procedure.}
+Choose $k$ with $k\to\infty$ and $k/N\to0$.  Estimate $\Lambda_L$ from ranks.  For inference, either use the partial-derivative multiplier (pdm) procedure, which estimates and subtracts the marginal terms, or the direct multiplier (dm) procedure, which applies the same observation weights to the joint distribution and to both empirical margins.
+
+\paragraph{6. Essential mathematics.}
+Under the paper's second-order condition, including
+\[
+ \sqrt{k}\,A(N/k)\to0
+\]
+for a bias-rate function $A(t)\to0$, the limit is
+\[
+ \sqrt{k}\{\widehat\Lambda_L(x,y)-\Lambda_L(x,y)\}
+ \rightsquigarrow
+ \mathbb G_{\widetilde\Lambda}(x,y)
+ -\partial_1\Lambda_L(x,y)\mathbb G_{\widetilde\Lambda}(x,\infty)
+ -\partial_2\Lambda_L(x,y)\mathbb G_{\widetilde\Lambda}(\infty,y),
+\]
+where $\mathbb G_{\widetilde\Lambda}$ is the known-margin Gaussian tail process and $\partial_j$ denotes differentiation in coordinate $j$.  For two samples with tail copulas $\Lambda_{L,1}$ and $\Lambda_{L,2}$, an example discrepancy is
+\[
+ \Delta=\int_0^{\pi/2}
+ \{\Lambda_{L,1}(\cos\phi,\sin\phi)
+ -\Lambda_{L,2}(\cos\phi,\sin\phi)\}^2\,d\phi,
+\]
+where $\phi$ is the polar angle.  The bootstrap calibrates the corresponding estimator.
+
+\paragraph{7. Evidence.}
+The simulations use $N=1000$ and $500$ multiplier replicates.  Under equal Clayton tail copulas, pdm rejection probabilities are approximately $0.029$--$0.054$ at nominal $5\%$, while dm is generally more conservative.  For a tail-dependence-coefficient contrast of $0.25$ versus $0.50$, pdm power increases from about $0.605$ at $k=50$ to $0.948$ at $k=200$.  The same increase also reflects a bias risk: the bootstrap reproduces stochastic variation but not threshold bias.
+
+\paragraph{8. Supported conclusion.}
+Both pdm and dm can consistently reproduce rank-based empirical-tail-copula limits under the stated conditions.  The negative result for the naive multiplier is as important as the positive procedures.
+
+\paragraph{9. Fragile assumption and scope boundary.}
+\boundary{The binding condition is negligible second-order bias, $\sqrt{k}A(N/k)\to0$.}  Its validity depends on the unknown convergence rate and the selected $k$.  The main nondegenerate theory also assumes a non-vanishing bivariate tail copula and therefore does not provide a Gaussian-tail-independence test.
+
+\paragraph{10. Minimal reproduction.}
+For two samples of size $1000$, compute $\widehat\Lambda_L$ over several pre-specified values of $k$; run both pdm and dm with at least $500$ multipliers; and inspect whether conclusions persist over a moderate $k$ interval.  Recalculate empirical margins inside any ordinary bootstrap resample.
+
+\paragraph{11. Strongest counterexample.}
+Two distributions can share the same limiting tail copula but have different finite-threshold bias.  With $k$ too large, an equality statistic can reject because of unequal pre-asymptotic bias even though the limiting objects are identical.  A Gaussian copula with $|\rho|<1$ is a separate degenerate boundary because its tail copula is zero.
+
+\paragraph{12. Thesis-specific follow-up.}
+\thesispoint{The paper is highly relevant to calibration but does not validate the fixed-$q$ statistic directly.}  Row-resampling the existing pseudo-observation matrix without reranking has the same conceptual defect as holding empirical margins fixed.  An inferential bootstrap for Method~3 should rerank every resample, or use a direct-multiplier construction that perturbs joint and marginal empirical distributions together.  Pair scores sharing variables must also be calibrated jointly.
+
+\subsection{Can, Einmahl and Laeven: distribution-free two-sample tail-copula tests}
+\label{sec:can}
+
+\paragraph{1. Research question.}
+\textcite{canEinmahlLaeven2024} test whether two independent bivariate samples have the same, otherwise unspecified, upper tail copula.
+
+\paragraph{2. Prior gap.}
+The normalized difference between two empirical tail copulas has a null distribution depending on the common tail copula and on estimated marginal extreme-value parameters.  Earlier multiplier methods are computationally intensive and nonpivotal.
+
+\paragraph{3. Reconstructed argument.}
+Let $R$ and $R'$ be the upper tail copulas of two independent populations.  The null is $H_0:R=R'$.  Estimate both tail copulas semiparametrically, obtain the weak limit of their normalized difference, express all nuisance effects through a finite set of score functions, and remove those effects using a Khmaladze martingale transformation.  The transformed process converges to a standard bivariate Wiener process.
+
+\paragraph{4. Intuition.}
+A Brownian bridge becomes Brownian motion after subtracting its compensator.  The paper constructs an analogous compensator for the tail-copula process, thereby converting a model-dependent fluctuation into a universal reference process.
+
+\paragraph{5. Procedure.}
+Let the two sample sizes be $N$ and $N'$, and let their intermediate tail counts be $k$ and $k'$.  Denote the two semiparametric estimators by $\widehat R_N$ and $\widehat R'_{N'}$, set
+\[
+ \kappa=\frac{kk'}{k+k'},
+ \qquad
+ \eta_{N,N'}(x,y)=\sqrt\kappa
+ \{\widehat R_N(x,y)-\widehat R'_{N'}(x,y)\},
+\]
+and transform $\eta_{N,N'}$ using estimated marginal extreme-value indices, the estimated tail-copula density, its derivatives, and an information-type matrix.
+
+\paragraph{6. Essential mathematics.}
+The untransformed limit has the form
+\[
+ \eta(x,y)=\widetilde V_R(x,y)+\sum_{h=1}^{8}Q_h(x,y)Z_h,
+\]
+where $\widetilde V_R$ is an $R$-Wiener process, $Q_h$ are eight nuisance-score functions, and $Z_h$ are limiting marginal-estimation errors.  If
+\[
+ r(x,y)=\frac{\partial^2R(x,y)}{\partial x\,\partial y}
+\]
+is the tail-copula density and $q_h=dQ_h/dR$, the transformation uses the vector $q=(q_1,\ldots,q_8)^{\mathsf T}$ and an integrated matrix of $q q^{\mathsf T}r$.  Under Assumptions A1--A6, its empirical version $W_{N,N'}$ converges on a compact square to a standard bivariate Wiener process $W$.  On a grid $\mathcal G$, the paper evaluates
+\begin{align}
+ K_N&=\max_{(x,y)\in\mathcal G}|W_{N,N'}(x,y)|,\\
+ C_N&=h_{\mathcal G}^{2}\sum_{(x,y)\in\mathcal G}W_{N,N'}(x,y)^2,\\
+ A_N&=h_{\mathcal G}^{2}\sum_{(x,y)\in\mathcal G}
+       \frac{W_{N,N'}(x,y)^2}{xy},
+\end{align}
+where $h_{\mathcal G}$ is the mesh width.  These are Kolmogorov--Smirnov, Cram\'{e}r--von Mises, and Anderson--Darling functionals.
+
+\paragraph{7. Evidence.}
+The simulations use $N=N'=1500$, $k=k'=250$, and $1000$ sample pairs.  At nominal $5\%$, null rejection counts per $1000$ runs range from $36$ to $49$ for $K_N$, $41$ to $53$ for $C_N$, and $47$ to $63$ for $A_N$.  For four separated alternatives, rejection frequencies range from $0.704$ to $0.994$, $0.891$ to $1.000$, and $0.963$ to $1.000$, respectively.  The empirical application compares equity-index losses in 2008--2011 with 2012--2015 and does not reject tail-copula equality; B\"ucher--Dette pdm checks yield $p$-values $0.42$ and $0.38$ for the two index pairs.
+
+\paragraph{8. Supported conclusion.}
+The martingale transform produces an asymptotically distribution-free process for the stated two-independent-sample problem.  It tests the entire limiting tail-copula surface rather than only its diagonal coefficient.
+
+\paragraph{9. Fragile assumption and scope boundary.}
+\boundary{The decisive assumption is a strictly positive, sufficiently smooth tail-copula density $r$.}  The transformation divides by $\sqrt r$ and also requires stable nonparametric estimation of derivatives through third order and inversion of an information matrix.  Hence $R\equiv0$, as for a Gaussian or independence copula, is excluded.  The theorem is for independent samples, not a paired comparison of $(U_i,U_j)$ with $(U_j,U_i)$.
+
+\paragraph{10. Minimal reproduction.}
+Generate two samples of size $1500$ with $k=250$, estimate all marginal tail parameters and the tail-copula density, evaluate $W_{N,N'}$ on the paper's $100\times100$ grid, and compare $C_N$ and $A_N$ with precomputed standard-Wiener critical values.  Repeat the null experiment under serial dependence to show that iid critical values become anti-conservative.
+
+\paragraph{11. Strongest counterexample.}
+A Gaussian copula has $R\equiv0$ and $r\equiv0$, so the transformation is undefined.  The supplement also shows that strong serial dependence can raise nominal-$5\%$ rejection rates to roughly $0.09$--$0.17$, depending on the statistic and serial-dependence strength.
+
+\paragraph{12. Thesis-specific follow-up.}
+\thesispoint{The paper motivates a tail-surface benchmark, not a direct replacement for Method~3.}  A paired statistic based on $\widehat R_{ij}(x,y)-\widehat R_{ij}(y,x)$ could detect alternatives that cancel in the two selected regions.  However, the independent-sample Wiener calibration cannot be reused, and estimating the required density derivatives for every pair is unlikely to be a cheap screen at $N=200$--$1000$.
+
+\subsection{Kato, Yoshiba and Eguchi: lower-versus-upper tail balance}
+\label{sec:kato}
+
+\paragraph{1. Research question.}
+\textcite{katoYoshibaEguchi2022} quantify whether a bivariate distribution has more joint probability in its upper-right tail than in its lower-left tail at a finite depth.
+
+\paragraph{2. Prior gap.}
+Many available asymmetry measures are global, indirect, or difficult to interpret locally.  The authors seek a fast probability-ratio measure indexed by the tail depth.
+
+\paragraph{3. Reconstructed argument.}
+For $u\in(0,1/2]$, define
+\[
+ p_L(u)=C(u,u),
+ \qquad
+ p_U(u)=\Prob(U_1>1-u,U_2>1-u)
+       =2u-1+C(1-u,1-u),
+\]
+and
+\begin{equation}
+ \alpha(u)=\log\frac{p_U(u)}{p_L(u)}.
+ \label{eq:kato-alpha}
+\end{equation}
+Thus $\alpha(u)>0$ means greater upper-right mass, $\alpha(u)<0$ means greater lower-left mass, and $\alpha(u)=0$ means equality at that depth.
+
+\paragraph{4. Intuition.}
+The statistic compares two equally sized corner squares.  Taking a log ratio provides direction, turns reciprocal reflection into sign reversal, and remains sensitive when the two probabilities are small.
+
+\paragraph{5. Procedure.}
+For known copula observations, define
+\begin{align}
+ T_L(u)&=N^{-1}\sum_{r=1}^{N}\ind(U_{r1}\leq u,U_{r2}\leq u),\\
+ T_U(u)&=N^{-1}\sum_{r=1}^{N}\ind(U_{r1}\geq1-u,U_{r2}\geq1-u),\\
+ \widehat\alpha(u)&=\log\{T_U(u)/T_L(u)\}.
+\end{align}
+With unknown margins, replace $U_{rj}$ by ranks divided by $N+1$ and denote the result by $\widehat\alpha^*(u)$.  The paper explicitly recommends recomputing ranks within every bootstrap sample.
+
+\paragraph{6. Essential mathematics.}
+For fixed $u$ with positive corner probabilities,
+\[
+ \sqrt N\{\widehat\alpha(u)-\alpha(u)\}
+ \xrightarrow{d}
+ \mathcal N\!\left(0,
+ \frac{p_L(u)+p_U(u)}{p_L(u)p_U(u)}\right),
+\]
+where $\xrightarrow{d}$ denotes convergence in distribution.  Hence the estimated standard error is
+\[
+ \widehat{\se}\{\widehat\alpha(u)\}
+ =\frac{1}{\sqrt N}
+ \left\{\frac{T_L(u)+T_U(u)}{T_L(u)T_U(u)}\right\}^{1/2}.
+\]
+This is the same delta-method structure as $\{1/A+1/B\}^{1/2}$ for two disjoint counts $A$ and $B$.  For a finite set $u_1<\cdots<u_s$, with $s$ denoting the number of thresholds, the paper estimates their covariance and forms a quadratic statistic with an asymptotic $\chi_s^2$ law.
+
+The boundary result also requires care.  If $p_L(u)\sim u^{\kappa_L}\ell_L(u)$ and $p_U(u)\sim u^{\kappa_U}\ell_U(u)$ as $u\downarrow0$, where $\kappa_L,\kappa_U>0$ are tail orders and $\ell_L,\ell_U$ are slowly varying functions, direct substitution into \cref{eq:kato-alpha} gives
+\[
+ \alpha(u)\sim(\kappa_U-\kappa_L)\log u
+ +\log\{\ell_U(u)/\ell_L(u)\}.
+\]
+Consequently, $\alpha(0)=-\infty$ when $\kappa_U>\kappa_L$ and $\alpha(0)=+\infty$ when $\kappa_U<\kappa_L$.  The signs printed in Theorem~2 of the article are reversed; the paper's own Clayton example agrees with the algebraic correction.  This review therefore does not reproduce the printed sign statement.
+
+\paragraph{7. Evidence.}
+The Clayton simulation uses $N=1000$ and $999$ bootstrap samples.  Estimation becomes visibly unstable below about $u=0.15$.  A coverage study with $N\in\{100,250,1000,5000\}$ shows strong dependence on $u$, sample size, and copula parameter; only $N=5000$ is generally satisfactory down to $u=0.01$.  In the application, $1180$ paired S\&P~500 and Nikkei~225 returns are filtered by univariate AR(1)--GARCH(1,1) models.  Lower-tail mass exceeds upper-tail mass for $u\leq0.22$, and a five-threshold quadratic test reports $p\approx0.019$.
+
+\paragraph{8. Supported conclusion.}
+The log corner-probability ratio is interpretable, fast, and suitable for pointwise or finite-grid inference when both tails contain enough observations.  It is a local measure of radial tail imbalance.
+
+\paragraph{9. Fragile assumption and scope boundary.}
+\boundary{The target is invariant to interchanging the two variables.}  Proposition~2 states that permutation of coordinates leaves $\alpha(u)$ unchanged.  Gaussian and ordinary-$t$ copulas have $\alpha(u)=0$, and a centrally symmetric grouped-$t$ construction can also have $\alpha(u)=0$ even when unequal degrees of freedom make it non-exchangeable under coordinate swapping.  The full-process convergence claim near $u=0$ should also be treated cautiously because its variance diverges; fixed-threshold or finite-grid inference is the safer reading.
+
+\paragraph{10. Minimal reproduction.}
+At a pre-specified $u$, require a minimum count in both corner squares, compute $\widehat\alpha^*(u)$, rerank within each of at least $999$ bootstrap samples, and report the estimate, confidence interval, and the two raw counts.  For multiple $u$ values, calibrate the vector jointly rather than applying uncorrected pointwise tests.
+
+\paragraph{11. Strongest counterexample.}
+A grouped-$t$ pair can satisfy $(U_1,U_2)\overset{d}{=}(1-U_1,1-U_2)$, giving equal lower-left and upper-right probabilities at every $u$, while $(U_1,U_2)$ and $(U_2,U_1)$ have different distributions.  Then $\alpha(u)=0$ for all $u$, although Method~3's coordinate-directed triangles may carry signal.
+
+\paragraph{12. Thesis-specific follow-up.}
+\thesispoint{The reusable component is the log-count-ratio inference, not the symmetry target.}  The paper supports the analytic standard error, minimum-count rules, finite-grid covariance correction, and reranking requirement.  It also provides a separate model-adequacy gate: if radial symmetry is rejected, folding upper and lower Method~3 counts is questionable and none of the three radially symmetric candidate families is fully adequate.
+
+\subsection{Koike, Kato and Hofert: off-diagonal tail concordance}
+\label{sec:koike}
+
+\paragraph{1. Research question.}
+\textcite{koikeKatoHofert2023} ask how to summarize non-exchangeable tail dependence that the diagonal coefficient $\Lambda(1,1)$ can miss.
+
+\paragraph{2. Prior gap.}
+The traditional tail-dependence coefficient evaluates only the square $[0,1]^2$ after tail scaling.  A larger limiting probability may occur in an elongated rectangle, especially when the two coordinates have asymmetric tail roles.
+
+\paragraph{3. Reconstructed argument.}
+Positive homogeneity means that the equal-area rectangles $[0,b]\times[0,1/b]$, $b>0$, give a one-dimensional reference curve
+\[
+ \lambda(b)=\Lambda(b,1/b).
+\]
+The largest value extracts the most prominent tail configuration, whereas an analyst-chosen average encodes the relative importance of different stress rectangles.
+
+\paragraph{4. Intuition.}
+If one firm has a $5\%$ default threshold and another a $0.5\%$ threshold, the square $(1,1)$ is not the most relevant comparison after tail scaling.  Elongated equal-area rectangles align the tail summary with unequal practical thresholds.
+
+\paragraph{5. Procedure.}
+Define the maximal tail concordance measure (MTCM)
+\[
+ \lambda^*(\Lambda)=\sup_{b>0}\Lambda(b,1/b),
+\]
+and, if the maximizer is unique,
+\[
+ b^*=\argmax_{b>0}\Lambda(b,1/b).
+\]
+For a Borel probability measure $\mu$ on $(0,\infty)$, called the angular measure, define the average tail concordance measure (ATCM)
+\[
+ \lambda_\mu(\Lambda)=
+ \frac{\int_0^\infty\Lambda(b,1/b)\,d\mu(b)}
+ {\int_0^\infty\min(b,1/b)\,d\mu(b)}.
+\]
+The denominator normalizes by the comonotonic tail copula.
+
+\paragraph{6. Essential mathematics.}
+The proposed measures satisfy axioms of normalization, tail-independence detection, monotonicity under tail-concordance order, and continuity.  For a survival Marshall--Olkin copula with
+\[
+ \Lambda_{\alpha,\beta}(u,v)=\min(\alpha u,\beta v),
+ \qquad \alpha,\beta\in(0,1],
+\]
+the diagonal coefficient, maximizer, and MTCM are
+\[
+ \lambda=\min(\alpha,\beta),
+ \qquad b^*=\sqrt{\beta/\alpha},
+ \qquad \lambda^*=\sqrt{\alpha\beta}.
+\]
+The directly oriented non-exchangeability curve is
+\begin{equation}
+ \Delta_\Lambda(b)=\Lambda(b,1/b)-\Lambda(1/b,b).
+ \label{eq:delta-lambda}
+\end{equation}
+Tail exchangeability implies $\Delta_\Lambda(b)=0$ for every $b>0$.  Notice that $\lambda^*$ itself is transpose-invariant: $\lambda^*(\Lambda^{\top})=\lambda^*(\Lambda)$.  Thus the orientation of $b^*$, an asymmetric $\mu$, or the full curve \cref{eq:delta-lambda} carries directional information; the scalar maximum alone is not an iff test of exchangeability.
+
+With $k\to\infty$ and $k/N\to0$, the rank-based empirical tail copula is
+\[
+ \widehat\Lambda_{N,k}(u,v)=\frac{N}{k}
+ \widehat C_N(ku/N,kv/N).
+\]
+The paper maximizes or integrates this curve on $b\in[1/L,L]$, where $L>1$ is a fixed truncation constant.  Under nonzero tail dependence, a second-order condition, continuous partial derivatives, and a unique interior $b^*$, the MTCM and ATCM estimators are asymptotically normal at rate $\sqrt{k}$.
+
+\paragraph{7. Evidence.}
+The simulation uses $N=10^6$, a grid constant $L=100$, $100$ bootstrap replications, and $k=15{,}000$ for the survival Marshall--Olkin model or $k=5{,}000$ for a skew-$t$ model.  It demonstrates recovery of sharp-peak and broad-plateau tail shapes, but it is not evidence for thesis-scale samples.  The real-data analysis uses rolling five-year windows of roughly $1250$ filtered stock-index returns and a practical choice $k=0.2N$.  Estimated $b^*$ departs from one around several financial crises.
+
+\paragraph{8. Supported conclusion.}
+The diagonal tail coefficient can understate off-diagonal tail dependence.  MTCM extracts the strongest equal-area tail rectangle; ATCM incorporates application-specific weights.  The paper explicitly discourages the maximal ATCM because it tends to be driven toward an axis and can lose parameter information.
+
+\paragraph{9. Fragile assumption and scope boundary.}
+\boundary{The theory assumes $\Lambda\not\equiv0$.}  For a Gaussian copula, all proposed concordance measures are zero and $b^*$ is unidentified.  Normality of the MTCM estimator also needs a unique maximizer; a flat or multiple maximum produces a different supremum-type limit.  The empirical choice $k=0.2N$ is practical but would violate $k/N\to0$ if the ratio remained fixed asymptotically.
+
+\paragraph{10. Minimal reproduction.}
+For a large bivariate sample, choose and report an intermediate $k$, evaluate both $\widehat\Lambda_{N,k}(b,1/b)$ and its transpose on a bounded $b$ grid, plot $\widehat\Delta_\Lambda(b)$, and bootstrap after reranking.  Report sensitivity to $k$, $L$, and non-unique maximizers rather than only $\widehat\lambda^*$.
+
+\paragraph{11. Strongest counterexample.}
+A tail-independent but finite-threshold non-exchangeable copula has $\Lambda\equiv0$.  Every MTCM and ATCM is then zero, although a fixed-threshold coordinate count can detect asymmetry.  Conversely, $\lambda^*>\lambda$ need not identify the direction of asymmetry because transposition leaves both scalar values unchanged.
+
+\paragraph{12. Thesis-specific follow-up.}
+\thesispoint{The closest asymptotic-tail analogue of Method~3 is $\Delta_\Lambda(b)$, not the MTCM alone.}  The framework suggests a profile over equal-area rectangles instead of a single arbitrary region.  However, the paper does not derive the grouped-$t$ tail copula, and the $\sqrt{k}$ effective sample size makes this route substantially noisier than a fixed-threshold statistic at current $N$.
+
+\section{Cross-paper synthesis}
+\label{sec:synthesis}
+
+\subsection{The literature contains three non-equivalent asymmetry questions}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.19\textwidth} X X X}
+\toprule
+Question & Population null & Representative papers & Relevance to grouped-$t$ \\
+\midrule
+Coordinate exchangeability
+& $C(u,v)=C(v,u)$ for all $(u,v)$
+& \textcite{kojadinovicYan2012}; \textcite{genestNeslehovaQuessy2012}
+& Directly aligned with unequal-coordinate tail roles, but not unique to grouped-$t$. \\
+Lower-versus-upper balance
+& $C(u,u)=C^{S}(u,u)$ at one or more $u$
+& \textcite{katoYoshibaEguchi2022}
+& Tests radial asymmetry; can be identically null for a non-exchangeable grouped-$t$ pair. \\
+Tail-copula equality or off-diagonal magnitude
+& $\Lambda_1=\Lambda_2$, or a scalar/order property of one $\Lambda$
+& \textcite{bucherDette2013}; \textcite{canEinmahlLaeven2024}; \textcite{koikeKatoHofert2023}
+& Useful after nonzero tail dependence is established; main theories exclude the Gaussian zero-tail-copula null. \\
+\bottomrule
+\end{tabularx}
+\caption{Three different targets that are often called tail asymmetry.  $C^S$ denotes the survival copula and $\Lambda$ a tail copula.}
+\label{tab:three-targets}
+\end{table}
+
+The most important synthesis result is negative: no single reviewed method supplies all three steps needed by Chapter~3.  The Gaussian copula lies on a degenerate boundary for nonzero-tail-copula inference.  Gaussian and ordinary-$t$ copulas are both coordinate exchangeable, so an exchangeability test cannot separate them.  Radial symmetry does not separate any of the three thesis families under their symmetric constructions.  Finally, coordinate non-exchangeability is not a unique grouped-$t$ signature.  The three-gate architecture in \cref{sec:gates} is therefore not merely convenient; it follows from the distinct null hypotheses.
+
+\subsection{Resolved tensions across the papers}
+
+\paragraph{Structural targeting versus generality.}
+\textcite{kojadinovicYan2012} obtain substantial power gains by projecting onto Pickands-function symmetry, whereas \textcite{genestNeslehovaQuessy2012} provide an omnibus empirical-copula test.  There is no contradiction: the structural test discards noise only when its class assumptions or projection-identifiability conditions hold.  Method~3 makes the same trade: it can gain local power by selecting two triangles, but it becomes blind to asymmetric changes that integrate to equal region probabilities.
+
+\paragraph{Tail purity versus effective sample size.}
+The empirical-tail-copula papers use an effective tail sample $k$, not the full $N$ observations.  Stronger tail localization reduces model contamination but increases variance and threshold bias.  The high-resolution Koike--Kato--Hofert simulation uses $N=10^6$, while Kato--Yoshiba--Eguchi's finite-threshold counts are already unstable at small $u$ with $N=1000$.  This reconciles the practical advantage of Method~3's fixed $q=0.6$ with the fact that it is not a classical limit-tail test.
+
+\paragraph{Universal critical values versus restrictive regularity.}
+\textcite{canEinmahlLaeven2024} avoid dataset-specific bootstrap critical values after a martingale transform.  The price is strong density smoothness, derivative estimation, information-matrix inversion, independent samples, and $r>0$.  The method is distribution-free within its regular nondegenerate setting, not across the Gaussian boundary or the paired coordinate-swap problem.
+
+\paragraph{Bootstrap consistency versus bias.}
+\textcite{bucherDette2013} establish valid multiplier approximations for stochastic fluctuation, while also emphasizing that the bootstrap does not remove excessive threshold bias.  Therefore, reranking fixes the missing marginal-estimation variation but does not solve poor $q$ or $k$ choice, weak identifiability, or an uninformative region moment.
+
+\section{Current landscape of tail-asymmetry methods}
+\label{sec:landscape}
+
+The term ``test'' is used carefully in \cref{tab:landscape}.  Kato's $\alpha(u)$ and the Koike--Kato--Hofert concordance measures are population measures with inferential extensions; they are not automatically omnibus tests of coordinate exchangeability.  Likewise, the B\"ucher--Dette and Can--Einmahl--Laeven procedures are two-sample equality tests unless a new paired transposition theory is derived.
+
+\begin{landscape}
+\setlength{\tabcolsep}{3pt}
+\scriptsize
+\begin{longtable}{p{0.14\linewidth}p{0.16\linewidth}p{0.20\linewidth}p{0.22\linewidth}p{0.20\linewidth}}
+\caption{Methods relevant to tail asymmetry: target, strength, limitation, and practical use.}
+\label{tab:landscape}\\
+\toprule
+Method & Target and statistic & Strong suit & Main limitation & Realistic use \\
+\midrule
+\endfirsthead
+\toprule
+Method & Target and statistic & Strong suit & Main limitation & Realistic use \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+
+Genest--Ne\v{s}lehov\'{a}--Quessy CvM/KS
+& Full-domain $C=C^{\top}$; $NR_N$, $NS_N$, or $\sqrt N T_N$.
+& Omnibus within regular bivariate copulas; mature multiplier calibration; $NS_N$ often powerful for broad alternatives.
+& Full-domain integration dilutes shrinking-tail alternatives; iid continuous data; finite-sample size issues under strong dependence.
+& General screening for broad pairwise non-exchangeability; benchmark for any targeted alternative. \\
+
+Repaired mirrored-cell count test
+& Equality of mirrored grid-cell masses; $J_N^L=(W_N^L)^{\mathsf T}\widehat\Sigma_L^{-1}W_N^L$.
+& Direct precedent for count asymmetry; explicitly accounts for correlated cells.
+& Depends on grid resolution; blind to within-cell cancellation; covariance can be unstable when cells are sparse.
+& Coarse interpretable diagnostics when pre-specified regions have substantive meaning. \\
+
+Kojadinovic--Yan Pickands/CFG
+& $A(t)=A(1-t)$ for extreme-value copulas; pseudo-Pickands projection for LTD copulas.
+& High power when the structural class is credible; reduces a surface problem to a curve.
+& Not omnibus in the LTD extension; positive-dependence/smoothness restrictions; original Supplementary Lemma~2 proof is incorrect.
+& Extreme-value copula diagnostics in insurance or environmental extremes; conceptual model for targeted grouped-$t$ projections. \\
+
+B\"ucher--Dette tail-copula multiplier
+& Equality or goodness-of-fit of nonzero tail copulas; integrated empirical-tail-copula discrepancy.
+& Correctly handles estimated margins through pdm or dm; exposes failure of the naive multiplier.
+& $k$ selection and second-order bias; nonzero tail copula; no ready-made high-dimensional paired-swap test.
+& Compare tail dependence across samples, periods, or fitted models; calibration template for a future transposed-tail process. \\
+
+Can--Einmahl--Laeven martingale transform
+& Equality of two independent upper tail copulas; transformed KS/CvM/AD functionals.
+& Asymptotically universal Wiener critical values; tests the whole tail surface.
+& Strictly positive smooth density, high-order derivative estimation, independent samples, and iid assumptions; excludes Gaussian tail independence.
+& Large-sample regime or market comparison where bootstrap cost is high and regularity is plausible. \\
+
+Kato--Yoshiba--Eguchi $\alpha(u)$
+& Lower-left versus upper-right probability, $\log\{p_U(u)/p_L(u)\}$.
+& Fast, directional, interpretable; simple finite-grid covariance; explains log-count studentization.
+& Invariant to swapping variables; $\alpha(1/2)=0$ for every bivariate copula; unstable with small corner counts.
+& Downside-versus-upside risk asymmetry; check radial symmetry before folding upper and lower Method~3 counts. \\
+
+Koike--Kato--Hofert MTCM/ATCM
+& Maximum or weighted average of $\Lambda(b,1/b)$; oriented profile $\Delta_\Lambda(b)$ for non-exchangeability.
+& Reveals off-diagonal tail dependence; angular weights can encode unequal business thresholds.
+& Zero under tail independence; $\lambda^*$ is transpose-invariant; unique maximizer and large $k$ needed; no off-the-shelf $\Delta_\Lambda\equiv0$ test.
+& Credit-risk stress rectangles, large-sample tail profiling, and a future grouped-$t$ tail-shape sensitivity analysis. \\
+
+Bormann--Schienle local time-series comparison
+& Piecewise local comparison of tail dependence across time-series regimes with multiple-testing control \parencite{bormannSchienle2020}.
+& Targets structural change locally rather than compressing it into one coefficient; designed for financial time series.
+& Tuning, multiplicity, serial dependence, and multiplier computation; not a within-pair coordinate-swap test.
+& Crisis-versus-calm monitoring before pooling periods for a single copula fit. \\
+
+Thesis Method~3
+& Equality of two transposed finite-threshold directional-region probabilities; $T_{\chi^2}=\sum Z_{ij}^2$.
+& Very fast; directly aligned with the grouped-$t$ directional mechanism; aggregates weak pair signals.
+& Fixed $q$ is not a classical tail limit; moment cancellation; dependent pair scores; calibration depends on null geometry; low power for high $\nu$, small gaps, or $|\rho|\approx0$.
+& Cheap heterogeneity gate after a Gaussian/heavy-tail screen; prioritize expensive grouped-$t$ fitting only when the global count statistic is unusual. \\
+
+\end{longtable}
+\end{landscape}
+
+\section{Recommended test specification for the thesis}
+\label{sec:recommendation}
+
+\subsection{Primary claim and null}
+
+Retain \cref{eq:count-null} as the exact null and describe the statistic as a \emph{finite-threshold count-based directional asymmetry screen}.  State a grouped-$t$ interpretation conditionally:
+
+\begin{quote}
+Within the Gaussian and ordinary-$t$ candidate families, the selected directional probabilities are equal.  In the grouped-$t$ model, unequal degrees of freedom can produce unequal probabilities, with strength depending on $\boldsymbol\nu$, $\Sigma$, $q$, and $N$.  Rejection therefore indicates model-relevant directional heterogeneity but does not uniquely identify grouped-$t$ structure.
+\end{quote}
+
+Failure to reject should be reported as inconclusive, not as evidence for ordinary-$t$.  This is essential for near-zero correlations, equal or close degrees of freedom, and high-$\nu$ groups.
+
+\subsection{Calibration protocol}
+
+For one pair, a useful theoretical reference is available before rank estimation.  Let $M_{ij}=A_{ij}+B_{ij}$.  Under exchangeability of the latent copula observations and for fixed transpose-paired regions,
+\[
+ A_{ij}\mid M_{ij}\sim\operatorname{Binomial}(M_{ij},1/2).
+\]
+This provides an exact conditional pair test.  Empirical ranks couple observations, and the global vector contains overlapping pairs, so the binomial law should not be used as the final high-dimensional calibration.
+
+The recommended global calibration is a composite-null parametric bootstrap after Gate~1:
+
+\begin{enumerate}
+  \item Fit the homogeneous ordinary-$t$ null $C^t_{\widehat\nu,\widehat\Sigma}$ to the observed pseudo-observations.  If Gate~1 has not excluded Gaussian dependence, calibrate a separate Gaussian null rather than mixing the two families silently.
+  \item For bootstrap replicate $b=1,\ldots,B$, simulate $N$ observations from the fitted null and recompute all marginal ranks.
+  \item Repeat every data-dependent step: recompute $\widehat\tau_{ij}$, reselect the positive- or negative-association region, recompute all counts and pair scores, and evaluate the same global statistic.  If a calibration statistic uses re-estimated null parameters, refit them inside the replicate as well.
+  \item With observed statistic $T_{\mathrm{obs}}$ and bootstrap values $T^{(1)},\ldots,T^{(B)}$, report
+  \[
+    \widehat p=\frac{1+\sum_{b=1}^{B}\ind\{T^{(b)}\geq T_{\mathrm{obs}}\}}{B+1}.
+  \]
+  Use at least $B=999$ for the global test.  If pairwise BH localization is reported for $m=36$ pairs, check that the attainable $p$-value grid is fine enough for the smallest BH thresholds.
+\end{enumerate}
+
+The precomputed pivotal reference may remain the fast default only within the scale, $\nu$, $d$, and $N$ range over which its size has been checked.  The recorded worst-case value $0.076$ meets the project's relaxed $0.10$ requirement but is not a nominal-$0.05$ calibration.  This distinction must remain visible.
+
+\subsection{Threshold search and alternative benchmarks}
+
+The primary $q=0.6$ result should remain pre-specified.  If a finite set $\mathcal Q\subset(1/2,1)$ of additional thresholds is investigated, calibrate the entire search.  For example, define
+\[
+ T_{\max}=\max_{q\in\mathcal Q}T_{\chi^2}(q),
+\]
+where $\mathcal Q$ is fixed before observing the test data, and compute every bootstrap maximum over the same $\mathcal Q$.  Selecting the most favourable $q$ and then applying a single-$q$ critical value is invalid.
+
+Keep effect size separate from evidence.  The bounded contrast
+\[
+ E_{ij}(q)=\frac{|A_{ij}(q)-B_{ij}(q)|}{A_{ij}(q)+B_{ij}(q)}
+\]
+and $|\widehat L_{ij}(q)|$ are interpretable dissimilarities.  $Z_{ij}^2$ is an evidence score whose magnitude grows with effective count.  The original ``symmetrization''
+\[
+ \frac12\{|\log\widehat\zeta_{ij}|+|\log\widehat\zeta_{ji}|\}
+\]
+is algebraically redundant whenever $\widehat\zeta_{ji}=1/\widehat\zeta_{ij}$.
+
+Two benchmarks should accompany the count statistic when computationally feasible.  First, define the finite-tail domain
+\[
+ \mathcal D_q=[0,1-q]^2\cup[q,1]^2
+\]
+and a nonnegative, pre-specified weight $w_q$ on $\mathcal D_q$.  A tail-weighted empirical-copula benchmark is
+\[
+ T_{\mathrm{EC},q}
+ =N\sum_{i<j}\int_{\mathcal D_q}
+ w_q(u,v)\{\widehat C_{ij}(u,v)-\widehat C_{ij}(v,u)\}^2
+ \,d\widehat C_{ij}(u,v).
+\]
+Second, at substantially larger $N$, a genuine limiting-tail benchmark can integrate the oriented profile
+\[
+ T_{\Lambda}
+ =k\sum_{i<j}\int
+ \{\widehat\Lambda_{ij}(b,1/b)-\widehat\Lambda_{ij}(1/b,b)\}^2
+ \,d\mu(b),
+\]
+where $k$ is an intermediate tail count and $\mu$ is a pre-specified angular measure.  Both benchmarks require joint paired calibration; neither inherits the independent two-sample critical values from the reviewed papers.
+
+\subsection{Interpretation of the existing experiments}
+
+The frozen experiments show that changing only the scalar aggregation does not solve the main power problem.  A signed row-sum aggregate yields only a small, statistically unpersuasive improvement at $N=500$, while Mahalanobis decorrelation loses signal alignment.  The pair-level autopsy indicates that most usable signal comes from pairs involving the lowest-$\nu$ group.  Therefore, the next scientific question is not another algebraic transformation of the same $Z_{ij}$ vector.  It is whether a different, pre-specified geometric primitive or threshold profile extracts signal from intermediate and high degrees of freedom without breaking size control.
+
+\section{How the methods map to real applications}
+
+\paragraph{Financial returns across regimes.}
+Use a two-sample tail-copula test to decide whether crisis and calm periods can be pooled, as in \textcite{canEinmahlLaeven2024}, or a locally piecewise time-series procedure when the change point is unknown \parencite{bormannSchienle2020}.  Within a stable period, use Kato's $\alpha(u)$ for loss-versus-gain imbalance and Method~3 or $\Delta_\Lambda(b)$ for coordinate-order asymmetry.  Marginal volatility filtering and serial-dependence-aware calibration are mandatory.
+
+\paragraph{Credit and insurance risk.}
+When two obligors or claim types have unequal operational thresholds, an ATCM with angular weights concentrated on the relevant equal-area rectangles can summarize the joint stress probability \parencite{koikeKatoHofert2023}.  When the scientific question is whether reversing the roles of two claim components changes dependence, use an exchangeability statistic instead.  These are complementary decisions.
+
+\paragraph{High-dimensional model triage.}
+Run the Gaussian/heavy-tail gate first.  If heavy-tail evidence is absent, avoid expensive grouped-$t$ fitting.  If it is present but the heterogeneity gate is weak, report ordinary-$t$ as a parsimonious working model while retaining an inconclusive flag.  If the global count statistic rejects, localize contributing pairs only after the global decision, then fit a small set of group structures and check whether the likelihood improvement persists out of sample.
+
+\paragraph{Radial-symmetry failure.}
+Method~3 folds upper and lower directional triangles to gain precision under radial symmetry.  A material Kato-type lower-versus-upper imbalance shows that this pooling assumption fails.  In that case, report upper and lower directional counts separately and enlarge the candidate family to include skewed copulas rather than forcing Gaussian, ordinary-$t$, or grouped-$t$.
+
+\section{Research gaps and proposed follow-up studies}
+
+\begin{enumerate}
+  \item \textbf{Derive the bivariate grouped-$t$ tail copula.}  The reviewed tail-copula papers do not establish $\Lambda_{ij}$ for unequal grouped degrees of freedom.  A derivation would determine whether $\Delta_\Lambda(b)$ is nonzero, how it depends on $(\nu_i,\nu_j,\rho_{ij})$, and when identifiability fails.
+
+  \item \textbf{Prove a fixed-threshold count limit with empirical ranks.}  The natural target is the joint vector of all $A_{ij}-B_{ij}$, including marginal-rank corrections and covariance across overlapping pairs.  This would clarify when analytic studentization is adequate and when only simulation calibration is defensible.
+
+  \item \textbf{Run the corrected Chapter~3 benchmark.}  Recompute \texttt{exchTest()} with $999$ multipliers and BH adjustment, using matched dimensions and dataset-level decisions.  The previous $50$-replicate cache should not be reused as power evidence.
+
+  \item \textbf{Compare region moment versus tail-weighted surface.}  On the same seed-paired datasets, compare $T_{\chi^2}(0.6)$ with $T_{\mathrm{EC},q}$ and a pre-registered multi-$q$ maximum.  Size must be validated before power.
+
+  \item \textbf{Map detectability to consequence.}  Low-correlation and high-$\nu$ alternatives may be statistically hard but need not be practically harmless.  Relate missed detections to portfolio tail loss, Value-at-Risk, expected shortfall, or another pre-specified decision loss.
+
+  \item \textbf{Extend beyond iid continuous data.}  Time series require filtering and block or dependent-multiplier calibration; discrete or tied data require randomized ranks or tie-aware empirical-copula theory.  Neither extension follows automatically from the six papers.
+\end{enumerate}
+
+\section{Conclusion}
+
+The six papers do not yield a single off-the-shelf ``tail asymmetry test'' for the thesis.  They instead define a map of distinct inferential objects.  Kojadinovic--Yan and Genest--Ne\v{s}lehov\'{a}--Quessy address coordinate exchangeability; B\"ucher--Dette and Can--Einmahl--Laeven address nondegenerate empirical tail-copula inference; Kato--Yoshiba--Eguchi address lower-versus-upper radial imbalance; and Koike--Kato--Hofert quantify off-diagonal limiting tail concordance.  Method~3 occupies a useful middle position: it is more targeted and much cheaper than a full tail process, but it tests only equality of selected finite-threshold region probabilities.
+
+The recommended thesis claim is therefore modest and testable.  First establish whether Gaussian-like tail independence is plausible.  Next use a fully calibrated localized coordinate-asymmetry screen to ask whether a common $t$ mechanism is adequate.  Finally, treat grouped-$t$ as a model to be confirmed, not as the logical synonym of non-exchangeability.  This framing preserves Method~3's practical value while making its mathematical boundary explicit.
+
+\section*{AI disclosure}
+
+This report was produced with AI-assisted research tools.  The workflow included full-text extraction, DOI metadata verification, independent parallel reading passes, mathematical cross-checking, evidence synthesis, and LaTeX drafting.  Claims were checked against the cited articles and the thesis's recorded experiment specifications.  Final scholarly judgment and any use in the thesis remain the author's responsibility.
+
+\appendix
+\section{Search and verification record}
+
+The six user-specified articles formed the mandatory corpus.  Full texts were available for all six.  Searches during source tracing were limited to (i) DOI metadata verification, (ii) the author-recorded Kojadinovic--Yan proof caveat, and (iii) methods cited by the six papers that addressed a clear gap in the requested comparison.  This yielded \textcite{berghausBucherVolgushev2017} and \textcite{bormannSchienle2020}.  The review is a focused critical review, not a systematic review or meta-analysis, and it does not claim exhaustive coverage of every tail-asymmetry measure.
+
+The source-screening questions were: Does the method target coordinate exchangeability, radial asymmetry, tail-copula equality, or tail-concordance magnitude?  Does it provide a formal null test or only an estimable measure?  Does its theory include tail independence?  Does it account for estimated margins?  Does it provide evidence at sample sizes relevant to the thesis?  These questions determine the boundaries reported in \cref{tab:landscape}.
+
+\section{Internal thesis-evidence provenance}
+
+The Method~3 definition and experiment status were checked against the frozen screening specification and implementation under
+\begin{quote}\small
+\path{Grouped_t_copula/scripts/chapter4/v4_GTCScreening/}
+\end{quote}
+including \path{formal_test_goal_exp1-3,5.md}, \path{R/gtc_screening_lib.R}, \path{results/exp1_size_pivotal.csv}, \path{results/exp2_power.csv}, and \path{results/exp3_power.csv}.  The Chapter~3 exchangeability formula and $50$-multiplier cache statement were checked in \path{mainmatter/chapter3-Estimation1.tex} and the generating script \path{scripts/chapter3/generate_ch3_latex_assets.R} in the simulation repository.  No new simulation or production cache was run for this review.
+
+\printbibliography
+
+\end{document}
