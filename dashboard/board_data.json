@@ -1,0 +1,1218 @@
+{
+  "settings": {
+    "weekStart": "2026-07-06",
+    "weeks": 8,
+    "hoursPerWeek": 30,
+    "coreTarget": 220
+  },
+  "tasks": [
+    {
+      "id": "D1",
+      "title": "校准日1：T1+T2 全部修复 + 干净编译",
+      "category": "校准",
+      "week": "W1",
+      "status": "done",
+      "estLow": 5,
+      "estHigh": 5,
+      "deps": [],
+      "optional": false,
+      "notes": "实测【机械修复速率】（bug 清单约 70 条，据此外推 T3–T5 真实工时）。工时记本卡或 T1/T2 卡，二选一，避免重复计数。",
+      "checklist": [
+        {
+          "text": "完成 T1 broken ref / label 修复",
+          "done": false
+        },
+        {
+          "text": "完成 T2 重复段落去重",
+          "done": false
+        },
+        {
+          "text": "编译出干净 PDF（无 ?? 引用）",
+          "done": false
+        },
+        {
+          "text": "记录每小时完成条数（对账用）",
+          "done": false
+        }
+      ],
+      "timeLog": [
+        {
+          "date": "2026-07-07",
+          "minutes": 46,
+          "note": "计时器"
+        },
+        {
+          "date": "2026-07-08",
+          "minutes": 84,
+          "note": "计时器"
+        },
+        {
+          "date": "2026-07-08",
+          "minutes": 44,
+          "note": "计时器"
+        },
+        {
+          "date": "2026-07-08",
+          "minutes": 24,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "id": "D2",
+      "title": "校准日2：T8 最小切片（BIC 混淆矩阵 → §3.4.1）",
+      "category": "校准",
+      "week": "W1",
+      "status": "done",
+      "estLow": 5,
+      "estHigh": 5,
+      "deps": [],
+      "optional": false,
+      "notes": "✅2026-07-12 关闭：完成的两项计入切片；剩余『记录页/小时速率』已移入 T8 checklist（原 blocked 原因=等 T8，拆出后不再互锁）。",
+      "checklist": [
+        {
+          "text": "报告 §2.2 一图一表搬运重画进 §3.4.1",
+          "done": true
+        },
+        {
+          "text": "LRT 边界问题 caveat 写入",
+          "done": true
+        }
+      ],
+      "timeLog": []
+    },
+    {
+      "id": "D3",
+      "title": "校准日3：n 决策 + Exp1 核对 + §4.7 桥段草稿",
+      "category": "校准",
+      "week": "W1",
+      "status": "done",
+      "estLow": 5,
+      "estHigh": 5,
+      "deps": [],
+      "optional": false,
+      "notes": "✅2026-07-12 按 checklist 标记完成（§7 已修订为 N 分层）。工时已含在 T11/T13 的阅读与讨论记录里，不另补。",
+      "checklist": [
+        {
+          "text": "T11 n 决策落定并更新 formal_test_goal / contracts",
+          "done": true
+        },
+        {
+          "text": "核对 Exp1/Exp2 实际状态（THESIS_STATE 称已 PASS）",
+          "done": true
+        },
+        {
+          "text": "写 §4.7『负结果→重定位』两段草稿",
+          "done": true
+        }
+      ],
+      "timeLog": []
+    },
+    {
+      "id": "T1",
+      "title": "全文 LaTeX 修复（broken labels / 重名 / 硬编码）",
+      "category": "bug",
+      "week": "W1",
+      "status": "done",
+      "estLow": 5,
+      "estHigh": 7,
+      "deps": [],
+      "optional": false,
+      "notes": "1h 修改introduction。2026-07-12 补录：T1+T2 合计约 3.5–4h（用户口述），按 2h/1.75h 拆分。",
+      "checklist": [
+        {
+          "text": "ch3 L2 label 拼写/语义修正 + ch4 L1251 引用对齐（Chapter ??）",
+          "done": true
+        },
+        {
+          "text": "ch4 L537 \\ref{chapter:estimation} 指向不存在的 label",
+          "done": true
+        },
+        {
+          "text": "Ch2/Ch4 fig『AR ζ vs ν』重名 label",
+          "done": true
+        },
+        {
+          "text": "ch2 L646 引用 comment 块内的 fig:t-copula_density（Figure ??）",
+          "done": true
+        },
+        {
+          "text": "ch4 L346 硬编码『Figure 1.7』",
+          "done": true
+        },
+        {
+          "text": "ch4 L91/107/151 \\textcolor{white} 隐藏标题",
+          "done": true
+        },
+        {
+          "text": "附录缺 \\chapter 层级（TOC『.0.1』编号损坏）",
+          "done": true
+        },
+        {
+          "text": "ch1 L97 figure 无 caption、label 错绑计数器",
+          "done": true
+        },
+        {
+          "text": "ch1 L108-113 默认 label fig:enter-label（换图归 T16）",
+          "done": true
+        },
+        {
+          "text": "Preface / \\listoffigures 恢复决策",
+          "done": true
+        }
+      ],
+      "timeLog": [
+        {
+          "date": "2026-07-08",
+          "minutes": 120,
+          "note": "补录（T1+T2 合计 3.5–4h 的 T1 份额）"
+        }
+      ]
+    },
+    {
+      "id": "T2",
+      "title": "Ch4 重复段落/表格行去重（≥8 处）",
+      "category": "bug",
+      "week": "W2",
+      "status": "done",
+      "estLow": 2,
+      "estHigh": 3,
+      "deps": [],
+      "optional": false,
+      "notes": "难度：低。复制粘贴残留。",
+      "checklist": [
+        {
+          "text": "L653–655",
+          "done": false
+        },
+        {
+          "text": "L868–871",
+          "done": false
+        },
+        {
+          "text": "L887–896 表格行重复（min.AIC/min.BIC 各出现两次）",
+          "done": false
+        },
+        {
+          "text": "L999–1015 consensus 定义连公式重复两遍",
+          "done": false
+        },
+        {
+          "text": "L1123–1126",
+          "done": false
+        },
+        {
+          "text": "L1203–1214",
+          "done": false
+        },
+        {
+          "text": "L1259–1262",
+          "done": false
+        },
+        {
+          "text": "L1546–1563 实验设置重复三遍",
+          "done": false
+        },
+        {
+          "text": "L34 vs L45 本章路线图重复",
+          "done": false
+        }
+      ],
+      "timeLog": [
+        {
+          "date": "2026-07-08",
+          "minutes": 105,
+          "note": "补录（T1+T2 合计 3.5–4h 的 T2 份额）"
+        }
+      ]
+    },
+    {
+      "id": "T3",
+      "title": "Ch2 数学修正",
+      "category": "bug",
+      "week": "W1-W2",
+      "status": "backlog",
+      "estLow": 10,
+      "estHigh": 14,
+      "deps": [],
+      "optional": false,
+      "notes": "难度：中。gtc 密度两点（√w、t⁻¹(u)）须对照 LS10 核实。",
+      "checklist": [
+        {
+          "text": "L10–16 copula 定义：性质3 应为 =u_i；索引区间写法",
+          "done": false
+        },
+        {
+          "text": "L29 唯一性条件：增 → 连续边缘",
+          "done": false
+        },
+        {
+          "text": "L50 『There are』断句补全",
+          "done": false
+        },
+        {
+          "text": "L57 variations → variances",
+          "done": false
+        },
+        {
+          "text": "L89 tau 高 ≠ 线性关系（与 comonotonic 论述矛盾）",
+          "done": false
+        },
+        {
+          "text": "L96–100 Spearman ρ 定义需第二独立副本（核对 MFE15）",
+          "done": false
+        },
+        {
+          "text": "L145–186 球形/椭圆定义：U/A 记号冲突、病句",
+          "done": false
+        },
+        {
+          "text": "L185 + L640 |Σ|≥0 ≠ 半正定（两处）",
+          "done": false
+        },
+        {
+          "text": "L209–213 / L855 书页截图 → 正式陈述+引用（版权）",
+          "done": false
+        },
+        {
+          "text": "L275 ψ(t)=e^{-t/2} ⚠",
+          "done": false
+        },
+        {
+          "text": "L293–304 Kendall tau 证明：尺度不一致、orthant 公式补链",
+          "done": false
+        },
+        {
+          "text": "L366–395 t 密度 p/d 维度符号统一",
+          "done": false
+        },
+        {
+          "text": "L374 Cov 三个版本矛盾 → 统一 ν>2",
+          "done": false
+        },
+        {
+          "text": "L397 μ→∞ 应为 ν→∞（L1029 同错）⚠",
+          "done": false
+        },
+        {
+          "text": "L400–406 病句群",
+          "done": false
+        },
+        {
+          "text": "L439–441 caption 引用未定义 fig、label 错位",
+          "done": false
+        },
+        {
+          "text": "L464–496 条件分布推导幂次自洽（差 q⁻¹）",
+          "done": false
+        },
+        {
+          "text": "L494 TDC 缺负号 ⚠",
+          "done": false
+        },
+        {
+          "text": "L548–560 grouped-t 构造记号（G∼IG、W_d→W_m、x/X）",
+          "done": false
+        },
+        {
+          "text": "L573 Cov(grouped-t) 跨组公式实质错误 ⚠⚠",
+          "done": false
+        },
+        {
+          "text": "L585–599 密度 √w(s) 与 t⁻¹(u_i) 对照 LS10 核实 ⚠",
+          "done": false
+        },
+        {
+          "text": "L601 方程引用 2.15 指错",
+          "done": false
+        },
+        {
+          "text": "L605–611 群边缘推导：积分变量/常数C/principal submatrix/索引长度",
+          "done": false
+        },
+        {
+          "text": "L633 / L640 尺度混合 ≠ N、下标 d→n_i",
+          "done": false
+        },
+        {
+          "text": "L813–841 q 换元说明 + C/D 区域定义补全",
+          "done": false
+        },
+        {
+          "text": "L848–850 SW→SE、下标 q′/q 一致化",
+          "done": false
+        },
+        {
+          "text": "L861 ρ 固定 vs 遍历表述澄清",
+          "done": false
+        },
+        {
+          "text": "L889/L867/L932 第一人称口语 + 拼写（quatile / let along）",
+          "done": false
+        }
+      ],
+      "timeLog": []
+    },
+    {
+      "id": "T4",
+      "title": "Ch3 数学/表述修正",
+      "category": "bug",
+      "week": "W2",
+      "status": "backlog",
+      "estLow": 6,
+      "estHigh": 8,
+      "deps": [],
+      "optional": false,
+      "notes": "难度：中。核心似然函数写错是最高优先级项。",
+      "checklist": [
+        {
+          "text": "L103–110 对数似然展开式修正（t⁻¹(u)、Γ 项）⚠",
+          "done": false
+        },
+        {
+          "text": "L119–162 pseudo-obs 半参数渐近 caveat（Genest 1995）",
+          "done": false
+        },
+        {
+          "text": "L165 两个不相干缺点拆句",
+          "done": false
+        },
+        {
+          "text": "L181 方差随 N：increases → decreases ⚠",
+          "done": false
+        },
+        {
+          "text": "L183 引用错节（应指 §2.4.2 Kendall tau）",
+          "done": false
+        },
+        {
+          "text": "L217/L219/L430–436/L491–497 N 阈值口径统一为单一规则",
+          "done": false
+        },
+        {
+          "text": "L240–249 Algorithm 1 目标函数 ν̂₀→ν ⚠；用词修正",
+          "done": false
+        },
+        {
+          "text": "L255 integral() → integrate()、『proved』降级",
+          "done": false
+        },
+        {
+          "text": "L327 PRB 不归零 vs 相合性 reconciliation",
+          "done": false
+        },
+        {
+          "text": "L349 Joint vs 2-step 术语统一",
+          "done": false
+        },
+        {
+          "text": "L392 大 ν 例外情形一句 reconciliation",
+          "done": false
+        },
+        {
+          "text": "L445 nvmix dof 上界 30 核实（默认 or 自设）",
+          "done": false
+        },
+        {
+          "text": "L673/L698 自注清理 + 孤立字符 ø",
+          "done": false
+        },
+        {
+          "text": "L704–716 Table 3.1 caption 与内容对齐",
+          "done": false
+        },
+        {
+          "text": "L734–743 LRT 边界问题 caveat ⚠",
+          "done": false
+        },
+        {
+          "text": "L763–764 『since ν1≤8』矛盾 + exchangeability WHY（联动 T8）",
+          "done": false
+        }
+      ],
+      "timeLog": []
+    },
+    {
+      "id": "T5",
+      "title": "Ch4 一致性修正",
+      "category": "bug",
+      "week": "W2",
+      "status": "backlog",
+      "estLow": 4,
+      "estHigh": 6,
+      "deps": [],
+      "optional": false,
+      "notes": "难度：中。需要查原始实验输出（K*、linkage）。",
+      "checklist": [
+        {
+          "text": "L1509/L1617/L1645 K*=7/8 与候选集 {2..7} 矛盾——查原始输出 ⚠⚠",
+          "done": false
+        },
+        {
+          "text": "L1541 vs L1553 Example 4 标题 N=200 vs 正文 N=1500",
+          "done": false
+        },
+        {
+          "text": "L1570 第一次聚类 linkage（complete vs average）查代码落实",
+          "done": false
+        },
+        {
+          "text": "L39/L242 KNN → k-means、复杂度对象修正",
+          "done": false
+        },
+        {
+          "text": "L1619 『d+1 参数』→ 每增 1 组仅 +1 参数",
+          "done": false
+        },
+        {
+          "text": "L1702–1709 『near-zero』标题与 0.20–0.60 数据不符",
+          "done": false
+        },
+        {
+          "text": "L875–899 Table 4.1 单样本反例加一句处理",
+          "done": false
+        },
+        {
+          "text": "L907 vs L1622 AIC/BIC 取舍前后一致",
+          "done": false
+        },
+        {
+          "text": "L513 『originals』限定 + 补 Monti 2003 引用",
+          "done": false
+        },
+        {
+          "text": "L566 D* 符号两义消歧",
+          "done": false
+        },
+        {
+          "text": "L1289–1298 三角不等式 vs 单调性条目分开",
+          "done": false
+        },
+        {
+          "text": "L1480 全称否定 → 存在反例",
+          "done": false
+        },
+        {
+          "text": "L1652 『Bootstrapped』→ 独立样本",
+          "done": false
+        },
+        {
+          "text": "L1808 N=1300 幽灵数字",
+          "done": false
+        },
+        {
+          "text": "L1067 算法注释中文 TODO 清理",
+          "done": false
+        },
+        {
+          "text": "Algorithm 2 Step 5 单一树 T 描述修正",
+          "done": false
+        }
+      ],
+      "timeLog": []
+    },
+    {
+      "id": "T6",
+      "title": "d* 对称化空操作查证（对照 AR3 理论格点与实现）",
+      "category": "bug",
+      "week": "W2",
+      "status": "backlog",
+      "estLow": 3,
+      "estHigh": 5,
+      "deps": [],
+      "optional": false,
+      "notes": "难度：中。若 ζ̂_ji ≡ 1/ζ̂_ij 则对称化恒等 → panel(a) 的方向不对称只能是 MC 噪声或实现不一致。",
+      "checklist": [
+        {
+          "text": "检查代码：A/B 区域计数是否随 i↔j 严格互换",
+          "done": false
+        },
+        {
+          "text": "理论格点验证 |ln ζ_ji| vs |ln ζ_ij|",
+          "done": false
+        },
+        {
+          "text": "据结果改写 §4.5 相应论述",
+          "done": false
+        }
+      ],
+      "timeLog": []
+    },
+    {
+      "id": "T7",
+      "title": "结构手术A：§3.4 拆分（理论→Ch2 / 估计→Ch3 / 管线→Ch4）+ Ch1 路线图",
+      "category": "结构",
+      "week": "W2",
+      "status": "doing",
+      "estLow": 6,
+      "estHigh": 8,
+      "deps": [
+        "T1"
+      ],
+      "optional": false,
+      "notes": "难度：中。结构冻结点：阻塞 T8/T9/T10/T18，必须先做。同步修 Ch3 label 语义。完成标准 = 拆分后全文干净编译 + Ch1 路线图同步（勾 done 前对照）。",
+      "checklist": [
+        {
+          "text": "先把bug改了",
+          "done": true
+        },
+        {
+          "text": "搬进去各个章节",
+          "done": true
+        },
+        {
+          "text": "调整ch2",
+          "done": true
+        },
+        {
+          "text": "调整ch3 ",
+          "done": false
+        },
+        {
+          "text": "调整整体，上下文衔接，appendix。",
+          "done": true
+        }
+      ],
+      "timeLog": [
+        {
+          "date": "2026-07-09",
+          "minutes": 20,
+          "note": "计时器"
+        },
+        {
+          "date": "2026-07-09",
+          "minutes": 57,
+          "note": "计时器"
+        }
+      ]
+    },
+    {
+      "id": "T8",
+      "title": "结构手术B：ch3 报告整合进 Ch3 §3.4",
+      "category": "结构",
+      "week": "W3",
+      "status": "thisweek",
+      "estLow": 12,
+      "estHigh": 16,
+      "deps": [
+        "T7"
+      ],
+      "optional": false,
+      "notes": "难度：高。任何情况下不可砍（否则逻辑主线第 5 步断裂）。开工即开计时器——写作型速率至今无实测值。",
+      "checklist": [
+        {
+          "text": "记录 页/小时 写作实测速率（原 D2 项，第一节结束时算一次）",
+          "done": false
+        },
+        {
+          "text": "重画/搬运报告图表（编号重映射）",
+          "done": false
+        },
+        {
+          "text": "d=6 vs d=9 设计差异 caveat",
+          "done": false
+        },
+        {
+          "text": "CvM 校准分辨率 artifact（N=50 副本 → min p≈0.02）注记",
+          "done": false
+        },
+        {
+          "text": "§3.4.2 Excel 结果 → 正文表",
+          "done": false
+        }
+      ],
+      "timeLog": []
+    },
+    {
+      "id": "T9",
+      "title": "新增 §4.7 从结构恢复到筛查检验",
+      "category": "结构",
+      "week": "W4",
+      "status": "backlog",
+      "estLow": 8,
+      "estHigh": 12,
+      "deps": [
+        "T7"
+      ],
+      "optional": false,
+      "notes": "难度：高。不可砍（否则 Method 3 烂尾）。ν 衰减证据（research log）+ formal_test_goal 的 H0/统计量/校准；方法学部分不依赖 Exp 结果。",
+      "checklist": [],
+      "timeLog": []
+    },
+    {
+      "id": "T10",
+      "title": "§4.6 收缩重写为三方法对照小结（2–3 页）",
+      "category": "结构",
+      "week": "W4",
+      "status": "backlog",
+      "estLow": 5,
+      "estHigh": 7,
+      "deps": [
+        "T7"
+      ],
+      "optional": false,
+      "notes": "难度：中。错位内容删除或迁往 Ch5。",
+      "checklist": [],
+      "timeLog": []
+    },
+    {
+      "id": "T11",
+      "title": "决定 spec 的 n（200 vs 1000–2000）",
+      "category": "实验",
+      "week": "W1",
+      "status": "done",
+      "estLow": 1,
+      "estHigh": 2,
+      "deps": [],
+      "optional": false,
+      "notes": "难度：低。review 标记的最高优先级存疑项。注意：THESIS_STATE 2026-07-06 显示 Exp1/2 已完成且 power@n=200 未达标已按 scoped 负结果处理——核对后本卡可能直接完成。",
+      "checklist": [
+        {
+          "text": "理解experiment1 2 report ",
+          "done": false
+        }
+      ],
+      "timeLog": [
+        {
+          "date": "2026-07-07",
+          "minutes": 20,
+          "note": "计时器"
+        },
+        {
+          "date": "2026-07-09",
+          "minutes": 91,
+          "note": "计时器"
+        }
+      ]
+    },
+    {
+      "id": "T12",
+      "title": "Exp1（size calibration）完成 + G1 记录",
+      "category": "实验",
+      "week": "W1-W2",
+      "status": "done",
+      "estLow": 6,
+      "estHigh": 10,
+      "deps": [
+        "T11"
+      ],
+      "optional": false,
+      "notes": "难度：中。不可砍。THESIS_STATE 2026-07-06 记录 G1 已 PASS（worst size 0.076, (C02,T_chi2)）——请核对 task.md 后更新本卡状态。",
+      "checklist": [],
+      "timeLog": []
+    },
+    {
+      "id": "T13",
+      "title": "Exp2（power + 统计量冻结 + 真 CvM head-to-head）",
+      "category": "实验",
+      "week": "W1-W2",
+      "status": "done",
+      "estLow": 10,
+      "estHigh": 15,
+      "deps": [
+        "T12"
+      ],
+      "optional": false,
+      "notes": "✅2026-07-12 确认：G2/G3 已交付（统计量冻结 (C02,T_chi2)、CvM head-to-head 含 d=6 caveat），另超额完成 Exp3 shootout + Exp5 autopsy。剩余的 apples-to-apples 对比由 A5 承接。",
+      "checklist": [
+        {
+          "text": "阅读完成，和claude重新写了新的。",
+          "done": true
+        }
+      ],
+      "timeLog": [
+        {
+          "date": "2026-07-09",
+          "minutes": 40,
+          "note": "计时器"
+        },
+        {
+          "date": "2026-07-09",
+          "minutes": 58,
+          "note": "计时器"
+        },
+        {
+          "date": "2026-07-09",
+          "minutes": 3,
+          "note": "计时器"
+        },
+        {
+          "date": "2026-07-10",
+          "minutes": 91,
+          "note": "计时器"
+        },
+        {
+          "date": "2026-07-10",
+          "minutes": 7,
+          "note": "计时器"
+        },
+        {
+          "date": "2026-07-10",
+          "minutes": 94,
+          "note": "计时器"
+        },
+        {
+          "date": "2026-07-10",
+          "minutes": 60,
+          "note": "计时器"
+        }
+      ]
+    },
+    {
+      "id": "T14",
+      "title": "Method 2 ARI 数值汇总表（median/IQR）",
+      "category": "证据",
+      "week": "W3",
+      "status": "backlog",
+      "estLow": 2,
+      "estHigh": 3,
+      "deps": [],
+      "optional": false,
+      "notes": "难度：低。从现有 20 样本 rds/csv 直接汇总，论文最强方法目前无可引用数字。",
+      "checklist": [],
+      "timeLog": []
+    },
+    {
+      "id": "T15",
+      "title": "B 充分性：补 N=200 的 B 演化实验，或降级表述",
+      "category": "证据",
+      "week": "W3",
+      "status": "backlog",
+      "estLow": 1,
+      "estHigh": 6,
+      "deps": [],
+      "optional": false,
+      "notes": "难度：低。降级 1h / 补跑 4–6h。对应 L657 无证据 claim。",
+      "checklist": [],
+      "timeLog": []
+    },
+    {
+      "id": "T16",
+      "title": "占位图全部替换 + 截图证明改正式陈述",
+      "category": "写作",
+      "week": "W4",
+      "status": "backlog",
+      "estLow": 6,
+      "estHigh": 9,
+      "deps": [
+        "T10"
+      ],
+      "optional": false,
+      "notes": "难度：中。",
+      "checklist": [
+        {
+          "text": "Ch1 vine vs grouped 示意图（fig:enter-label）",
+          "done": false
+        },
+        {
+          "text": "Ch2 Kendall tau place-holder ×2（L305–321）",
+          "done": false
+        },
+        {
+          "text": "§4.6.2 占位图 ×2（或随 T10 迁移删除）",
+          "done": false
+        },
+        {
+          "text": "L209–213 / L855 截图 → 正式命题 + 引用",
+          "done": false
+        },
+        {
+          "text": "『Nano banana』caption 与 AI 生成图政策确认",
+          "done": false
+        }
+      ],
+      "timeLog": []
+    },
+    {
+      "id": "T17",
+      "title": "Ch2 补洞：t 性质条目 / Simulation 小节 / NVM 收尾",
+      "category": "写作",
+      "week": "W3",
+      "status": "backlog",
+      "estLow": 6,
+      "estHigh": 10,
+      "deps": [
+        "T3"
+      ],
+      "optional": false,
+      "notes": "难度：中。review 周计划未明确排期，暂排 W3。Simulation 小节可删代补（砍单顺序第 5 位）。",
+      "checklist": [],
+      "timeLog": []
+    },
+    {
+      "id": "T18",
+      "title": "Ch5 写作：§5.1 设计矩阵 + §5.2 结构恢复比较",
+      "category": "写作",
+      "week": "W5",
+      "status": "backlog",
+      "estLow": 18,
+      "estHigh": 24,
+      "deps": [
+        "T7",
+        "T8",
+        "T10",
+        "T14"
+      ],
+      "optional": false,
+      "notes": "难度：高。搬运重组 Ch4 Example 与 ch3 报告为主，24h 上限。",
+      "checklist": [],
+      "timeLog": []
+    },
+    {
+      "id": "T19",
+      "title": "Ch5 写作：§5.3 screening 结果 + §5.5 稳健性/失败模式",
+      "category": "写作",
+      "week": "W6",
+      "status": "backlog",
+      "estLow": 10,
+      "estHigh": 14,
+      "deps": [
+        "T12",
+        "T13"
+      ],
+      "optional": false,
+      "notes": "难度：高。T12/T13 已完成 → 本卡已解锁：初稿现在就能动笔（直接引用 report/v4_screening_report 的表），A5 出结果后替换对比表与优势区地图。",
+      "checklist": [],
+      "timeLog": []
+    },
+    {
+      "id": "T20",
+      "title": "Ch6 写作 + Ch1 贡献编号/路线图对齐 + frontmatter",
+      "category": "写作",
+      "week": "W7",
+      "status": "backlog",
+      "estLow": 10,
+      "estHigh": 14,
+      "deps": [
+        "T18",
+        "T19"
+      ],
+      "optional": false,
+      "notes": "难度：中。Ch6 按 C1–C4 对账，与 THESIS_STATE matrix 同构。",
+      "checklist": [],
+      "timeLog": []
+    },
+    {
+      "id": "T21",
+      "title": "全文语言润色 pass",
+      "category": "写作",
+      "week": "W7-W8",
+      "status": "backlog",
+      "estLow": 12,
+      "estHigh": 16,
+      "deps": [],
+      "optional": false,
+      "notes": "难度：中。各章定稿后滚动做，避免被结构变动作废。",
+      "checklist": [],
+      "timeLog": []
+    },
+    {
+      "id": "T22",
+      "title": "终检：notation 统一 / 引用完整性 / claim 对账",
+      "category": "写作",
+      "week": "W8",
+      "status": "backlog",
+      "estLow": 5,
+      "estHigh": 7,
+      "deps": [
+        "T20",
+        "T21"
+      ],
+      "optional": false,
+      "notes": "难度：中。m/K、D*、p/d 统一；对照 THESIS_STATE 逐 claim 验收。",
+      "checklist": [],
+      "timeLog": []
+    },
+    {
+      "id": "T23",
+      "title": "Real data 轻量版（单一数据集、纯 rank、AIC/BIC + VaR/ES）",
+      "category": "实验",
+      "week": "W4-W6",
+      "status": "backlog",
+      "estLow": 30,
+      "estHigh": 40,
+      "deps": [],
+      "optional": true,
+      "notes": "❌已砍（2026-07-12 用户确认），预算划给 A5。若导师后续要求：复活成本 30–40h + N≥1000 数据约束，需整体重排——到时先谈范围再动手。",
+      "checklist": [],
+      "timeLog": []
+    },
+    {
+      "id": "T24",
+      "title": "Σ 稳健性 d=9 重跑",
+      "category": "实验",
+      "week": "W6",
+      "status": "backlog",
+      "estLow": 6,
+      "estHigh": 8,
+      "deps": [
+        "T18"
+      ],
+      "optional": true,
+      "notes": "默认并入 A5 联合网格的 Σ 场景（A5 执行后删除本卡）；仅当 A5 被砍时才回到本卡（否则用报告 d=6 证据 + caveat）。",
+      "checklist": [],
+      "timeLog": []
+    },
+    {
+      "id": "T25",
+      "title": "Bayesian model choice 对照段（LS12，仅文字）",
+      "category": "写作",
+      "week": "W8",
+      "status": "backlog",
+      "estLow": 2,
+      "estHigh": 2,
+      "deps": [
+        "T20"
+      ],
+      "optional": true,
+      "notes": "可砍（第 4 位）。THESIS_STATE 文献行已标记此缺口。",
+      "checklist": [],
+      "timeLog": []
+    },
+    {
+      "id": "A1",
+      "title": "测试-一切准备",
+      "category": "校准",
+      "week": "W1",
+      "status": "done",
+      "estLow": 2,
+      "estHigh": 3,
+      "deps": [],
+      "optional": false,
+      "notes": "",
+      "checklist": [
+        {
+          "text": "打印文档",
+          "done": true
+        },
+        {
+          "text": "理解内部所有的逻辑",
+          "done": true
+        },
+        {
+          "text": "看明白逻辑关系，每一条所指。",
+          "done": true
+        }
+      ],
+      "timeLog": [
+        {
+          "date": "2026-07-07",
+          "minutes": 24,
+          "note": ""
+        },
+        {
+          "date": "2026-07-07",
+          "minutes": 13,
+          "note": "计时器"
+        },
+        {
+          "date": "2026-07-07",
+          "minutes": 0,
+          "note": ""
+        },
+        {
+          "date": "2026-07-07",
+          "minutes": 49,
+          "note": "计时器"
+        },
+        {
+          "date": "2026-07-08",
+          "minutes": 5,
+          "note": "计时器"
+        }
+      ]
+    },
+    {
+      "id": "A2",
+      "title": "研究extreme asymmetry test ",
+      "category": "证据",
+      "week": "W1",
+      "status": "doing",
+      "estLow": 3,
+      "estHigh": 5,
+      "deps": [],
+      "optional": false,
+      "notes": "",
+      "checklist": [
+        {
+          "text": "找文献: codex",
+          "done": true
+        },
+        {
+          "text": "AI阅读 整理 我阅读",
+          "done": false
+        },
+        {
+          "text": "第二次精读",
+          "done": false
+        },
+        {
+          "text": "整理写报告",
+          "done": false
+        }
+      ],
+      "timeLog": [
+        {
+          "date": "2026-07-09",
+          "minutes": 15,
+          "note": "计时器"
+        },
+        {
+          "date": "2026-07-10",
+          "minutes": 19,
+          "note": "计时器"
+        }
+      ]
+    },
+    {
+      "id": "A3",
+      "title": "天花板实验：oracle-LRT ceiling（统计量迭代的止损开关）",
+      "category": "实验",
+      "week": "W2",
+      "status": "thisweek",
+      "estLow": 6,
+      "estHigh": 10,
+      "deps": [],
+      "optional": false,
+      "notes": "先于一切统计量迭代（已同意）。ceiling = LR(真 gtc 参数 vs KL-最近的 ordinary-t)：null 参数必须预注册为拟合/KL 投影，随手取会虚高天花板。Gate：oracle power@N=500,ρ=0.7 ≥0.90 → 批准一轮 q-重开；<0.90 → 停止全部统计量迭代，N=1000 边界定稿（对论文是升级：『已接近可达上界』）。",
+      "checklist": [
+        { "text": "写 contract：null 参数选取规则（KL 投影/拟合 t）预注册", "done": false },
+        { "text": "实现 LR 统计量（nvmix 密度，复用 exp3 pinned-seed 方案）", "done": false },
+        { "text": "size 自检：null 数据上拒绝率 ≈ α", "done": false },
+        { "text": "N∈{200,500,1000} × ρ∈{0.5,0.7} oracle power 曲线", "done": false },
+        { "text": "gate 判定 → task.md 镜像 + §7 N=500 条件项落定", "done": false }
+      ],
+      "timeLog": []
+    },
+    {
+      "id": "A4",
+      "title": "统计限度学习包 + 文献精读（硬顶 12h，与 A2 合流）",
+      "category": "证据",
+      "week": "W2-W3",
+      "status": "thisweek",
+      "estLow": 8,
+      "estHigh": 12,
+      "deps": [],
+      "optional": false,
+      "notes": "产出 = 每主题一页笔记 + 恰好一个复现（不许多）。超 12h 即冻结，回写作主线。复现选 exchTest @ 自家 d=9 reference design——它同时就是 A5 的对手实现预演，一石二鸟。",
+      "checklist": [
+        { "text": "NP 引理 + LR 最优性：Casella&Berger §8.3 或 Lehmann&Romano TSH §3.1–3.2（为什么 oracle-LRT 是任何统计量的天花板）", "done": false },
+        { "text": "Genest, Nešlehová & Quessy 2012：copula 交换性检验（exchTest 的理论、全域 vs 尾部信号的局限）", "done": false },
+        { "text": "Genest & Nešlehová 2014：径向对称检验（辨析：gtc 仍径向对称 → 此类检验对本 H1 结构性无效）", "done": false },
+        { "text": "Pitman 相对效率（比较两个检验的标准语言，A5 报告用）", "done": false },
+        { "text": "复现：exchTest @ d=9 reference design 的 size/power，校准副本 ≥999", "done": false }
+      ],
+      "timeLog": []
+    },
+    {
+      "id": "A5",
+      "title": "联合基准网格：AR 检验 vs Ch3 全家（BIC / tail-residual / CvM），d=9 统一设计",
+      "category": "实验",
+      "week": "W3-W4",
+      "status": "backlog",
+      "estLow": 12,
+      "estHigh": 18,
+      "deps": ["A3"],
+      "optional": false,
+      "notes": "取代 G3 报告里 not-apples-to-apples 的对比；吸收 T24 的 Σ 场景。Contract 必须预注册网格：同时覆盖有利区（含低 ν 组、ρ≥0.5）与不利区（高 ν-only、小 ν-gap、低 ρ），两边都报告——目标是画出各方法优势区地图（互补叙事），不是保证自家赢：事后挑网格答辩必被抓。CvM 校准副本 ≥999（顺带修复 Ch3 报告 N=50 分辨率 artifact）。产出直接进 Ch5 §5.3/5.4。",
+      "checklist": [
+        { "text": "contract 预注册：网格/指标/对手实现/判定标准", "done": false },
+        { "text": "对手迁移 d=9：BIC gap、tail-residual（校准 max_u 选择效应）、CvM（≥999 副本）", "done": false },
+        { "text": "size 面（共用 pinned-seed 方案）", "done": false },
+        { "text": "power 面：有利区 + 不利区", "done": false },
+        { "text": "优势区地图图表（Ch5 直接可用）", "done": false },
+        { "text": "gate → task.md 镜像 + THESIS_STATE 行更新", "done": false }
+      ],
+      "timeLog": []
+    }
+  ],
+  "milestones": [
+    {
+      "week": 1,
+      "label": "干净编译（无 ?? 引用）",
+      "type": "milestone"
+    },
+    {
+      "week": 1,
+      "label": "n 决策落定（D3/T11）",
+      "type": "decision"
+    },
+    {
+      "week": 2,
+      "label": "§3.4 拆分完成",
+      "type": "milestone"
+    },
+    {
+      "week": 2,
+      "label": "A3 天花板结果 → 止损决策",
+      "type": "decision"
+    },
+    {
+      "week": 3,
+      "label": "Ch3 定稿级",
+      "type": "milestone"
+    },
+    {
+      "week": 3,
+      "label": "T23 已砍（导师若要求再议）",
+      "type": "milestone"
+    },
+    {
+      "week": 4,
+      "label": "Ch4 闭环（含 §4.7 转向叙事）",
+      "type": "milestone"
+    },
+    {
+      "week": 4,
+      "label": "A5 联合基准完成（优势区地图）",
+      "type": "milestone"
+    },
+    {
+      "week": 5,
+      "label": "Ch5 骨架 + §5.2 成稿",
+      "type": "milestone"
+    },
+    {
+      "week": 6,
+      "label": "Ch5 成稿（A5 数字与优势区地图入表）",
+      "type": "milestone"
+    },
+    {
+      "week": 7,
+      "label": "完整初稿 v0",
+      "type": "milestone"
+    },
+    {
+      "week": 8,
+      "label": "初稿 v1 交导师",
+      "type": "decision"
+    }
+  ],
+  "cutOrder": [
+    "T23 real data —— 已砍 2026-07-12（导师要求时再议）",
+    "T24（默认已并入 A5 网格；仅 A5 被砍时回本卡）",
+    "T15 补跑版（改降级表述，1h）",
+    "T25 Bayesian 对照段",
+    "Ch2 两个 Simulation 小节（删除并注明）",
+    "最后才动 W8 缓冲"
+  ],
+  "risks": [
+    {
+      "trigger": "A3 gate（W2 内）",
+      "desc": "oracle ceiling@N=500,ρ=0.7 <0.90 → 停止全部统计量迭代，N=1000 边界定稿；A5 照跑（对比目的不受影响）。≥0.90 → 只批准一轮 q-重开，仍受 25h 总顶约束"
+    },
+    {
+      "trigger": "每周日复盘",
+      "desc": "『实验+证据』两类当周合计 >10h（W2 因 A3 例外放宽到 14h）→ 下周强制回写作主线（T8/T9/T18 优先）。反复循环冒新任务 → 一律先建 A 卡写明 gate 与工时再动手"
+    },
+    {
+      "trigger": "每周日复盘",
+      "desc": "当周 logged <20h 且自感满负荷 → 是漏记不是低产：先补记再评估（velocity/缓冲仪表全依赖工时明细）。写作型速率至今没有实测值——T8 第一节必须开计时器"
+    },
+    {
+      "trigger": "A5 结果",
+      "desc": "联合网格中 AR 检验无任何优势区 → 叙事从『优于』改『互补/廉价第一道筛』（runtime 优势仍成立），Ch5 §5.3 框架不变"
+    }
+  ],
+  "activeTimer": null
+}

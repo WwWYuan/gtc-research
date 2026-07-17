@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>论文任务看板 · Grouped t-Copula</title>
+<style>
+/* ============ 主题（亮/暗自适应） ============ */
+:root{
+  --bg:#ffffff; --panel:#f7f7f8; --card:#ffffff; --cardline:#ececef; --border:#e5e5e8; --text:#18181b; --muted:#71717a;
+  --accent:#1d4ed8; --accent-bg:#dbeafe; --danger:#b91c1c; --danger-bg:#fee2e2;
+  --success:#15803d; --success-bg:#dcfce7; --warn:#92400e; --warn-bg:#fef3c7;
+  --purple:#86198f; --purple-bg:#fae8ff; --teal:#0e7490; --teal-bg:#cffafe;
+  --shadow:0 1px 3px rgba(0,0,0,.07); --shadow-lg:0 4px 12px rgba(0,0,0,.10); --mask:rgba(0,0,0,.35);
+}
+@media (prefers-color-scheme: dark){:root{
+  --bg:#1c1c1e; --panel:#26262a; --card:#2e2e32; --cardline:#3a3a40; --border:#3a3a40; --text:#ececf1; --muted:#a1a1aa;
+  --accent:#60a5fa; --accent-bg:rgba(96,165,250,.16); --danger:#f87171; --danger-bg:rgba(248,113,113,.16);
+  --success:#4ade80; --success-bg:rgba(74,222,128,.14); --warn:#fbbf24; --warn-bg:rgba(251,191,36,.14);
+  --purple:#e879f9; --purple-bg:rgba(232,121,249,.14); --teal:#22d3ee; --teal-bg:rgba(34,211,238,.14);
+  --shadow:0 1px 3px rgba(0,0,0,.45); --shadow-lg:0 4px 14px rgba(0,0,0,.6); --mask:rgba(0,0,0,.55);
+}}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.5 -apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text)}
+button{font:inherit;color:var(--text);background:var(--card);border:1px solid var(--border);border-radius:7px;padding:5px 12px;cursor:pointer}
+button:hover{border-color:var(--muted)}
+input,select,textarea{font:inherit;color:var(--text);background:var(--card);border:1px solid var(--border);border-radius:6px;padding:4px 8px}
+textarea{width:100%;resize:vertical}
+/* ============ 顶栏 ============ */
+header{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 18px;background:var(--bg);border-bottom:1px solid var(--border);box-shadow:0 1px 2px rgba(0,0,0,.04)}
+header h1{font-size:17px;font-weight:600;margin:0 6px 0 0}
+.tabs{display:flex;gap:4px}
+.tabs button{border-radius:7px;padding:5px 14px}
+.tabs button.active{background:var(--accent-bg);color:var(--accent);border-color:transparent;font-weight:600}
+#timerBox{display:flex;align-items:center;gap:8px;min-width:150px}
+.timer-live{color:var(--accent);font-weight:600;font-variant-numeric:tabular-nums}
+.timer-live.paused{color:var(--warn)}
+.muted-note{color:var(--muted);font-size:12px}
+.spacer{flex:1}
+.mini{padding:2px 10px;font-size:12px}
+/* ============ 看板 ============ */
+main{padding:14px 18px 40px}
+.cols{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;align-items:stretch}
+.col{background:var(--panel);border-radius:12px;padding:8px;min-height:200px;display:flex;flex-direction:column}
+.col .cards{flex:1;min-height:40px}
+.col.over{outline:2px dashed var(--accent)}
+.colh{font-size:13px;font-weight:600;color:var(--muted);display:flex;justify-content:space-between;padding:2px 4px 8px}
+.colh em{font-style:normal;font-weight:400;font-size:12px}
+.colh em.over{color:var(--danger);font-weight:700}
+.card{background:var(--card);border:1px solid var(--cardline);border-radius:10px;padding:9px 11px;margin-bottom:8px;cursor:grab;box-shadow:var(--shadow);transition:box-shadow .15s}
+.card:hover{box-shadow:var(--shadow-lg)}
+.card:active{cursor:grabbing}
+.card.opt{border-style:dashed}
+.card.donecard{opacity:.62}
+.card.cat-bug{border-left:3px solid var(--danger)} .card.cat-str{border-left:3px solid var(--warn)}
+.card.cat-evi{border-left:3px solid var(--purple)} .card.cat-exp{border-left:3px solid var(--accent)}
+.card.cat-wri{border-left:3px solid var(--success)} .card.cat-cal{border-left:3px solid var(--teal)}
+.crow{display:flex;justify-content:space-between;align-items:center}
+.tid{font-family:ui-monospace,Menlo,monospace;font-size:12px;color:var(--muted)}
+.badges{display:flex;gap:4px}
+.badge{font-size:12px;padding:1px 8px;border-radius:6px;white-space:nowrap}
+.bg-bug{background:var(--danger-bg);color:var(--danger)} .bg-str{background:var(--warn-bg);color:var(--warn)}
+.bg-evi{background:var(--purple-bg);color:var(--purple)} .bg-exp{background:var(--accent-bg);color:var(--accent)}
+.bg-wri{background:var(--success-bg);color:var(--success)} .bg-cal{background:var(--teal-bg);color:var(--teal)}
+.bopt{background:var(--panel);color:var(--muted);border:1px dashed var(--border)}
+.blate{background:var(--danger-bg);color:var(--danger);font-weight:600}
+.tt{font-size:13px;margin:5px 0 6px;line-height:1.4}
+.cfoot,.cfoot2{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted)}
+.cfoot2{margin-top:6px}
+.ckn{margin-right:8px}
+.deps{font-size:12px}
+.pb{height:3px;background:var(--border);border-radius:2px;margin-top:6px;overflow:hidden}
+.pb i{display:block;height:100%;background:var(--accent)}
+.tbtn{padding:5px 12px;font-size:13px;border-radius:8px;min-width:46px}
+.tbtn:hover{background:var(--accent-bg);color:var(--accent);border-color:transparent}
+.tbtn.running{background:var(--accent-bg);color:var(--accent);border-color:transparent;font-weight:600;font-variant-numeric:tabular-nums}
+/* ============ 进度视图 ============ */
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:18px}
+.metric{background:var(--panel);border-radius:10px;padding:12px 14px}
+.metric p{margin:0}
+.metric .ml{font-size:12px;color:var(--muted)}
+.metric .mv{font-size:22px;font-weight:600;margin-top:2px}
+.metric .ms{font-size:11px;color:var(--muted);margin-top:2px}
+.wblock{background:var(--panel);border-radius:10px;padding:8px 14px 6px;margin-bottom:8px}
+.wblock.cur{outline:2px solid var(--accent)}
+.wrow{display:flex;align-items:center;gap:12px}
+.wlab{width:86px;font-weight:600;font-size:13px}
+.wlab small{display:block;font-weight:400;color:var(--muted);font-size:11px}
+.wbar{flex:1;position:relative;height:14px;background:var(--border);border-radius:7px;overflow:hidden}
+.wbar .plan{position:absolute;inset:0 auto 0 0;background:var(--accent-bg);border-radius:7px}
+.wbar .actwrap{position:absolute;inset:3px 0;display:flex;border-radius:5px;overflow:hidden}
+.wbar .actwrap .seg{display:block;height:100%;flex:none}
+.wbar .actwrap.overcap{outline:2px solid var(--danger)}
+.daylegend{display:flex;gap:12px;align-items:center;font-size:12px;color:var(--muted);margin:0 0 8px}
+.daylegend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.wtxt{width:158px;text-align:right;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.wflags{margin:5px 0 2px;padding-left:98px;display:flex;flex-wrap:wrap;gap:6px}
+.flag{font-size:12px;padding:1px 9px;border-radius:6px;background:var(--card);color:var(--muted);border:1px solid var(--border)}
+.flag.decision{background:var(--danger-bg);color:var(--danger);border-color:transparent;font-weight:600}
+.twocol{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+.infocard{background:var(--panel);border-radius:10px;padding:12px 16px;font-size:13px}
+.infocard h3{margin:0 0 8px;font-size:13px;color:var(--muted)}
+.infocard ol,.infocard ul{margin:0;padding-left:18px}
+.infocard li{margin-bottom:5px}
+.infocard b{color:var(--danger)}
+/* ============ 详情侧栏 ============ */
+#drawerMask{position:fixed;inset:0;background:var(--mask);z-index:30}
+#drawer{position:fixed;top:0;right:0;bottom:0;width:min(420px,92vw);background:var(--card);border-left:1px solid var(--border);box-shadow:var(--shadow-lg);z-index:31;overflow-y:auto;padding:16px 18px 40px}
+#drawer h2{font-size:15px;margin:0 0 12px}
+.frow{display:flex;gap:8px;margin-bottom:10px;align-items:center;flex-wrap:wrap}
+.frow label{font-size:12px;color:var(--muted);min-width:56px}
+.frow input[type=number]{width:70px}
+.fsec{margin:16px 0 6px;font-size:13px;font-weight:600;color:var(--muted);border-top:1px solid var(--border);padding-top:12px}
+.ckrow,.tlrow{display:flex;gap:6px;align-items:center;margin-bottom:6px}
+.ckrow input[type=text]{flex:1}
+.ckrow input[type=checkbox]{flex:none}
+.ckrow.done input[type=text]{text-decoration:line-through;color:var(--muted)}
+.tlrow input[type=date]{width:128px}
+.tlrow input[type=number]{width:64px}
+.tlrow input.tlnote{flex:1;min-width:0}
+.xbtn{padding:1px 8px;color:var(--muted)}
+.dfoot{display:flex;justify-content:space-between;margin-top:20px;border-top:1px solid var(--border);padding-top:14px}
+.dangerbtn{color:var(--danger);border-color:var(--danger)}
+#undoBar{position:fixed;left:50%;transform:translateX(-50%);bottom:22px;z-index:40;display:flex;gap:12px;align-items:center;background:var(--text);color:var(--bg);padding:9px 16px;border-radius:10px;box-shadow:var(--shadow-lg);font-size:13px}
+#undoBtn{background:transparent;border:none;color:#93c5fd;font-weight:600;padding:0;cursor:pointer}
+footer{padding:0 18px 24px;font-size:12px;color:var(--muted)}
+footer a{color:var(--muted)}
+@media (max-width:900px){.cols{grid-template-columns:repeat(2,1fr)}.metrics{grid-template-columns:repeat(2,1fr)}.twocol{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>论文看板</h1>
+  <nav class="tabs">
+    <button id="tabBoard" class="active">看板</button>
+    <button id="tabProg">进度</button>
+  </nav>
+  <div id="timerBox"></div>
+  <div class="spacer"></div>
+  <select id="fCat"><option value="">全部类别</option></select>
+  <select id="fWeek"><option value="">全部周次</option></select>
+  <button id="btnNew">＋ 新任务</button>
+  <button id="btnExport" title="下载 board_data.json，建议定期覆盖 repo 中副本并 commit">导出</button>
+  <button id="btnImport">导入</button>
+  <input type="file" id="fileImport" accept=".json,application/json" hidden>
+  <button id="btnBind" hidden title="直接写入本地 JSON 文件（Chrome/Edge）">保存到文件</button>
+</header>
+
+<main>
+  <section id="viewBoard"><div class="cols" id="boardCols"></div></section>
+  <section id="viewProgress" hidden></section>
+</main>
+
+<footer>
+  数据保存在浏览器 localStorage，换浏览器/清缓存会丢——请定期「导出」到 <code>dashboard/board_data.json</code> 并 git commit。
+  改任务直接点卡片；改里程碑/砍单顺序请编辑 JSON 后导入。
+  <a href="#" id="btnReset">重置为初始数据</a>
+</footer>
+
+<div id="drawerMask" hidden></div>
+<aside id="drawer" hidden></aside>
+<div id="undoBar" hidden><span id="undoLabel"></span><button id="undoBtn">撤销</button></div>
+
+<script>
+/* ================================================================
+   一、种子数据（与 dashboard/board_data.json 保持一致）
+   ================================================================ */
+const SEED = {
+  "settings": { "weekStart": "2026-07-06", "weeks": 8, "hoursPerWeek": 30, "coreTarget": 195 },
+  "tasks": [
+    { "id": "D1", "title": "校准日1：T1+T2 全部修复 + 干净编译", "category": "校准", "week": "W1", "status": "thisweek", "estLow": 5, "estHigh": 5, "deps": [], "optional": false,
+      "notes": "实测【机械修复速率】（bug 清单约 70 条，据此外推 T3–T5 真实工时）。工时记本卡或 T1/T2 卡，二选一，避免重复计数。",
+      "checklist": [
+        { "text": "完成 T1 broken ref / label 修复", "done": false },
+        { "text": "完成 T2 重复段落去重", "done": false },
+        { "text": "编译出干净 PDF（无 ?? 引用）", "done": false },
+        { "text": "记录每小时完成条数（对账用）", "done": false }
+      ], "timeLog": [] },
+    { "id": "D2", "title": "校准日2：T8 最小切片（BIC 混淆矩阵 → §3.4.1）", "category": "校准", "week": "W1", "status": "thisweek", "estLow": 5, "estHigh": 5, "deps": [], "optional": false,
+      "notes": "实测【整合写作速率】（已有材料→正文，是 T8/T9/T18 的主要工作形态，工时占比最大，必须实测）。",
+      "checklist": [
+        { "text": "报告 §2.2 一图一表搬运重画进 §3.4.1", "done": false },
+        { "text": "LRT 边界问题 caveat 写入", "done": false },
+        { "text": "记录 页/小时 实测速率", "done": false }
+      ], "timeLog": [] },
+    { "id": "D3", "title": "校准日3：n 决策 + Exp1 核对 + §4.7 桥段草稿", "category": "校准", "week": "W1", "status": "thisweek", "estLow": 5, "estHigh": 5, "deps": [], "optional": false,
+      "notes": "实测【实验回路延迟】；解决 spec n=200 与 feasibility 证据的冲突；顺带产出 T9 的种子文本。注意：THESIS_STATE 2026-07-06 记录 G0–G3 已 PASS，先核对再定本卡范围。",
+      "checklist": [
+        { "text": "T11 n 决策落定并更新 formal_test_goal / contracts", "done": false },
+        { "text": "核对 Exp1/Exp2 实际状态（THESIS_STATE 称已 PASS）", "done": false },
+        { "text": "写 §4.7『负结果→重定位』两段草稿", "done": false }
+      ], "timeLog": [] },
+    { "id": "T1", "title": "全文 LaTeX 修复（broken labels / 重名 / 硬编码）", "category": "bug", "week": "W1", "status": "thisweek", "estLow": 5, "estHigh": 7, "deps": [], "optional": false,
+      "notes": "难度：低。无依赖，可随时填充碎片时间。",
+      "checklist": [
+        { "text": "ch3 L2 label 拼写/语义修正 + ch4 L1251 引用对齐（Chapter ??）", "done": false },
+        { "text": "ch4 L537 \\ref{chapter:estimation} 指向不存在的 label", "done": false },
+        { "text": "Ch2/Ch4 fig『AR ζ vs ν』重名 label", "done": false },
+        { "text": "ch2 L646 引用 comment 块内的 fig:t-copula_density（Figure ??）", "done": false },
+        { "text": "ch4 L346 硬编码『Figure 1.7』", "done": false },
+        { "text": "ch4 L91/107/151 \\textcolor{white} 隐藏标题", "done": false },
+        { "text": "附录缺 \\chapter 层级（TOC『.0.1』编号损坏）", "done": false },
+        { "text": "ch1 L97 figure 无 caption、label 错绑计数器", "done": false },
+        { "text": "ch1 L108-113 默认 label fig:enter-label（换图归 T16）", "done": false },
+        { "text": "Preface / \\listoffigures 恢复决策", "done": false }
+      ], "timeLog": [] },
+    { "id": "T2", "title": "Ch4 重复段落/表格行去重（≥8 处）", "category": "bug", "week": "W1", "status": "thisweek", "estLow": 2, "estHigh": 3, "deps": [], "optional": false,
+      "notes": "难度：低。复制粘贴残留。",
+      "checklist": [
+        { "text": "L653–655", "done": false },
+        { "text": "L868–871", "done": false },
+        { "text": "L887–896 表格行重复（min.AIC/min.BIC 各出现两次）", "done": false },
+        { "text": "L999–1015 consensus 定义连公式重复两遍", "done": false },
+        { "text": "L1123–1126", "done": false },
+        { "text": "L1203–1214", "done": false },
+        { "text": "L1259–1262", "done": false },
+        { "text": "L1546–1563 实验设置重复三遍", "done": false },
+        { "text": "L34 vs L45 本章路线图重复", "done": false }
+      ], "timeLog": [] },
+    { "id": "T3", "title": "Ch2 数学修正", "category": "bug", "week": "W1-W2", "status": "backlog", "estLow": 10, "estHigh": 14, "deps": [], "optional": false,
+      "notes": "难度：中。gtc 密度两点（√w、t⁻¹(u)）须对照 LS10 核实。",
+      "checklist": [
+        { "text": "L10–16 copula 定义：性质3 应为 =u_i；索引区间写法", "done": false },
+        { "text": "L29 唯一性条件：增 → 连续边缘", "done": false },
+        { "text": "L50 『There are』断句补全", "done": false },
+        { "text": "L57 variations → variances", "done": false },
+        { "text": "L89 tau 高 ≠ 线性关系（与 comonotonic 论述矛盾）", "done": false },
+        { "text": "L96–100 Spearman ρ 定义需第二独立副本（核对 MFE15）", "done": false },
+        { "text": "L145–186 球形/椭圆定义：U/A 记号冲突、病句", "done": false },
+        { "text": "L185 + L640 |Σ|≥0 ≠ 半正定（两处）", "done": false },
+        { "text": "L209–213 / L855 书页截图 → 正式陈述+引用（版权）", "done": false },
+        { "text": "L275 ψ(t)=e^{-t/2} ⚠", "done": false },
+        { "text": "L293–304 Kendall tau 证明：尺度不一致、orthant 公式补链", "done": false },
+        { "text": "L366–395 t 密度 p/d 维度符号统一", "done": false },
+        { "text": "L374 Cov 三个版本矛盾 → 统一 ν>2", "done": false },
+        { "text": "L397 μ→∞ 应为 ν→∞（L1029 同错）⚠", "done": false },
+        { "text": "L400–406 病句群", "done": false },
+        { "text": "L439–441 caption 引用未定义 fig、label 错位", "done": false },
+        { "text": "L464–496 条件分布推导幂次自洽（差 q⁻¹）", "done": false },
+        { "text": "L494 TDC 缺负号 ⚠", "done": false },
+        { "text": "L548–560 grouped-t 构造记号（G∼IG、W_d→W_m、x/X）", "done": false },
+        { "text": "L573 Cov(grouped-t) 跨组公式实质错误 ⚠⚠", "done": false },
+        { "text": "L585–599 密度 √w(s) 与 t⁻¹(u_i) 对照 LS10 核实 ⚠", "done": false },
+        { "text": "L601 方程引用 2.15 指错", "done": false },
+        { "text": "L605–611 群边缘推导：积分变量/常数C/principal submatrix/索引长度", "done": false },
+        { "text": "L633 / L640 尺度混合 ≠ N、下标 d→n_i", "done": false },
+        { "text": "L813–841 q 换元说明 + C/D 区域定义补全", "done": false },
+        { "text": "L848–850 SW→SE、下标 q′/q 一致化", "done": false },
+        { "text": "L861 ρ 固定 vs 遍历表述澄清", "done": false },
+        { "text": "L889/L867/L932 第一人称口语 + 拼写（quatile / let along）", "done": false }
+      ], "timeLog": [] },
+    { "id": "T4", "title": "Ch3 数学/表述修正", "category": "bug", "week": "W2", "status": "backlog", "estLow": 6, "estHigh": 8, "deps": [], "optional": false,
+      "notes": "难度：中。核心似然函数写错是最高优先级项。",
+      "checklist": [
+        { "text": "L103–110 对数似然展开式修正（t⁻¹(u)、Γ 项）⚠", "done": false },
+        { "text": "L119–162 pseudo-obs 半参数渐近 caveat（Genest 1995）", "done": false },
+        { "text": "L165 两个不相干缺点拆句", "done": false },
+        { "text": "L181 方差随 N：increases → decreases ⚠", "done": false },
+        { "text": "L183 引用错节（应指 §2.4.2 Kendall tau）", "done": false },
+        { "text": "L217/L219/L430–436/L491–497 N 阈值口径统一为单一规则", "done": false },
+        { "text": "L240–249 Algorithm 1 目标函数 ν̂₀→ν ⚠；用词修正", "done": false },
+        { "text": "L255 integral() → integrate()、『proved』降级", "done": false },
+        { "text": "L327 PRB 不归零 vs 相合性 reconciliation", "done": false },
+        { "text": "L349 Joint vs 2-step 术语统一", "done": false },
+        { "text": "L392 大 ν 例外情形一句 reconciliation", "done": false },
+        { "text": "L445 nvmix dof 上界 30 核实（默认 or 自设）", "done": false },
+        { "text": "L673/L698 自注清理 + 孤立字符 ø", "done": false },
+        { "text": "L704–716 Table 3.1 caption 与内容对齐", "done": false },
+        { "text": "L734–743 LRT 边界问题 caveat ⚠", "done": false },
+        { "text": "L763–764 『since ν1≤8』矛盾 + exchangeability WHY（联动 T8）", "done": false }
+      ], "timeLog": [] },
+    { "id": "T5", "title": "Ch4 一致性修正", "category": "bug", "week": "W2", "status": "backlog", "estLow": 4, "estHigh": 6, "deps": [], "optional": false,
+      "notes": "难度：中。需要查原始实验输出（K*、linkage）。",
+      "checklist": [
+        { "text": "L1509/L1617/L1645 K*=7/8 与候选集 {2..7} 矛盾——查原始输出 ⚠⚠", "done": false },
+        { "text": "L1541 vs L1553 Example 4 标题 N=200 vs 正文 N=1500", "done": false },
+        { "text": "L1570 第一次聚类 linkage（complete vs average）查代码落实", "done": false },
+        { "text": "L39/L242 KNN → k-means、复杂度对象修正", "done": false },
+        { "text": "L1619 『d+1 参数』→ 每增 1 组仅 +1 参数", "done": false },
+        { "text": "L1702–1709 『near-zero』标题与 0.20–0.60 数据不符", "done": false },
+        { "text": "L875–899 Table 4.1 单样本反例加一句处理", "done": false },
+        { "text": "L907 vs L1622 AIC/BIC 取舍前后一致", "done": false },
+        { "text": "L513 『originals』限定 + 补 Monti 2003 引用", "done": false },
+        { "text": "L566 D* 符号两义消歧", "done": false },
+        { "text": "L1289–1298 三角不等式 vs 单调性条目分开", "done": false },
+        { "text": "L1480 全称否定 → 存在反例", "done": false },
+        { "text": "L1652 『Bootstrapped』→ 独立样本", "done": false },
+        { "text": "L1808 N=1300 幽灵数字", "done": false },
+        { "text": "L1067 算法注释中文 TODO 清理", "done": false },
+        { "text": "Algorithm 2 Step 5 单一树 T 描述修正", "done": false }
+      ], "timeLog": [] },
+    { "id": "T6", "title": "d* 对称化空操作查证（对照 AR3 理论格点与实现）", "category": "bug", "week": "W2", "status": "backlog", "estLow": 3, "estHigh": 5, "deps": [], "optional": false,
+      "notes": "难度：中。若 ζ̂_ji ≡ 1/ζ̂_ij 则对称化恒等 → panel(a) 的方向不对称只能是 MC 噪声或实现不一致。",
+      "checklist": [
+        { "text": "检查代码：A/B 区域计数是否随 i↔j 严格互换", "done": false },
+        { "text": "理论格点验证 |ln ζ_ji| vs |ln ζ_ij|", "done": false },
+        { "text": "据结果改写 §4.5 相应论述", "done": false }
+      ], "timeLog": [] },
+    { "id": "T7", "title": "结构手术A：§3.4 拆分（理论→Ch2 / 估计→Ch3 / 管线→Ch4）+ Ch1 路线图", "category": "结构", "week": "W2", "status": "backlog", "estLow": 6, "estHigh": 8, "deps": ["T1"], "optional": false,
+      "notes": "难度：中。结构冻结点：阻塞 T8/T9/T10/T18，必须先做。同步修 Ch3 label 语义。",
+      "checklist": [], "timeLog": [] },
+    { "id": "T8", "title": "结构手术B：ch3 报告整合进 Ch3 §3.4", "category": "结构", "week": "W3", "status": "backlog", "estLow": 12, "estHigh": 16, "deps": ["T7"], "optional": false,
+      "notes": "难度：高。任何情况下不可砍（否则逻辑主线第 5 步断裂）。",
+      "checklist": [
+        { "text": "重画/搬运报告图表（编号重映射）", "done": false },
+        { "text": "d=6 vs d=9 设计差异 caveat", "done": false },
+        { "text": "CvM 校准分辨率 artifact（N=50 副本 → min p≈0.02）注记", "done": false },
+        { "text": "§3.4.2 Excel 结果 → 正文表", "done": false }
+      ], "timeLog": [] },
+    { "id": "T9", "title": "新增 §4.7 从结构恢复到筛查检验", "category": "结构", "week": "W4", "status": "backlog", "estLow": 8, "estHigh": 12, "deps": ["T7"], "optional": false,
+      "notes": "难度：高。不可砍（否则 Method 3 烂尾）。ν 衰减证据（research log）+ formal_test_goal 的 H0/统计量/校准；方法学部分不依赖 Exp 结果。",
+      "checklist": [], "timeLog": [] },
+    { "id": "T10", "title": "§4.6 收缩重写为三方法对照小结（2–3 页）", "category": "结构", "week": "W4", "status": "backlog", "estLow": 5, "estHigh": 7, "deps": ["T7"], "optional": false,
+      "notes": "难度：中。错位内容删除或迁往 Ch5。",
+      "checklist": [], "timeLog": [] },
+    { "id": "T11", "title": "决定 spec 的 n（200 vs 1000–2000）", "category": "实验", "week": "W1", "status": "backlog", "estLow": 1, "estHigh": 2, "deps": [], "optional": false,
+      "notes": "难度：低。review 标记的最高优先级存疑项。注意：THESIS_STATE 2026-07-06 显示 Exp1/2 已完成且 power@n=200 未达标已按 scoped 负结果处理——核对后本卡可能直接完成。",
+      "checklist": [], "timeLog": [] },
+    { "id": "T12", "title": "Exp1（size calibration）完成 + G1 记录", "category": "实验", "week": "W1-W2", "status": "backlog", "estLow": 6, "estHigh": 10, "deps": ["T11"], "optional": false,
+      "notes": "难度：中。不可砍。THESIS_STATE 2026-07-06 记录 G1 已 PASS（worst size 0.076, (C02,T_chi2)）——请核对 task.md 后更新本卡状态。",
+      "checklist": [], "timeLog": [] },
+    { "id": "T13", "title": "Exp2（power + 统计量冻结 + 真 CvM head-to-head）", "category": "实验", "week": "W3-W5", "status": "backlog", "estLow": 10, "estHigh": 15, "deps": ["T12"], "optional": false,
+      "notes": "难度：高。CvM 校准副本数须 ≥999。THESIS_STATE 2026-07-06 记录 G2/G3 已 PASS（power@n=200 最优 0.200，按 scoped 负结果冻结）——核对后本卡可能收缩为『补 CvM head-to-head』。",
+      "checklist": [], "timeLog": [] },
+    { "id": "T14", "title": "Method 2 ARI 数值汇总表（median/IQR）", "category": "证据", "week": "W3", "status": "backlog", "estLow": 2, "estHigh": 3, "deps": [], "optional": false,
+      "notes": "难度：低。从现有 20 样本 rds/csv 直接汇总，论文最强方法目前无可引用数字。",
+      "checklist": [], "timeLog": [] },
+    { "id": "T15", "title": "B 充分性：补 N=200 的 B 演化实验，或降级表述", "category": "证据", "week": "W3", "status": "backlog", "estLow": 1, "estHigh": 6, "deps": [], "optional": false,
+      "notes": "难度：低。降级 1h / 补跑 4–6h。对应 L657 无证据 claim。",
+      "checklist": [], "timeLog": [] },
+    { "id": "T16", "title": "占位图全部替换 + 截图证明改正式陈述", "category": "写作", "week": "W4", "status": "backlog", "estLow": 6, "estHigh": 9, "deps": ["T10"], "optional": false,
+      "notes": "难度：中。",
+      "checklist": [
+        { "text": "Ch1 vine vs grouped 示意图（fig:enter-label）", "done": false },
+        { "text": "Ch2 Kendall tau place-holder ×2（L305–321）", "done": false },
+        { "text": "§4.6.2 占位图 ×2（或随 T10 迁移删除）", "done": false },
+        { "text": "L209–213 / L855 截图 → 正式命题 + 引用", "done": false },
+        { "text": "『Nano banana』caption 与 AI 生成图政策确认", "done": false }
+      ], "timeLog": [] },
+    { "id": "T17", "title": "Ch2 补洞：t 性质条目 / Simulation 小节 / NVM 收尾", "category": "写作", "week": "W3", "status": "backlog", "estLow": 6, "estHigh": 10, "deps": ["T3"], "optional": false,
+      "notes": "难度：中。review 周计划未明确排期，暂排 W3。Simulation 小节可删代补（砍单顺序第 5 位）。",
+      "checklist": [], "timeLog": [] },
+    { "id": "T18", "title": "Ch5 写作：§5.1 设计矩阵 + §5.2 结构恢复比较", "category": "写作", "week": "W5", "status": "backlog", "estLow": 18, "estHigh": 24, "deps": ["T7", "T8", "T10", "T14"], "optional": false,
+      "notes": "难度：高。搬运重组 Ch4 Example 与 ch3 报告为主，24h 上限。",
+      "checklist": [], "timeLog": [] },
+    { "id": "T19", "title": "Ch5 写作：§5.3 screening 结果 + §5.5 稳健性/失败模式", "category": "写作", "week": "W6", "status": "backlog", "estLow": 10, "estHigh": 14, "deps": ["T12", "T13"], "optional": false,
+      "notes": "难度：高。写入 Exp1/2 结果 + scope caveat 表。",
+      "checklist": [], "timeLog": [] },
+    { "id": "T20", "title": "Ch6 写作 + Ch1 贡献编号/路线图对齐 + frontmatter", "category": "写作", "week": "W7", "status": "backlog", "estLow": 10, "estHigh": 14, "deps": ["T18", "T19"], "optional": false,
+      "notes": "难度：中。Ch6 按 C1–C4 对账，与 THESIS_STATE matrix 同构。",
+      "checklist": [], "timeLog": [] },
+    { "id": "T21", "title": "全文语言润色 pass", "category": "写作", "week": "W7-W8", "status": "backlog", "estLow": 12, "estHigh": 16, "deps": [], "optional": false,
+      "notes": "难度：中。各章定稿后滚动做，避免被结构变动作废。",
+      "checklist": [], "timeLog": [] },
+    { "id": "T22", "title": "终检：notation 统一 / 引用完整性 / claim 对账", "category": "写作", "week": "W8", "status": "backlog", "estLow": 5, "estHigh": 7, "deps": ["T20", "T21"], "optional": false,
+      "notes": "难度：中。m/K、D*、p/d 统一；对照 THESIS_STATE 逐 claim 验收。",
+      "checklist": [], "timeLog": [] },
+    { "id": "T23", "title": "Real data 轻量版（单一数据集、纯 rank、AIC/BIC + VaR/ES）", "category": "实验", "week": "W4-W6", "status": "backlog", "estLow": 30, "estHigh": 40, "deps": [], "optional": true,
+      "notes": "可选。W3 末（≈7/26）决策：仅当进度领先 ≥15h 且数据/导师立场确认。砍单顺序第 1 位。",
+      "checklist": [], "timeLog": [] },
+    { "id": "T24", "title": "Σ 稳健性 d=9 重跑", "category": "实验", "week": "W6", "status": "backlog", "estLow": 6, "estHigh": 8, "deps": ["T18"], "optional": true,
+      "notes": "可砍（第 2 位）：否则用报告 d=6 证据 + caveat。",
+      "checklist": [], "timeLog": [] },
+    { "id": "T25", "title": "Bayesian model choice 对照段（LS12，仅文字）", "category": "写作", "week": "W8", "status": "backlog", "estLow": 2, "estHigh": 2, "deps": ["T20"], "optional": true,
+      "notes": "可砍（第 4 位）。THESIS_STATE 文献行已标记此缺口。",
+      "checklist": [], "timeLog": [] }
+  ],
+  "milestones": [
+    { "week": 1, "label": "干净编译（无 ?? 引用）", "type": "milestone" },
+    { "week": 1, "label": "n 决策落定（D3/T11）", "type": "decision" },
+    { "week": 2, "label": "§3.4 拆分完成", "type": "milestone" },
+    { "week": 2, "label": "Exp1 出 size 结果 → G1", "type": "milestone" },
+    { "week": 3, "label": "Ch3 定稿级", "type": "milestone" },
+    { "week": 3, "label": "real data 决策点（≈7/26）", "type": "decision" },
+    { "week": 4, "label": "Ch4 闭环（含 §4.7 转向叙事）", "type": "milestone" },
+    { "week": 5, "label": "Ch5 骨架 + §5.2 成稿", "type": "milestone" },
+    { "week": 6, "label": "Ch5 成稿；G2/G3", "type": "milestone" },
+    { "week": 7, "label": "完整初稿 v0", "type": "milestone" },
+    { "week": 8, "label": "初稿 v1 交导师", "type": "decision" }
+  ],
+  "cutOrder": [
+    "T23 real data 轻量版",
+    "T24 Σ 稳健性重跑（改用 d=6 证据 + caveat）",
+    "T15 补跑版（改降级表述，1h）",
+    "T25 Bayesian 对照段",
+    "Ch2 两个 Simulation 小节（删除并注明）",
+    "最后才动 W8 缓冲"
+  ],
+  "risks": [
+    { "trigger": "G1 记录后立即评估", "desc": "Exp1 显示 route B（pivotal shortcut）不成立 → Exp2 改 route A（逐数据集校准），T13 工时 +50%" },
+    { "trigger": "G2", "desc": "Exp2 在冻结 n 下 power 不达标 → 叙事改为『可行域刻画』（Ch5 §5.3 改标题不改结构）" },
+    { "trigger": "D2 实测", "desc": "整合写作实测速率 < 假设的 60% → 砍 T23/T24，W8 缓冲提前吃进 W5" }
+  ],
+  "activeTimer": null
+};
+
+/* ================================================================
+   二、状态与工具函数
+   ================================================================ */
+const LS_KEY = 'thesisBoard.v1';
+const STATUSES = [['backlog','待办'], ['thisweek','本周'], ['doing','进行中'], ['blocked','阻塞'], ['done','完成']];
+const CATS = ['bug', '结构', '证据', '实验', '写作', '校准'];
+const WIP_LIMIT = 2;
+let state = load();
+let fileHandle = null;   /* File System Access API 的文件句柄（仅当次会话） */
+let drawerId = null;
+
+function load() {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (raw) { const s = JSON.parse(raw); if (s && Array.isArray(s.tasks)) return s; }
+  } catch (e) { console.warn('localStorage 读取失败，使用种子数据', e); }
+  return JSON.parse(JSON.stringify(SEED));
+}
+function save() { localStorage.setItem(LS_KEY, JSON.stringify(state)); }
+
+const $ = s => document.querySelector(s);
+const byId = id => state.tasks.find(t => t.id === id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const estMid = t => (Number(t.estLow) + Number(t.estHigh)) / 2;
+const actualH = t => (t.timeLog || []).reduce((s, l) => s + (+l.minutes || 0), 0) / 60;
+const fmtH = h => { const r = Math.round(h * 2) / 2; return r % 1 ? r.toFixed(1) : String(r); };
+const catClass = c => ({'bug':'bug','结构':'str','证据':'evi','实验':'exp','写作':'wri','校准':'cal'}[c] || 'wri');
+
+function weekSpan(t) {   /* "W1-W2" → [1,2]；"W3" → [3,3] */
+  const m = /W?(\d+)(?:\s*[-–~]\s*W?(\d+))?/.exec(t.week || '');
+  if (!m) return [1, 1];
+  const a = +m[1]; return [a, m[2] ? +m[2] : a];
+}
+const inWeek = (t, w) => { const [a, b] = weekSpan(t); return w >= a && w <= b; };
+/* 周次筛选带「逾期结转」：选 W3 时，计划周次已过但未完成的任务继续显示 */
+const showInWeek = (t, w) => inWeek(t, w) || (t.status !== 'done' && weekSpan(t)[1] < w);
+function todayStr() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function weekOfDate(ds) {   /* 日期 → 第几周（1 起） */
+  const ws = new Date(state.settings.weekStart + 'T00:00:00');
+  return Math.floor((new Date(ds + 'T12:00:00') - ws) / (7 * 86400000)) + 1;
+}
+function weekDates(w) {   /* 第 w 周的日期范围文本 */
+  const ws = new Date(state.settings.weekStart + 'T00:00:00');
+  const a = new Date(ws.getTime() + (w - 1) * 7 * 86400000);
+  const b = new Date(a.getTime() + 6 * 86400000);
+  const f = d => (d.getMonth() + 1) + '/' + d.getDate();
+  return f(a) + '–' + f(b);
+}
+function velocity() {   /* 实测速率 = 已完成任务 实际/预估中值（不含校准卡） */
+  let a = 0, e = 0;
+  for (const t of state.tasks)
+    if (t.status === 'done' && t.category !== '校准' && actualH(t) > 0) { a += actualH(t); e += estMid(t); }
+  return e > 0 ? a / e : null;
+}
+
+/* ================================================================
+   三、渲染：看板视图
+   ================================================================ */
+function renderBoard() {
+  const cat = $('#fCat').value, wk = $('#fWeek').value;
+  const cols = $('#boardCols');
+  cols.innerHTML = '';
+  for (const [st, label] of STATUSES) {
+    const tasks = state.tasks.filter(t => t.status === st && (!cat || t.category === cat) && (!wk || showInWeek(t, +wk)));
+    const doingN = state.tasks.filter(t => t.status === 'doing').length;
+    const col = document.createElement('div');
+    col.className = 'col';
+    col.innerHTML = `<div class="colh">${label}<em class="${st === 'doing' && doingN > WIP_LIMIT ? 'over' : ''}">${
+      st === 'doing' ? doingN + ' / ' + WIP_LIMIT : tasks.length}</em></div><div class="cards"></div>`;
+    const wrap = col.querySelector('.cards');
+    tasks.forEach(t => wrap.appendChild(cardEl(t)));
+    col.addEventListener('dragover', e => { e.preventDefault(); col.classList.add('over'); });
+    col.addEventListener('dragleave', () => col.classList.remove('over'));
+    col.addEventListener('drop', e => { e.preventDefault(); col.classList.remove('over'); moveTask(e.dataTransfer.getData('text/plain'), st); });
+    cols.appendChild(col);
+  }
+}
+
+function cardEl(t) {
+  const el = document.createElement('div');
+  el.className = 'card cat-' + catClass(t.category) + (t.optional ? ' opt' : '') + (t.status === 'done' ? ' donecard' : '');
+  el.draggable = true;
+  const ah = actualH(t), mid = estMid(t);
+  const ck = t.checklist || [], ckd = ck.filter(c => c.done).length;
+  const running = state.activeTimer && state.activeTimer.taskId === t.id;
+  const paused = running && state.activeTimer.paused;
+  const curW = Math.min(Math.max(weekOfDate(todayStr()), 1), state.settings.weeks);
+  const late = t.status !== 'done' && weekSpan(t)[1] < curW;
+  const est = t.estLow === t.estHigh ? fmtH(t.estLow) + 'h' : fmtH(t.estLow) + '–' + fmtH(t.estHigh) + 'h';
+  el.innerHTML = `
+    <div class="crow"><span class="tid">${esc(t.id)}</span><span class="badges">
+      ${late ? '<span class="badge blate">逾期</span>' : ''}<span class="badge bg-${catClass(t.category)}">${esc(t.category)}</span>${t.optional ? '<span class="badge bopt">可砍</span>' : ''}</span></div>
+    <p class="tt">${esc(t.title)}</p>
+    <div class="cfoot"><span>${esc(t.week || '')}</span><span>${fmtH(ah)} / ${est}</span></div>
+    ${mid > 0 ? `<div class="pb"><i style="width:${Math.min(100, Math.round(ah / mid * 100))}%${ah > t.estHigh ? ';background:var(--danger)' : ''}"></i></div>` : ''}
+    <div class="cfoot2"><span>${ck.length ? `<span class="ckn">✓ ${ckd}/${ck.length}</span>` : ''}${
+      (t.deps && t.deps.length) ? `<span class="deps">← ${esc(t.deps.join(','))}</span>` : ''}</span>
+      <button class="tbtn${running ? ' running' : ''}" data-timer title="${running ? '停止计时并写入工时（暂停请用顶栏按钮）' : '开始计时'}">${
+      running ? (paused ? '⏸ ' : '⏹ ') + '<span data-elapsed>00:00</span>' : '▶'}</button></div>`;
+  el.addEventListener('dragstart', e => { e.dataTransfer.setData('text/plain', t.id); e.dataTransfer.effectAllowed = 'move'; });
+  el.addEventListener('click', e => { if (e.target.closest('[data-timer]')) return; openDrawer(t.id); });
+  el.querySelector('[data-timer]').addEventListener('click', () => toggleTimer(t.id));
+  return el;
+}
+
+function moveTask(id, st) {
+  const t = byId(id);
+  if (!t || t.status === st) return;
+  if (st === 'doing') {
+    const n = state.tasks.filter(x => x.status === 'doing').length;
+    if (n >= WIP_LIMIT && !confirm(`「进行中」已有 ${n} 张卡（WIP 上限 ${WIP_LIMIT}）。\n多线开工是论文写作最容易失控的点，建议先完成或移出一张。\n仍要移入吗？`)) return;
+    const un = (t.deps || []).filter(d => { const dt = byId(d); return dt && dt.status !== 'done'; });
+    if (un.length && !confirm(`依赖未完成：${un.join('、')}。仍要开始吗？`)) return;
+  }
+  const snap = JSON.stringify(state);   /* 移动前快照，供撤销 */
+  if (st === 'done' && state.activeTimer && state.activeTimer.taskId === id) stopTimer();
+  t.status = st;
+  save(); render();
+  showUndo(`已移动 ${t.id} → ${STATUS_LABEL[st]}`, snap);
+}
+
+/* ---- 拖拽时窗口自动滚动：把很下面的卡拖向顶部列时，指针靠近视口上/下边缘即滚屏 ---- */
+document.addEventListener('dragover', e => {
+  const M = 90;
+  const dy = e.clientY < M ? e.clientY - M : e.clientY > innerHeight - M ? e.clientY - (innerHeight - M) : 0;
+  if (dy) window.scrollBy(0, dy * 0.4);
+});
+
+/* ---- 撤销条：单层快照，6 秒后消失 ---- */
+const STATUS_LABEL = Object.fromEntries(STATUSES);
+let undoTimer = null;
+function showUndo(label, snap) {
+  const bar = $('#undoBar');
+  $('#undoLabel').textContent = label;
+  bar.hidden = false;
+  clearTimeout(undoTimer);
+  undoTimer = setTimeout(() => { bar.hidden = true; }, 6000);
+  $('#undoBtn').onclick = () => {
+    state = JSON.parse(snap);
+    save();
+    bar.hidden = true;
+    if (drawerId) {
+      if (byId(drawerId)) buildDrawer();
+      else { drawerId = null; $('#drawerMask').hidden = true; $('#drawer').hidden = true; }
+    }
+    render();
+  };
+}
+
+/* ================================================================
+   四、渲染：进度视图
+   ================================================================ */
+function renderProgress() {
+  const S = state.settings;
+  const logged = state.tasks.reduce((s, t) => s + actualH(t), 0);
+  const v = velocity();
+  const vN = state.tasks.filter(t => t.status === 'done' && t.category !== '校准' && actualH(t) > 0).length;
+  const capacity = S.weeks * S.hoursPerWeek;
+  let remain = 0;   /* 剩余需求 = 未完成核心任务的（预估中值×速率 − 已投入），逐卡下限 0 */
+  for (const t of state.tasks)
+    if (t.status !== 'done' && !t.optional) remain += Math.max(0, estMid(t) * (v || 1) - actualH(t));
+  const buffer = capacity - logged - remain;
+  const today = todayStr();
+  const curWeek = Math.min(Math.max(weekOfDate(today), 1), S.weeks);
+
+  /* 每周 计划工时（预估中值按周均摊，不含可砍）与 实际工时（按明细日期归周、按天拆分） */
+  const planned = Array(S.weeks).fill(0);
+  const actualDays = Array.from({ length: S.weeks }, () => Array(7).fill(0));
+  const ws0 = new Date(S.weekStart + 'T00:00:00');
+  for (const t of state.tasks) {
+    if (!t.optional) {
+      const [a, b] = weekSpan(t), n = b - a + 1;
+      for (let w = a; w <= b; w++) if (w >= 1 && w <= S.weeks) planned[w - 1] += estMid(t) / n;
+    }
+    for (const l of t.timeLog || []) {
+      const w = weekOfDate(l.date);
+      if (w >= 1 && w <= S.weeks) {
+        const off = ((Math.floor((new Date(l.date + 'T12:00:00') - ws0) / 86400000) % 7) + 7) % 7;
+        actualDays[w - 1][off] += (+l.minutes || 0) / 60;
+      }
+    }
+  }
+  const actual = actualDays.map(ds => ds.reduce((x, y) => x + y, 0));
+  const scale = Math.max(S.hoursPerWeek, ...planned, ...actual);
+  const DAY_COLORS = ['#3b82f6', '#22c55e', '#f59e0b', '#ef4444', '#a855f7', '#06b6d4', '#f97316'];
+  const DAY_NAMES = ['一', '二', '三', '四', '五', '六', '日'];
+
+  let html = `<div class="metrics">
+    <div class="metric"><p class="ml">总进度（已记工时 / 核心路径中值）</p>
+      <p class="mv">${fmtH(logged)} / ${S.coreTarget}h</p><p class="ms">${Math.round(logged / S.coreTarget * 100)}%</p></div>
+    <div class="metric"><p class="ml">实测速率（实际 / 预估中值）</p>
+      <p class="mv">${v ? v.toFixed(2) + '×' : '—'}</p><p class="ms">${v ? '基于 ' + vN + ' 个已完成任务；<1 快于预估' : '完成首个任务后出现'}</p></div>
+    <div class="metric"><p class="ml">本周 W${curWeek}（${weekDates(curWeek)}）</p>
+      <p class="mv">${fmtH(actual[curWeek - 1] || 0)} / ${S.hoursPerWeek}h</p><p class="ms">周产能目标</p></div>
+    <div class="metric"><p class="ml">缓冲余量（按速率外推）</p>
+      <p class="mv" style="color:${buffer >= 15 ? 'var(--success)' : buffer >= 0 ? 'var(--warn)' : 'var(--danger)'}">${buffer >= 0 ? '+' : ''}${fmtH(buffer)}h</p>
+      <p class="ms">产能 ${capacity}h − 已投入 − 剩余需求预测</p></div>
+  </div>`;
+
+  html += `<div class="daylegend">每日配色：${DAY_NAMES.map((n, i) =>
+    `<span><i style="background:${DAY_COLORS[i]}"></i>${n}</span>`).join('')}</div>`;
+
+  const flagsByWeek = {};
+  for (const m of state.milestones || []) (flagsByWeek[m.week] = flagsByWeek[m.week] || []).push(m);
+  for (let w = 1; w <= S.weeks; w++) {
+    const p = planned[w - 1], a = actual[w - 1];
+    const segs = actualDays[w - 1].map((h, i) => h > 0.01 ?
+      `<i class="seg" style="width:${h / scale * 100}%;background:${DAY_COLORS[i]}" title="周${DAY_NAMES[i]} ${fmtH(h)}h"></i>` : '').join('');
+    const flags = (flagsByWeek[w] || []).map(m =>
+      `<span class="flag ${m.type}">${m.type === 'decision' ? '⚑' : '⚐'} ${esc(m.label)}</span>`).join('');
+    html += `<div class="wblock${w === curWeek ? ' cur' : ''}">
+      <div class="wrow"><span class="wlab">W${w}<small>${weekDates(w)}</small></span>
+        <div class="wbar"><div class="plan" style="width:${Math.round(p / scale * 100)}%"></div>
+          <div class="actwrap${a > S.hoursPerWeek * 1.15 ? ' overcap' : ''}">${segs}</div></div>
+        <span class="wtxt"${a > S.hoursPerWeek * 1.15 ? ' style="color:var(--danger)"' : ''}>实际 ${fmtH(a)} / 计划 ${fmtH(p)} h</span></div>
+      ${flags ? `<div class="wflags">${flags}</div>` : ''}</div>`;
+  }
+
+  html += `<div class="twocol">
+    <div class="infocard"><h3>时间紧张时的砍单顺序（按序执行）</h3>
+      <ol>${(state.cutOrder || []).map(c => `<li>${esc(c)}</li>`).join('')}</ol>
+      <p style="margin:8px 0 0"><b>任何情况下不可砍：</b>T8（逻辑断裂）、T9（M3 烂尾）、T12（screening 无 size 保证）</p></div>
+    <div class="infocard"><h3>风险触发器</h3>
+      <ul>${(state.risks || []).map(r => `<li><b>[${esc(r.trigger)}]</b> ${esc(r.desc)}</li>`).join('')}</ul></div>
+  </div>`;
+
+  $('#viewProgress').innerHTML = html;
+}
+
+/* ================================================================
+   五、详情侧栏（点卡片打开；所有字段可编辑）
+   ================================================================ */
+function openDrawer(id) {
+  drawerId = id;
+  $('#drawerMask').hidden = false;
+  buildDrawer();
+}
+function closeDrawer() {
+  drawerId = null;
+  $('#drawerMask').hidden = true;
+  $('#drawer').hidden = true;
+  render();
+}
+function buildDrawer() {
+  const t = byId(drawerId);
+  if (!t) return closeDrawer();
+  const d = $('#drawer');
+  const scroll = d.scrollTop;
+  d.hidden = false;
+  d.innerHTML = `
+    <h2><span class="tid">${esc(t.id)}</span> 任务详情</h2>
+    <div class="frow"><label>编号</label><input id="e_id" value="${esc(t.id)}" style="width:80px">
+      <label>状态</label><select id="e_status">${STATUSES.map(([v, l]) => `<option value="${v}"${t.status === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
+    <div class="frow"><label>标题</label><input id="e_title" value="${esc(t.title)}" style="flex:1;min-width:200px"></div>
+    <div class="frow"><label>类别</label><select id="e_cat">${CATS.map(c => `<option${t.category === c ? ' selected' : ''}>${c}</option>`).join('')}</select>
+      <label>周次</label><input id="e_week" value="${esc(t.week || '')}" placeholder="W2 或 W1-W2" style="width:90px">
+      <label style="min-width:0"><input type="checkbox" id="e_opt"${t.optional ? ' checked' : ''}> 可砍</label></div>
+    <div class="frow"><label>预估(h)</label><input type="number" id="e_lo" value="${t.estLow}" step="0.5" min="0"> –
+      <input type="number" id="e_hi" value="${t.estHigh}" step="0.5" min="0">
+      <label>依赖</label><input id="e_deps" value="${esc((t.deps || []).join(','))}" placeholder="T1,T7" style="width:110px"></div>
+    <div class="frow" style="align-items:flex-start"><label>备注</label><textarea id="e_notes" rows="3">${esc(t.notes || '')}</textarea></div>
+
+    <div class="fsec">子任务清单（${(t.checklist || []).filter(c => c.done).length}/${(t.checklist || []).length}）</div>
+    <div id="ckList">${(t.checklist || []).map((c, i) => `
+      <div class="ckrow${c.done ? ' done' : ''}"><input type="checkbox" data-ck="${i}"${c.done ? ' checked' : ''}>
+        <input type="text" data-cktext="${i}" value="${esc(c.text)}">
+        <button class="xbtn" data-ckdel="${i}">✕</button></div>`).join('')}</div>
+    <div class="ckrow"><input type="text" id="ckNew" placeholder="新子任务，回车添加" style="flex:1">
+      <button id="ckAdd" class="mini">添加</button></div>
+
+    <div class="fsec">工时明细（合计 ${fmtH(actualH(t))}h）</div>
+    <div id="tlList">${(t.timeLog || []).map((l, i) => `
+      <div class="tlrow"><input type="date" data-tldate="${i}" value="${esc(l.date)}">
+        <input type="number" data-tlh="${i}" value="${(l.minutes / 60).toFixed(2).replace(/\.?0+$/, '')}" step="0.25" min="0" title="小时">
+        <input type="text" class="tlnote" data-tlnote="${i}" value="${esc(l.note || '')}" placeholder="备注">
+        <button class="xbtn" data-tldel="${i}">✕</button></div>`).join('')}</div>
+    <button id="tlAdd" class="mini">＋ 补录一条</button>
+
+    <div class="dfoot"><button id="delTask" class="dangerbtn">删除任务</button><button id="closeDrawer">关闭</button></div>`;
+
+  /* —— 基本字段：change 即存 —— */
+  const commit = () => { save(); renderBoard(); };
+  $('#e_title').addEventListener('change', e => { t.title = e.target.value; commit(); });
+  $('#e_status').addEventListener('change', e => { t.status = e.target.value; commit(); });
+  $('#e_cat').addEventListener('change', e => { t.category = e.target.value; commit(); });
+  $('#e_week').addEventListener('change', e => { t.week = e.target.value.trim(); commit(); });
+  $('#e_opt').addEventListener('change', e => { t.optional = e.target.checked; commit(); });
+  $('#e_lo').addEventListener('change', e => { t.estLow = +e.target.value || 0; commit(); });
+  $('#e_hi').addEventListener('change', e => { t.estHigh = +e.target.value || 0; commit(); });
+  $('#e_notes').addEventListener('change', e => { t.notes = e.target.value; commit(); });
+  $('#e_deps').addEventListener('change', e => {
+    t.deps = e.target.value.split(/[,，\s]+/).filter(Boolean); commit();
+  });
+  $('#e_id').addEventListener('change', e => {
+    const neu = e.target.value.trim();
+    if (!neu || neu === t.id) { e.target.value = t.id; return; }
+    if (byId(neu)) { alert('编号已存在：' + neu); e.target.value = t.id; return; }
+    const old = t.id; t.id = neu; drawerId = neu;
+    state.tasks.forEach(x => { x.deps = (x.deps || []).map(dd => dd === old ? neu : dd); });
+    if (state.activeTimer && state.activeTimer.taskId === old) state.activeTimer.taskId = neu;
+    commit(); buildDrawer();
+  });
+
+  /* —— 子任务清单 —— */
+  d.querySelectorAll('[data-ck]').forEach(el => el.addEventListener('change', e => {
+    t.checklist[+el.dataset.ck].done = e.target.checked; commit(); buildDrawer();
+  }));
+  d.querySelectorAll('[data-cktext]').forEach(el => el.addEventListener('change', e => {
+    t.checklist[+el.dataset.cktext].text = e.target.value; commit();
+  }));
+  d.querySelectorAll('[data-ckdel]').forEach(el => el.addEventListener('click', () => {
+    t.checklist.splice(+el.dataset.ckdel, 1); commit(); buildDrawer();
+  }));
+  const addCk = () => {
+    const v = $('#ckNew').value.trim();
+    if (!v) return;
+    (t.checklist = t.checklist || []).push({ text: v, done: false });
+    commit(); buildDrawer();
+    $('#ckNew').focus();
+  };
+  $('#ckAdd').addEventListener('click', addCk);
+  $('#ckNew').addEventListener('keydown', e => { if (e.key === 'Enter') addCk(); });
+
+  /* —— 工时明细 —— */
+  d.querySelectorAll('[data-tldate]').forEach(el => el.addEventListener('change', e => {
+    t.timeLog[+el.dataset.tldate].date = e.target.value; commit();
+  }));
+  d.querySelectorAll('[data-tlh]').forEach(el => el.addEventListener('change', e => {
+    t.timeLog[+el.dataset.tlh].minutes = Math.round((+e.target.value || 0) * 60); commit(); buildDrawer();
+  }));
+  d.querySelectorAll('[data-tlnote]').forEach(el => el.addEventListener('change', e => {
+    t.timeLog[+el.dataset.tlnote].note = e.target.value; commit();
+  }));
+  d.querySelectorAll('[data-tldel]').forEach(el => el.addEventListener('click', () => {
+    t.timeLog.splice(+el.dataset.tldel, 1); commit(); buildDrawer();
+  }));
+  $('#tlAdd').addEventListener('click', () => {
+    (t.timeLog = t.timeLog || []).push({ date: todayStr(), minutes: 60, note: '' });
+    commit(); buildDrawer();
+  });
+
+  $('#delTask').addEventListener('click', () => {
+    const snap = JSON.stringify(state);   /* 不再弹确认框：删除即生效，6 秒内可撤销 */
+    if (state.activeTimer && state.activeTimer.taskId === t.id) state.activeTimer = null;
+    state.tasks = state.tasks.filter(x => x.id !== t.id);
+    save(); closeDrawer();
+    showUndo(`已删除 ${t.id}「${t.title.length > 14 ? t.title.slice(0, 14) + '…' : t.title}」`, snap);
+  });
+  $('#closeDrawer').addEventListener('click', closeDrawer);
+  d.scrollTop = scroll;
+}
+$('#drawerMask').addEventListener('click', closeDrawer);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && drawerId) closeDrawer(); });
+
+/* ================================================================
+   六、计时器（同一时间只跑一个；停止时自动写入工时明细）
+   ================================================================ */
+/* 已计时时长 = 已暂停累计 + 当前运行段（暂停时只有累计段） */
+function elapsedMs(at) { return (at.accumMs || 0) + (at.paused ? 0 : Date.now() - at.startedAt); }
+function toggleTimer(id) {
+  if (state.activeTimer && state.activeTimer.taskId === id) { stopTimer(); return; }
+  if (state.activeTimer) stopTimer();   /* 自动停掉上一个并记录 */
+  state.activeTimer = { taskId: id, startedAt: Date.now(), accumMs: 0, paused: false };
+  save(); render();
+}
+function pauseResumeTimer() {
+  const at = state.activeTimer;
+  if (!at) return;
+  if (at.paused) { at.startedAt = Date.now(); at.paused = false; }
+  else { at.accumMs = elapsedMs(at); at.paused = true; at.startedAt = null; }
+  save(); render();
+}
+function stopTimer() {
+  const at = state.activeTimer;
+  if (!at) return;
+  const mins = Math.round(elapsedMs(at) / 60000);
+  const t = byId(at.taskId);
+  if (t && mins >= 1) (t.timeLog = t.timeLog || []).push({ date: todayStr(), minutes: mins, note: '计时器' });
+  state.activeTimer = null;
+  save(); render();
+  if (drawerId) buildDrawer();
+}
+function renderTimerBox() {
+  const box = $('#timerBox'), at = state.activeTimer;
+  if (!at) { box.innerHTML = '<span class="muted-note">未在计时</span>'; return; }
+  box.innerHTML = `<span class="timer-live${at.paused ? ' paused' : ''}">${at.paused ? '⏸' : '⏱'} ${esc(at.taskId)} <span id="timerText">…</span></span>
+    <button class="mini" id="pauseBtn">${at.paused ? '继续' : '暂停'}</button><button class="mini" id="stopBtn">停止</button>`;
+  $('#pauseBtn').addEventListener('click', pauseResumeTimer);
+  $('#stopBtn').addEventListener('click', stopTimer);
+}
+setInterval(() => {
+  const at = state.activeTimer;
+  if (!at) return;
+  const s = Math.floor(elapsedMs(at) / 1000), f = n => String(n).padStart(2, '0');
+  const txt = f(Math.floor(s / 3600)) + ':' + f(Math.floor(s % 3600 / 60)) + ':' + f(s % 60);
+  const el = $('#timerText');
+  if (el) el.textContent = txt;
+  document.querySelectorAll('[data-elapsed]').forEach(e => e.textContent = txt.slice(0, 5));
+}, 1000);
+
+/* ================================================================
+   七、顶栏：页签 / 筛选 / 新任务 / 导入导出 / 保存到文件 / 重置
+   ================================================================ */
+$('#tabBoard').addEventListener('click', () => switchView('board'));
+$('#tabProg').addEventListener('click', () => switchView('prog'));
+function switchView(v) {
+  $('#viewBoard').hidden = v !== 'board';
+  $('#viewProgress').hidden = v !== 'prog';
+  $('#tabBoard').classList.toggle('active', v === 'board');
+  $('#tabProg').classList.toggle('active', v === 'prog');
+}
+
+CATS.forEach(c => $('#fCat').insertAdjacentHTML('beforeend', `<option>${c}</option>`));
+for (let w = 1; w <= SEED.settings.weeks; w++) $('#fWeek').insertAdjacentHTML('beforeend', `<option value="${w}">W${w}</option>`);
+$('#fCat').addEventListener('change', renderBoard);
+$('#fWeek').addEventListener('change', renderBoard);
+
+$('#btnNew').addEventListener('click', () => {
+  let n = 1; while (byId('A' + n)) n++;
+  const id = 'A' + n;
+  const w = Math.min(Math.max(weekOfDate(todayStr()), 1), state.settings.weeks);
+  state.tasks.push({ id, title: '新任务', category: '写作', week: 'W' + w, status: 'thisweek',
+    estLow: 1, estHigh: 2, deps: [], optional: false, notes: '', checklist: [], timeLog: [] });
+  save(); render(); openDrawer(id);
+});
+
+$('#btnExport').addEventListener('click', () => {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'board_data.json';
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+$('#btnImport').addEventListener('click', () => $('#fileImport').click());
+$('#fileImport').addEventListener('change', async e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  try {
+    const obj = JSON.parse(await f.text());
+    if (!obj || !Array.isArray(obj.tasks) || !obj.settings) throw new Error('缺少 tasks/settings 字段');
+    state = obj;
+    save(); render();
+  } catch (err) { alert('导入失败：' + err.message); }
+  e.target.value = '';
+});
+
+/* File System Access API：Chrome/Edge 可直接写回本地 JSON */
+if ('showSaveFilePicker' in window) {
+  const btn = $('#btnBind');
+  btn.hidden = false;
+  btn.addEventListener('click', async () => {
+    try {
+      if (!fileHandle)
+        fileHandle = await showSaveFilePicker({ suggestedName: 'board_data.json',
+          types: [{ description: 'JSON', accept: { 'application/json': ['.json'] } }] });
+      const w = await fileHandle.createWritable();
+      await w.write(JSON.stringify(state, null, 2));
+      await w.close();
+      btn.textContent = '已保存 ✓';
+      setTimeout(() => btn.textContent = '保存到文件', 1600);
+    } catch (err) { if (err.name !== 'AbortError') alert('保存失败：' + err.message); }
+  });
+}
+
+$('#btnReset').addEventListener('click', e => {
+  e.preventDefault();
+  if (confirm('重置为初始种子数据？当前所有修改和工时记录将丢失（建议先导出）。'))
+    { state = JSON.parse(JSON.stringify(SEED)); save(); render(); }
+});
+
+/* ================================================================
+   八、启动
+   ================================================================ */
+function render() { renderBoard(); renderProgress(); renderTimerBox(); }
+render();
+</script>
+</body>
+</html>
