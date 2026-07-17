@@ -134,6 +134,7 @@ all_rows <- mclapply(cells, function(cl) {
 log_msg("Simulation done in %.1fs", as.numeric(Sys.time() - t0, units = "secs"))
 
 pairs_df <- do.call(rbind, all_rows)
+pairs_df <- gtc_add_region_metadata(pairs_df)
 pairs_df$z_chi2_sq <- pairs_df$z_chi2^2
 pairs_df$z_boot_sq <- pairs_df$z_boot^2
 pairs_df$delta_z_sq <- pairs_df$z_boot_sq - pairs_df$z_chi2_sq
@@ -144,6 +145,7 @@ log_msg("Wrote %s (%d rows)", res_path("exp5_tzsum_autopsy_pairs.csv"), nrow(pai
 # --- aggregates per dataset --------------------------------------------------
 agg <- aggregate(cbind(T_chi2 = z_chi2_sq, T_zsum = z_boot_sq) ~ N + hypothesis + rep,
                  data = pairs_df, FUN = sum)
+agg <- gtc_add_region_metadata(agg)
 write.csv(agg, res_path("exp5_tzsum_autopsy_aggregate.csv"), row.names = FALSE)
 log_msg("Wrote %s (%d rows)", res_path("exp5_tzsum_autopsy_aggregate.csv"), nrow(agg))
 

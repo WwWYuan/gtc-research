@@ -83,6 +83,7 @@ res <- do.call(rbind, mclapply(seq_len(nrow(cells)), function(i) {
              statistic = "T_zsum_C02", distance = "C02", alpha = 0.05,
              tau_alpha = tau, R = R, power = mean(vals > tau))
 }, mc.cores = n_cores, mc.preschedule = FALSE))
+res <- gtc_add_region_metadata(res)
 elapsed <- as.numeric(Sys.time() - t0, units = "secs")
 log_msg("Stage B grid computed in %.1fs", elapsed)
 

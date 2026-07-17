@@ -1,5 +1,15 @@
 # Pairwise asymmetry count helpers.
 
+AR_CODEX_C02_REGION_DEFINITION <- "nwse_new_antidiagonal_v1"
+
+ar_codex_nwse_new_pair_counts <- function(x, y, q = 0.6) {
+  lo <- 1 - q
+  A <- sum(x < lo & y > (1 - x)) + sum(x > q & y < (1 - x))
+  B <- sum(x > q & y > (1 - x) & y < lo) +
+    sum(x < lo & y > q & y < (1 - x))
+  c(A = as.numeric(A), B = as.numeric(B))
+}
+
 ar_codex_pair_counts <- function(x, y, q = 0.5, region = "existing") {
   if (region == "existing") {
     A <- sum((q < x & x < y)) + sum((q > x & x > y))
@@ -16,10 +26,13 @@ ar_codex_pair_counts <- function(x, y, q = 0.5, region = "existing") {
     low <- ar_codex_pair_counts(x, y, q, "lower")
     A <- up["A"] + low["A"]
     B <- up["B"] + low["B"]
-  } else if (region == "nwse") {
-    lo <- 1 - q
-    A <- sum(x < lo & y > q)
-    B <- sum(x > q & y < lo)
+  } else if (region %in% c("nwse_new", "nwse")) {
+    # "nwse" is retained as a compatibility alias for old callers. Both names
+    # now mean the frozen anti-diagonal definition above; the rectangular
+    # definition is legacy-only and must not be used for new computations.
+    counts <- ar_codex_nwse_new_pair_counts(x, y, q)
+    A <- counts["A"]
+    B <- counts["B"]
   } else {
     stop("Unknown count region: ", region, call. = FALSE)
   }

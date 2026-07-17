@@ -134,6 +134,7 @@ save_zmoments <- function(mm, N) {
     data.frame(kind = "sigma", i = rep(seq_len(np), np), j = rep(seq_len(np), each = np),
                value = as.vector(mm$Sigma))
   )
+  rows <- gtc_add_region_metadata(rows)
   write.csv(rows, zmoments_path(N), row.names = FALSE)
 }
 
@@ -222,6 +223,7 @@ run_stage1 <- function() {
   log_msg("Stage 1 simulation done in %.1fs", as.numeric(Sys.time() - t0, units = "secs"))
 
   raw <- do.call(rbind, raw_rows)
+  raw <- gtc_add_region_metadata(raw)
   stopifnot(all(is.finite(as.matrix(raw[, stat_names]))))
   write.csv(raw, res_path("exp3_shootout_raw.csv"), row.names = FALSE)
   log_msg("Wrote %s (%d rows)", res_path("exp3_shootout_raw.csv"), nrow(raw))
@@ -255,6 +257,7 @@ run_stage1 <- function() {
     }
   }
   auc_df <- do.call(rbind, auc_out)
+  auc_df <- gtc_add_region_metadata(auc_df)
   write.csv(auc_df, res_path("exp3_shootout_auc.csv"), row.names = FALSE)
   log_msg("Wrote %s (%d rows)", res_path("exp3_shootout_auc.csv"), nrow(auc_df))
 
@@ -342,6 +345,7 @@ run_stage2 <- function() {
     }
   }
   null_ref <- do.call(rbind, null_ref_rows)
+  null_ref <- gtc_add_region_metadata(null_ref)
   write.csv(null_ref, res_path("exp3_null_reference.csv"), row.names = FALSE)
   log_msg("Wrote %s (%d rows)", res_path("exp3_null_reference.csv"), nrow(null_ref))
 
@@ -395,6 +399,7 @@ run_stage2 <- function() {
   log_msg("Size grid done in %.1fs", as.numeric(Sys.time() - t0, units = "secs"))
 
   res <- do.call(rbind, cell_results)
+  res <- gtc_add_region_metadata(res)
   stopifnot(all(res$reject_rate >= 0 & res$reject_rate <= 1), all(is.finite(res$tau_alpha)))
   write.csv(res, res_path("exp3_size_pivotal.csv"), row.names = FALSE)
   log_msg("Wrote %s (%d rows)", res_path("exp3_size_pivotal.csv"), nrow(res))
@@ -451,6 +456,7 @@ run_stage3 <- function() {
     }
   }
   res <- do.call(rbind, out)
+  res <- gtc_add_region_metadata(res)
   write.csv(res, res_path("exp3_power.csv"), row.names = FALSE)
   log_msg("Wrote %s (%d rows)", res_path("exp3_power.csv"), nrow(res))
 

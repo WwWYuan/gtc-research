@@ -37,7 +37,7 @@ ar_codex_variant_distance_once <- function(U, variant_id, q = 0.5, q_grid = c(0.
     D <- matrix(0, d, d)
     for (i in seq_len(d - 1L)) {
       for (j in (i + 1L):d) {
-        region <- if (is.finite(rho[i, j]) && rho[i, j] < 0) "nwse" else "folded"
+        region <- if (is.finite(rho[i, j]) && rho[i, j] < 0) "nwse_new" else "folded"
         cnt <- ar_codex_pair_counts(U[, i], U[, j], q = max(q, 0.6), region = region)
         ell <- ar_codex_safe_log_ratio(cnt["A"], cnt["B"], a = a)
         D[i, j] <- D[j, i] <- abs(ell)
@@ -80,7 +80,7 @@ ar_codex_variant_distance_once <- function(U, variant_id, q = 0.5, q_grid = c(0.
   } else if (variant_id == "V10") {
     values <- weights <- list()
     for (qq in q_grid) {
-      for (region in c("existing", "folded", "nwse")) {
+      for (region in c("existing", "folded", "nwse_new")) {
         cnt <- ar_codex_count_matrices(U, q = max(qq, 0.5), region = region)
         count_objects[[length(count_objects) + 1L]] <- cnt
         for (i in seq_len(d - 1L)) {

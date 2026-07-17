@@ -108,7 +108,7 @@ c02_v07_v04_distance_once <- function(U, q = 0.5, a = 0.5, epsilon = 1e-8) {
 
   for (i in seq_len(d - 1L)) {
     for (j in (i + 1L):d) {
-      reg <- if (is.finite(rho[i, j]) && rho[i, j] < 0) "nwse" else "folded"
+      reg <- if (is.finite(rho[i, j]) && rho[i, j] < 0) "nwse_new" else "folded"
       cnt <- ar_codex_pair_counts(U[, i], U[, j], q = max(q, 0.6), region = reg)
       e <- ar_codex_safe_log_ratio(cnt["A"], cnt["B"], a = a)
       se <- ar_codex_safe_se(cnt["A"], cnt["B"], a = a)
@@ -243,6 +243,7 @@ make_config <- function(mode) {
   list(
     mode = mode,
     method = "C02_V07_V04",
+    region_definition = AR_CODEX_C02_REGION_DEFINITION,
     N_values = parse_int_csv("CE_N_VALUES", N_values),
     R = as.integer(Sys.getenv("CE_R", unset = as.character(R))),
     B = as.integer(Sys.getenv("CE_B", unset = as.character(B))),
@@ -313,6 +314,7 @@ run_one_replicate <- function(N, rep_id, config) {
     N = N,
     rep = rep_id,
     method = config$method,
+    region_definition = config$region_definition,
     linkage = config$linkage,
     B = config$B,
     K_star = structure$K_star,

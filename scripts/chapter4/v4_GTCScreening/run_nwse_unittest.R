@@ -60,6 +60,7 @@ for (idx in seq_len(nrow(test_rows))) {
   )
 }
 res <- do.call(rbind, rows)
+res <- gtc_add_region_metadata(res)
 elapsed <- as.numeric(Sys.time() - t0, units = "secs")
 
 out_dir <- file.path("scripts", "chapter4", "v4_GTCScreening", "results")

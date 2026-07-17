@@ -3,20 +3,29 @@
 # C01_V07_V01 and C02_V07_V04 pairwise distances (§3), and the analytic
 # aggregate statistics T_sum / T_chi2 (§5).
 
+if (!exists("ar_codex_pair_counts", mode = "function")) {
+  canonical_counts_path <- file.path(
+    "scripts", "chapter4", "AR_Codex", "R", "ar_counts.R"
+  )
+  if (!file.exists(canonical_counts_path)) {
+    stop("Canonical C02 count helper not found: ", canonical_counts_path, call. = FALSE)
+  }
+  source(canonical_counts_path)
+}
+
+GTC_C02_REGION_DEFINITION <- AR_CODEX_C02_REGION_DEFINITION
+
+gtc_add_region_metadata <- function(x) {
+  x$region_definition <- GTC_C02_REGION_DEFINITION
+  x
+}
+
 nwse_new_pair_counts <- function(x, y, q = 0.6) {
-  lo <- 1 - q
-  A <- sum(x < lo & y > (1 - x)) + sum(x > q & y < (1 - x))
-  B <- sum(x > q & y > (1 - x) & y < lo) + sum(x < lo & y > q & y < (1 - x))
-  c(A = as.numeric(A), B = as.numeric(B))
+  ar_codex_pair_counts(x, y, q = q, region = "nwse_new")
 }
 
 folded_pair_counts <- function(x, y, q = 0.6) {
-  lo <- 1 - q
-  A_up <- sum(q < x & x < y)
-  B_up <- sum(q < y & y < x)
-  A_lo <- sum(lo > x & x > y)
-  B_lo <- sum(lo > y & y > x)
-  c(A = as.numeric(A_up + A_lo), B = as.numeric(B_up + B_lo))
+  ar_codex_pair_counts(x, y, q = q, region = "folded")
 }
 
 gtc_pair_counts <- function(x, y, q = 0.6, region = c("folded", "nwse_new")) {
@@ -48,7 +57,7 @@ gtc_pairwise <- function(U, q = 0.6, a = 0.5, eps = 1e-8) {
     rho_pair[k] <- rho[i, j]
   }
   list(ell = ell, se = se, D_c01 = D_c01, D_c02 = D_c02, z = ell / se,
-       rho = rho_pair, d = d)
+       rho = rho_pair, d = d, region_definition = GTC_C02_REGION_DEFINITION)
 }
 
 # T_chi2 is defined only for the C02 (log-ratio + analytic-SE) primitive: C01's

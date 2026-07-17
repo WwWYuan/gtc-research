@@ -36,7 +36,7 @@ c02_v07_v04_distance_once <- function(U, q = 0.5, a = 0.5, epsilon = 1e-8) {
   ell <- se <- matrix(NA_real_, d, d)
   for (i in seq_len(d - 1L)) {
     for (j in (i + 1L):d) {
-      reg <- if (is.finite(rho[i, j]) && rho[i, j] < 0) "nwse" else "folded"
+      reg <- if (is.finite(rho[i, j]) && rho[i, j] < 0) "nwse_new" else "folded"
       cnt <- ar_codex_pair_counts(U[, i], U[, j], q = max(q, 0.6), region = reg)
       e <- ar_codex_safe_log_ratio(cnt["A"], cnt["B"], a = a)
       s <- ar_codex_safe_se(cnt["A"], cnt["B"], a = a)
@@ -113,6 +113,7 @@ for (N in N_values) {
   }
 }
 df <- do.call(rbind, rows)
+df$region_definition <- AR_CODEX_C02_REGION_DEFINITION
 write.csv(df, "scripts/chapter4/v4_GTCScreening/results/smoke_detection_raw.csv", row.names = FALSE)
 
 # --- evaluate: separability of gtc vs each null, per statistic, per N ---

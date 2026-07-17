@@ -139,7 +139,7 @@ ar_codex_boot_distance_one <- function(Ub, variant, settings) {
     D <- matrix(0, d, d)
     for (i in seq_len(d - 1L)) {
       for (j in (i + 1L):d) {
-        reg <- if (is.finite(rho[i, j]) && rho[i, j] < 0) "nwse" else "folded"
+        reg <- if (is.finite(rho[i, j]) && rho[i, j] < 0) "nwse_new" else "folded"
         cnt <- ar_codex_pair_counts(Ub[, i], Ub[, j], q = max(settings$q, 0.6), region = reg)
         A[i, j] <- cnt["A"]
         B[i, j] <- cnt["B"]
@@ -160,7 +160,11 @@ ar_codex_boot_distance_one <- function(Ub, variant, settings) {
     stop("Unsupported bootstrap uncertainty variant: ", variant, call. = FALSE)
   }
 
-  list(D = D, A = A, B = B, ell = ell, region = region, q_ell = q_ell, q_A = q_A, q_B = q_B)
+  list(
+    D = D, A = A, B = B, ell = ell, region = region,
+    q_ell = q_ell, q_A = q_A, q_B = q_B,
+    region_definition = AR_CODEX_C02_REGION_DEFINITION
+  )
 }
 
 ar_codex_boot_compute_variant <- function(U, indices, variant, settings, true_labels) {
@@ -255,6 +259,7 @@ ar_codex_run_boot_uncertainty_compute <- function(settings, dirs, force = FALSE)
           variants[[variant]] <- ar_codex_boot_compute_variant(U, indices, variant, settings, true_labels)
         }
         saveRDS(list(
+          region_definition = AR_CODEX_C02_REGION_DEFINITION,
           scenario = scenario,
           gap = gap_name,
           rep = rep_id,

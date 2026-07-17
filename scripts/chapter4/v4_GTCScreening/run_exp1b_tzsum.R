@@ -122,6 +122,7 @@ for (N in N_values) {
   }
 }
 calib_df <- do.call(rbind, calib_rows)
+calib_df <- gtc_add_region_metadata(calib_df)
 calib_path <- file.path(out_dir, sprintf("exp1b_tzsum_calibration%s.csv", if (mode == "smoke") "_smoke" else ""))
 write.csv(calib_df, calib_path, row.names = FALSE)
 log_msg("Wrote %s (%d rows)", calib_path, nrow(calib_df))
@@ -149,6 +150,7 @@ elapsed <- as.numeric(Sys.time() - t0, units = "secs")
 log_msg("Size spot-check computed in %.1fs", elapsed)
 
 check_df <- do.call(rbind, check_results)
+check_df <- gtc_add_region_metadata(check_df)
 stopifnot(all(check_df$reject_rate >= 0 & check_df$reject_rate <= 1))
 check_path <- file.path(out_dir, sprintf("exp1_size_targeted%s.csv", if (mode == "smoke") "_smoke" else ""))
 write.csv(check_df, check_path, row.names = FALSE)

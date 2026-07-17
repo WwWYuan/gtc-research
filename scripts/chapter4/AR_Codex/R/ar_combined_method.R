@@ -11,7 +11,7 @@ ar_codex_combined_distance_once <- function(U, q_grid, a = 0.5, epsilon = 1e-8) 
     qq <- max(qq, 0.5)
     for (i in seq_len(d - 1L)) {
       for (j in (i + 1L):d) {
-        region <- if (is.finite(rho[i, j]) && rho[i, j] < 0) "nwse" else "folded"
+        region <- if (is.finite(rho[i, j]) && rho[i, j] < 0) "nwse_new" else "folded"
         cnt_pair <- ar_codex_pair_counts(U[, i], U[, j], q = qq, region = region)
         key <- paste(i, j, sep = "_")
         ell <- ar_codex_safe_log_ratio(cnt_pair["A"], cnt_pair["B"], a = a)
@@ -112,7 +112,7 @@ ar_codex_c02_v05_v07_distance_once <- function(U, q_grid, a = 0.5, epsilon = 1e-
   for (qq in q_grid) {
     for (i in seq_len(d - 1L)) {
       for (j in (i + 1L):d) {
-        region <- if (is.finite(rho[i, j]) && rho[i, j] < 0) "nwse" else "existing"
+        region <- if (is.finite(rho[i, j]) && rho[i, j] < 0) "nwse_new" else "existing"
         cnt <- ar_codex_pair_counts(U[, i], U[, j], q = qq, region = region)
         key <- paste(i, j, sep = "_")
         ell <- ar_codex_safe_log_ratio(cnt["A"], cnt["B"], a = a)
@@ -126,7 +126,8 @@ ar_codex_c02_v05_v07_distance_once <- function(U, q_grid, a = 0.5, epsilon = 1e-
 
   list(
     D = ar_codex_weighted_profile_distance(values, weights, d),
-    diagnostics = ar_codex_counts_diagnostics(count_objects)
+    diagnostics = ar_codex_counts_diagnostics(count_objects),
+    region_definition = AR_CODEX_C02_REGION_DEFINITION
   )
 }
 
@@ -146,6 +147,7 @@ ar_codex_bootstrap_c02_distance <- function(U, settings, q_grid, a, epsilon) {
   D <- ar_codex_symmetrise_distance(D)
   list(
     D = D,
+    region_definition = AR_CODEX_C02_REGION_DEFINITION,
     diagnostics = list(
       zero_count = sum(vapply(diagnostics, function(x) x$zero_count, numeric(1))),
       nan_count = sum(vapply(diagnostics, function(x) x$nan_count, numeric(1))) + sum(!is.finite(D))
@@ -171,6 +173,7 @@ ar_codex_run_c02_on_U <- function(U, true_labels, settings, q_grid, a, epsilon, 
 
   list(
     method = "C02_V05_V07",
+    region_definition = AR_CODEX_C02_REGION_DEFINITION,
     D = D,
     hc = hc,
     selected_K = sel$K_knee,

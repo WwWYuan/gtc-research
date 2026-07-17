@@ -177,6 +177,7 @@ grid_elapsed <- as.numeric(Sys.time() - t_grid0, units = "secs")
 log_msg("Full grid computed in %.1fs", grid_elapsed)
 
 res <- do.call(rbind, cell_results)
+res <- gtc_add_region_metadata(res)
 stopifnot(all(res$reject_rate >= 0 & res$reject_rate <= 1))
 stopifnot(all(is.finite(res$tau_alpha)))
 
@@ -186,6 +187,7 @@ write.csv(res, pivotal_path, row.names = FALSE)
 log_msg("Wrote %s (%d rows)", pivotal_path, nrow(res))
 
 timing_df <- do.call(rbind, timing_rows)
+timing_df <- gtc_add_region_metadata(timing_df)
 timing_path <- file.path(out_dir, "exp1_timing.csv")
 write.csv(timing_df, timing_path, row.names = FALSE)
 log_msg("Wrote %s (%d rows)", timing_path, nrow(timing_df))

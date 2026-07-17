@@ -214,7 +214,7 @@ ar_codex_unc_v2_distance_one <- function(Ub, variant, settings) {
     rho <- sin(pi * tau / 2)
     for (i in seq_len(d - 1L)) {
       for (j in (i + 1L):d) {
-        reg <- if (is.finite(rho[i, j]) && rho[i, j] < 0) "nwse" else "folded"
+        reg <- if (is.finite(rho[i, j]) && rho[i, j] < 0) "nwse_new" else "folded"
         cnt <- ar_codex_unc_v2_region_counts(Ub, i, j, q = max(settings$q, 0.6), region = reg)
         A[i, j] <- cnt$A
         B[i, j] <- cnt$B
@@ -241,7 +241,10 @@ ar_codex_unc_v2_distance_one <- function(Ub, variant, settings) {
   } else {
     stop("Unsupported uncertainty v2 variant: ", variant, call. = FALSE)
   }
-  list(D = D, A = A, B = B, ell = ell, region = region)
+  list(
+    D = D, A = A, B = B, ell = ell, region = region,
+    region_definition = AR_CODEX_C02_REGION_DEFINITION
+  )
 }
 
 ar_codex_unc_v2_tree_summary <- function(D, true_labels, settings) {
@@ -496,6 +499,7 @@ ar_codex_unc_v2_compute_task <- function(task, settings, dirs, scenarios, truths
     }
     ar_codex_save_rds(list(
       experiment = "bootstrap_uncertainty_v2",
+      region_definition = AR_CODEX_C02_REGION_DEFINITION,
       mode = settings$mode,
       scenario = scenario,
       truth_case = truth_case,

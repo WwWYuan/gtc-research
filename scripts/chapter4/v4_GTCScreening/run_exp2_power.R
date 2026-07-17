@@ -130,6 +130,7 @@ elapsed <- as.numeric(Sys.time() - t0, units = "secs")
 log_msg("Stage A grid computed in %.1fs", elapsed)
 
 res <- do.call(rbind, cell_results)
+res <- gtc_add_region_metadata(res)
 stopifnot(all(res$power >= 0 & res$power <= 1))
 stopifnot(all(res$auc >= 0 & res$auc <= 1))
 
