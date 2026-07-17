@@ -1,0 +1,861 @@
+---
+title: "Grouped-t Screening — Oracle Ceiling Report"
+output:
+  html_document:
+    toc: true
+    toc_depth: 3
+    code_folding: hide
+editor_options:
+  markdown:
+    wrap: 72
+---
+
+```{r setup, include=FALSE}
+find_root <- function(start) {
+  cur <- normalizePath(start, mustWork = FALSE)
+  while (!file.exists(file.path(cur, "THESIS_STATE.md")) && dirname(cur) != cur) cur <- dirname(cur)
+  cur
+}
+
+input_dir <- dirname(knitr::current_input(dir = TRUE))
+project_root <- find_root(input_dir)
+knitr::opts_knit$set(root.dir = project_root)
+setwd(project_root)
+
+knitr::opts_chunk$set(
+  echo = FALSE,
+  message = FALSE,
+  warning = FALSE,
+  fig.width = 10,
+  fig.height = 6
+)
+
+required_packages <- c("dplyr", "ggplot2", "tidyr", "knitr")
+missing_packages <- required_packages[!vapply(required_packages, requireNamespace, logical(1), quietly = TRUE)]
+if (length(missing_packages)) {
+  stop("Missing required package(s): ", paste(missing_packages, collapse = ", "), call. = FALSE)
+}
+
+library(dplyr)
+library(ggplot2)
+library(tidyr)
+library(knitr)
+
+res_dir <- Sys.getenv(
+  "ORACLE_RESULTS_DIR",
+  unset = file.path(input_dir, "final")
+)
+
+read_res <- function(name, required_cols) {
+  path <- file.path(res_dir, name)
+  if (!file.exists(path)) stop("Missing durable CSV: ", path, call. = FALSE)
+  x <- read.csv(path, stringsAsFactors = FALSE)
+  missing <- setdiff(required_cols, names(x))
+  if (length(missing)) {
+    stop(name, " is missing required column(s): ", paste(missing, collapse = ", "), call. = FALSE)
+  }
+  x
+}
+read_optional <- function(name) {
+  path <- file.path(res_dir, name)
+  if (!file.exists(path)) return(NULL)
+  tryCatch(read.csv(path, stringsAsFactors = FALSE), error = function(e) NULL)
+}
+
+multiq_dir <- file.path(
+  project_root, "scripts", "chapter4", "v4_GTCScreening",
+  "oracle_azure_results_20260713", "multi-Q"
+)
+read_multiq <- function(name, required_cols) {
+  path <- file.path(multiq_dir, name)
+  if (!file.exists(path)) stop("Missing Multi-Q output: ", path, call. = FALSE)
+  x <- read.csv(path, stringsAsFactors = FALSE, check.names = FALSE)
+  missing <- setdiff(required_cols, names(x))
+  if (length(missing)) {
+    stop(name, " is missing required column(s): ", paste(missing, collapse = ", "), call. = FALSE)
+  }
+  x
+}
+
+ceilings <- read_res(
+  "oracle_ceilings.csv",
+  c("statistic", "q", "o3_role", "sparse_bin_rate", "threshold_stable", "nu1", "nu2", "rho", "N", "alpha", "threshold",
+    "size", "size_lwr", "size_upr", "power", "power_lwr", "power_upr", "auc", "runtime_sec")
+)
+params <- read_res(
+  "oracle_pseudotrue_parameters.csv",
+  c("comparison", "nu1", "nu2", "rho", "nu_hat", "kl", "runtime_sec")
+)
+qc <- read_res(
+  "oracle_numerical_qc.csv",
+  c("comparison", "nu1", "nu2", "rho", "density_noise", "kl_neighbour_gap")
+)
+if (!"noise_gap_ratio" %in% names(qc)) qc$noise_gap_ratio <- qc$density_noise / qc$kl_neighbour_gap
+if (!"qc_status" %in% names(qc)) {
+  family_ratio <- ave(qc$noise_gap_ratio, interaction(qc$nu1, qc$nu2, qc$rho), FUN = max)
+  qc$qc_status <- ifelse(family_ratio < .10, "completed_qc_01",
+    ifelse(family_ratio < .20, "completed_qc_02", "failed_qc"))
+}
+if (!"qc_default_threshold" %in% names(qc)) qc$qc_default_threshold <- .10
+if (!"qc_relaxed_threshold" %in% names(qc)) qc$qc_relaxed_threshold <- .20
+stage_status <- read_optional("oracle_stage_status.csv")
+sensitivity_ceilings <- read_optional("oracle_sensitivity_ceilings.csv")
+sensitivity_params <- read_optional("oracle_sensitivity_parameters.csv")
+qc_refinement <- read_optional("oracle_numerical_qc_refinement_58_rho03.csv")
+qc_refinement_seed <- read_optional("oracle_numerical_qc_refinement_per_seed_58_rho03.csv")
+qc_refinement_profiles <- read_optional("oracle_numerical_qc_refinement_aggregate_profiles_58_rho03.csv")
+
+multiq_gate <- read_multiq(
+  "o3_multq_gate_summary.csv",
+  c("primary_cells", "primary_validation_size_pass_all", "primary_threshold_stable_all",
+    "primary_significant_gain_cells", "primary_material_gain_010_cells", "fresh_seed_gate", "verdict")
+)
+multiq_decision <- read_multiq(
+  "o3_multq_decision_cells.csv",
+  c("evidence_tier", "nu1", "nu2", "rho", "N", "cell_label", "size", "size_lwr", "size_upr",
+    "multiq_power", "multiq_power_lwr", "multiq_power_upr", "best_single_q", "best_single_power",
+    "paired_power_difference", "difference_lwr", "difference_upr", "threshold_stable_15pct",
+    "validation_size_pass")
+)
+multiq_cell_summary <- read_multiq(
+  "o3_multq_cell_summary.csv",
+  c("evidence_tier", "cell_label", "method", "size", "size_lwr", "size_upr", "power", "power_lwr", "power_upr")
+)
+multiq_contribution <- read_multiq(
+  "o3_multq_q_contribution.csv",
+  c("evidence_tier", "cell_label", "q", "winner_share_all_h1", "winner_share_adaptive_rejections",
+    "unique_single_rejection_rate", "adaptive_rejections", "h1_n")
+)
+multiq_correlations <- read_multiq(
+  "o3_multq_correlations.csv",
+  c("evidence_tier", "cell_label", "population", "q1", "q2", "spearman_correlation", "n")
+)
+
+refinement_required <- c(
+  "comparison", "nu1", "nu2", "rho", "L_KL", "tolerance", "n_density_seeds",
+  "aggregate_nu_hat", "aggregate_min_objective", "raw_two_seed_density_noise",
+  "aggregate_density_noise", "kl_neighbour_gap", "raw_noise_gap_ratio",
+  "aggregate_noise_gap_ratio", "nu_hat_across_seed_spread", "strict_threshold",
+  "strict_pass", "R_version", "nvmix_version"
+)
+if (!is.null(qc_refinement)) {
+  missing_refinement <- setdiff(refinement_required, names(qc_refinement))
+  if (length(missing_refinement)) {
+    stop("QC refinement is missing required column(s): ",
+      paste(missing_refinement, collapse = ", "), call. = FALSE)
+  }
+}
+refinement_complete <- !is.null(qc_refinement) && nrow(qc_refinement) == 4L &&
+  all(qc_refinement$nu1 == 5 & qc_refinement$nu2 == 8 & abs(qc_refinement$rho - .3) < 1e-10) &&
+  setequal(qc_refinement$comparison, c("O1_fixed", "O2_tau")) &&
+  setequal(qc_refinement$tolerance, c(.0005, .00025)) &&
+  all(qc_refinement$L_KL == 50000L) && all(qc_refinement$n_density_seeds == 6L) &&
+  all(as.logical(qc_refinement$strict_pass)) &&
+  all(qc_refinement$aggregate_noise_gap_ratio < qc_refinement$strict_threshold)
+
+alpha_main <- 0.05
+main <- ceilings %>% filter(abs(alpha - alpha_main) < 1e-10)
+
+method_label <- function(statistic, q) {
+  ifelse(statistic == "O2_tau", "O2-tau",
+    ifelse(statistic == "O2_KL", "O2-KL",
+      ifelse(statistic == "O3_count_pseudo_lr", paste0("O3(q=", format(q, trim = TRUE), ")"),
+        ifelse(statistic == "T_between_C02", "T-between q=.60",
+          ifelse(statistic == "T_chi2_C02", "C02 q=.60", statistic)))))
+}
+
+main <- main %>%
+  mutate(
+    df_pair = paste0("(", nu1, ", ", nu2, ")"),
+    rho_label = paste0("rho = ", rho),
+    method = method_label(statistic, q),
+    o3_role = ifelse(is.na(o3_role), "not_O3", o3_role)
+  )
+
+o2_target <- main %>%
+  filter(statistic == "O2_tau") %>%
+  transmute(
+    nu1, nu2, rho, N,
+    o2_power = power,
+    o2_lwr = power_lwr,
+    o2_upr = power_upr,
+    oracle_target = case_when(
+      power_upr < 0.90 ~ "blocks 90% target",
+      power_lwr >= 0.90 ~ "permits 90% target",
+      TRUE ~ "indeterminate"
+    )
+  )
+
+c02_target <- main %>%
+  filter(statistic == "T_chi2_C02") %>%
+  select(nu1, nu2, rho, N, c02_power = power, c02_lwr = power_lwr, c02_upr = power_upr)
+
+between_target <- main %>%
+  filter(statistic == "T_between_C02") %>%
+  select(nu1, nu2, rho, N,
+         between_power = power, between_lwr = power_lwr, between_upr = power_upr)
+
+o3_primary <- main %>%
+  filter(statistic == "O3_count_pseudo_lr", abs(q - 0.60) < 1e-10) %>%
+  transmute(nu1, nu2, rho, N, o3_60_power = power,
+            o3_60_lwr = power_lwr, o3_60_upr = power_upr)
+
+decision_cells <- o2_target %>%
+  left_join(o3_primary, by = c("nu1", "nu2", "rho", "N")) %>%
+  left_join(between_target, by = c("nu1", "nu2", "rho", "N")) %>%
+  left_join(c02_target, by = c("nu1", "nu2", "rho", "N")) %>%
+  mutate(
+    conclusion = case_when(
+      oracle_target == "blocks 90% target" ~ "information-limited for the 90% target",
+      !is.na(o3_60_upr) & o3_60_lwr >= 0.90 & c02_upr < 0.90 ~ "q=.60 count representation has headroom; C02 loses it",
+      !is.na(o3_60_upr) & o3_60_upr < 0.90 & c02_upr < 0.90 ~ "the frozen q=.60 count representation misses the target",
+      c02_lwr >= 0.90 ~ "C02 reaches the target",
+      TRUE ~ "indeterminate; retain intervals and do not over-claim"
+    )
+  )
+```
+
+# Scope and reading guide
+
+This report reads durable outputs from the oracle-ceiling run and
+performs no simulation or model fitting. The primary result is the
+common-Kendall-scale O2-tau comparison at actual level 5%. O2-KL is an
+anchor-only robustness comparison. O3(q=.75) and O3(q=.80) are formal
+secondary count-oracle results; O3(q=.95) is descriptive unless its
+stored `o3_role` is `formal_secondary`.
+
+```{r completion-warning, results='asis'}
+scientifically_complete <- !is.null(stage_status) && nrow(stage_status) >= 2 && all(as.logical(stage_status$complete))
+if (!scientifically_complete) {
+  cat("\n> **Incomplete experiment warning.** One or more declared families or cells did not complete. Tables below retain the available scientific data, but they must not be interpreted as a complete design grid. See the numerical-QC and sensitivity sections.\n\n")
+}
+if (refinement_complete) {
+  cat("\n> **Targeted QC update.** The pseudo-true numerical layer for `(nu1,nu2)=(5,8), rho=.3` now passes the unchanged strict 0.10 gate under the completed six-seed refinement. This does not retroactively create O1 cells 5/6; the design grid remains incomplete until those cells are separately rescored.\n\n")
+}
+```
+
+# Critical numbers
+
+```{r primary-table}
+primary_table <- main %>%
+  filter(method %in% c("O2-tau", "O2-KL", "T-between q=.60", "C02 q=.60") |
+           statistic == "O3_count_pseudo_lr") %>%
+  select(df_pair, rho, N, method, o3_role, threshold,
+         size, size_lwr, size_upr, power, power_lwr, power_upr, auc, runtime_sec) %>%
+  arrange(df_pair, rho, N, method)
+
+kable(
+  primary_table,
+  digits = 3,
+  caption = "Level-5% operating characteristics. O3(q=.95) is interpreted only according to its stored role."
+)
+```
+
+```{r pseudotrue-table}
+kable(
+  params %>% arrange(comparison, nu1, nu2, rho),
+  digits = 4,
+  caption = "Pseudo-true parameters and KL diagnostics. O2-tau fixes Sigma from population Kendall's tau; O2-KL optimizes scale only on the anchor cells."
+)
+```
+
+# Power and information plots
+
+```{r power-lines, fig.cap="Level-5% power versus sample size. Error bars are exact binomial 95% intervals."}
+plot_methods <- main %>%
+  filter(statistic %in% c("O2_tau", "O2_KL", "T_between_C02", "T_chi2_C02", "O3_count_pseudo_lr"))
+
+ggplot(plot_methods, aes(x = N, y = power, colour = method, group = method)) +
+  geom_hline(yintercept = 0.90, linetype = "dashed", colour = "grey45") +
+  geom_line() +
+  geom_point() +
+  geom_errorbar(aes(ymin = power_lwr, ymax = power_upr), width = 25) +
+  facet_grid(df_pair ~ rho_label) +
+  scale_y_continuous(limits = c(0, 1)) +
+  labs(x = "Sample size N", y = "Power", colour = "Statistic") +
+  theme_minimal(base_size = 11)
+```
+
+## Information-loss ladder and the T-between oracle
+
+For the known partition $G_1=\{1,2,3\}$ and $G_2=\{4,5,6\}$, define
+
+$$T_{\mathrm{between}}(q=.60)
+=\sum_{i\in G_1}\sum_{j\in G_2} Z_{ij}(.60)^2,
+\qquad
+T_{\chi^2,\mathrm{C02}}(.60)
+=\sum_{1\le i<j\le6}Z_{ij}(.60)^2.$$
+
+There are nine between-group pairs and six within-group pairs. Hence
+$T_{\chi^2,\mathrm{C02}}=T_{\mathrm{between}}+T_{\mathrm{within}}$; no
+square root is applied. `T_between_C02` is an oracle diagnostic because
+it uses the true group labels. The ladder has three distinct
+interpretations: O2-tau to O3(q=.60) measures loss from discretising the
+full pseudo-observations into tail-region counts; O3(q=.60) to T-between
+measures loss from replacing the pair-specific count pseudo-LR by the
+common squared-z scalarisation; and T-between to C02 measures dilution
+from adding within-group pairs. The power differences below are
+descriptive paired-design contrasts; the displayed intervals are the
+marginal exact binomial intervals for each power estimate, not
+confidence intervals for the differences.
+
+```{r information-loss-ladder, fig.cap="Information-loss ladder at actual level 5%. T-between uses the nine oracle-known between-group pairs; C02 adds the six within-group pairs."}
+ladder <- main %>%
+  filter(
+    statistic %in% c("O2_tau", "T_between_C02", "T_chi2_C02") |
+      (statistic == "O3_count_pseudo_lr" & abs(q - .60) < 1e-10)
+  ) %>%
+  mutate(
+    ladder_key = case_when(
+      statistic == "O2_tau" ~ "o2_tau",
+      statistic == "O3_count_pseudo_lr" ~ "o3_60",
+      statistic == "T_between_C02" ~ "t_between",
+      statistic == "T_chi2_C02" ~ "t_chi2"
+    ),
+    ladder_step = factor(
+      ladder_key,
+      levels = c("o2_tau", "o3_60", "t_between", "t_chi2"),
+      labels = c("Full data\nO2-tau", "Count representation\nO3(q=.60)",
+                 "Between pairs\nT-between", "All pairs\nC02")
+    )
+  )
+
+ggplot(ladder, aes(x = ladder_step, y = power, colour = factor(N), group = factor(N))) +
+  geom_hline(yintercept = .90, linetype = "dashed", colour = "grey45") +
+  geom_line() +
+  geom_point(size = 2) +
+  geom_errorbar(aes(ymin = power_lwr, ymax = power_upr), width = .08) +
+  facet_grid(df_pair ~ rho_label) +
+  scale_y_continuous(limits = c(0, 1)) +
+  labs(x = NULL, y = "Power", colour = "N") +
+  theme_minimal(base_size = 11) +
+  theme(axis.text.x = element_text(angle = 20, hjust = 1))
+```
+
+```{r information-loss-table}
+loss_table <- ladder %>%
+  select(nu1, nu2, rho, N, ladder_key, power) %>%
+  pivot_wider(names_from = ladder_key, values_from = power) %>%
+  mutate(
+    `full-to-count loss` = o2_tau - o3_60,
+    `count-LR-to-between loss` = o3_60 - t_between,
+    `within-pair dilution` = t_between - t_chi2
+  ) %>%
+  arrange(nu1, nu2, rho, N)
+
+kable(
+  loss_table,
+  digits = 3,
+  caption = "Point-estimate power decomposition. Positive values indicate power lost at that compression or aggregation step."
+)
+```
+
+```{r o3-depth-lines, fig.cap="O3 count-oracle power by tail depth. The 0.95 curve is diagnostic unless its count-stability gate passed."}
+o3_depth <- main %>% filter(statistic == "O3_count_pseudo_lr")
+
+ggplot(o3_depth, aes(x = q, y = power, colour = factor(N), group = factor(N))) +
+  geom_hline(yintercept = 0.90, linetype = "dashed", colour = "grey45") +
+  geom_line() +
+  geom_point(aes(shape = o3_role)) +
+  geom_errorbar(aes(ymin = power_lwr, ymax = power_upr), width = 0.012) +
+  facet_grid(df_pair ~ rho_label) +
+  scale_y_continuous(limits = c(0, 1)) +
+  labs(x = "Tail threshold q", y = "O3(q) power", colour = "N", shape = "O3 role") +
+  theme_minimal(base_size = 11)
+```
+
+```{r size-lines, fig.cap="Achieved size at the nominal level 5% threshold; intervals should cover or lie below 0.05 for an interpretable power comparison."}
+ggplot(plot_methods, aes(x = N, y = size, colour = method, group = method)) +
+  geom_hline(yintercept = 0.05, linetype = "dashed", colour = "grey45") +
+  geom_line() +
+  geom_point() +
+  geom_errorbar(aes(ymin = size_lwr, ymax = size_upr), width = 25) +
+  facet_grid(df_pair ~ rho_label) +
+  scale_y_continuous(limits = c(0, 0.15)) +
+  labs(x = "Sample size N", y = "Achieved size", colour = "Statistic") +
+  theme_minimal(base_size = 11)
+```
+
+# O3 q=.95 stability gate
+
+```{r o3-stability-table}
+o3_stability <- main %>%
+  filter(statistic == "O3_count_pseudo_lr", q == 0.95) %>%
+  select(df_pair, rho, N, o3_role, sparse_bin_rate, threshold_stable,
+         size, size_lwr, size_upr, power, power_lwr, power_upr)
+
+kable(
+  o3_stability,
+  digits = 3,
+  caption = "Extreme-tail O3(q=.95) result. The runner must assign `formal_secondary` only after the independent sparse-count and threshold-stability gate passes."
+)
+```
+
+# Decision table
+
+```{r decision-table}
+kable(
+  decision_cells %>%
+    arrange(nu1, nu2, rho, N),
+  digits = 3,
+  caption = "Cell-level decision table. A 90% target is permitted or blocked only by the O2-tau confidence interval, not by a point estimate."
+)
+```
+
+# Numerical-quality checks
+
+The default numerical gate remains
+`density_noise / kl_neighbour_gap < 0.10`. A second-layer fallback is
+permitted only when the maximum family ratio is greater than or equal to
+0.10 but strictly less than 0.20. Such a family is labelled
+`completed_qc_02`; this is a visible relaxation, not a change to the
+default threshold. Ratios greater than or equal to 0.20, non-finite
+ratios, or non-positive KL gaps are labelled `failed_qc`, and dependent
+cells are not analysed.
+
+```{r numerical-qc}
+kable(
+  qc %>% select(any_of(c("comparison", "family_id", "nu1", "nu2", "rho", "density_noise",
+    "kl_neighbour_gap", "noise_gap_ratio", "qc_status", "qc_default_threshold",
+    "qc_relaxed_threshold", "qc_threshold_used"))) %>% arrange(nu1, nu2, rho, comparison),
+  digits = 6,
+  caption = "Density-evaluation numerical quality and explicit QC classification. completed_qc_02 identifies use of the 0.20 fallback."
+)
+```
+
+## Six-seed refinement for `(5,8)`, `rho=.3`
+
+The original Azure two-seed rows above are retained as historical
+diagnostics. They reported noise/gap ratios near `0.20` and caused
+family 3 to fail before cells 5/6 were scored. The targeted refinement
+keeps the DGP, `L_KL=50000`, pseudo-observation seed, `Sigma_tau`
+construction, `log(1.25)` neighbour step, and strict `<0.10` threshold
+unchanged. It evaluates six deterministic density-seed pairs at both
+`.0005` and `.00025`; no tolerance layer is selected post hoc.
+
+```{r numerical-qc-refinement-status, results='asis'}
+if (!refinement_complete) {
+  cat("The targeted refinement is missing, incomplete, or did not pass all four strict checks.")
+} else {
+  cat("All four comparison-by-tolerance rows pass using the predeclared aggregate seeds 1:3 versus 4:6 density-ratio noise. The result resolves the numerical QC for the pseudo-true family parameters, but not the missing cell-level score computation.")
+}
+```
+
+```{r numerical-qc-refinement-table}
+if (!is.null(qc_refinement)) {
+  refinement_table <- qc_refinement %>%
+    select(
+      comparison, tolerance, n_density_seeds, aggregate_nu_hat,
+      aggregate_min_objective, raw_two_seed_density_noise,
+      aggregate_density_noise, kl_neighbour_gap, raw_noise_gap_ratio,
+      aggregate_noise_gap_ratio, nu_hat_across_seed_spread, strict_pass
+    ) %>%
+    arrange(comparison, desc(tolerance))
+
+  kable(
+    refinement_table,
+    digits = 8,
+    caption = paste(
+      "Targeted six-seed refinement. Strict acceptance uses aggregate_noise_gap_ratio < 0.10;",
+      "raw_noise_gap_ratio preserves the original two-seed definition for comparison."
+    )
+  )
+}
+```
+
+At tolerance `.0005`, the raw two-seed ratios remain about `0.121`,
+while the predeclared six-seed aggregate ratios are about `0.0426`. At
+`.00025`, the raw ratios fall to about `0.071` and the aggregate ratios
+to about `0.0298`. The unchanged neighbour gaps agree with the original
+Azure values, and aggregate `nu_hat` is stable across tolerance layers
+to numerical precision. Thus the earlier failure is attributable to
+density-evaluation noise in the two-seed diagnostic, not to a changed
+gap definition, candidate step, or QC threshold.
+
+```{r numerical-qc-refinement-seeds}
+if (!is.null(qc_refinement_seed)) {
+  kable(
+    qc_refinement_seed %>%
+      select(comparison, tolerance, seed_id, gtc_seed, null_seed,
+             nu_hat, min_objective, total_recorded_runtime_sec) %>%
+      arrange(comparison, desc(tolerance), seed_id),
+    digits = 8,
+    caption = "Per-seed pseudo-true fits and recorded runtime for the targeted refinement."
+  )
+}
+```
+
+```{r numerical-qc-refinement-profiles, fig.cap="Aggregate six-seed KL profiles around each fitted log(nu). Both tolerance layers use the same fixed 21-point relative grid."}
+if (!is.null(qc_refinement_profiles)) {
+  profile_plot <- qc_refinement_profiles %>%
+    group_by(comparison, tolerance) %>%
+    mutate(relative_log_nu = log_nu - log_nu[which.min(objective)][1]) %>%
+    ungroup()
+
+  print(
+    ggplot(profile_plot, aes(x = relative_log_nu, y = objective,
+                             colour = factor(tolerance), group = factor(tolerance))) +
+      geom_line() +
+      geom_point(size = 1.2) +
+      facet_wrap(~ comparison, scales = "free_y") +
+      labs(x = "Profile log(nu) offset", y = "Six-seed mean objective",
+           colour = "Density tolerance") +
+      theme_minimal(base_size = 11)
+  )
+}
+```
+
+## Noise/gap failure analysis
+
+```{r qc-failure-analysis}
+qc_family <- qc %>%
+  mutate(qc_stage = ifelse(comparison == "O2_KL", "O2-KL", "O1/O2-tau")) %>%
+  group_by(across(any_of(c("qc_stage", "family_id", "nu1", "nu2", "rho")))) %>%
+  summarise(
+    max_noise_gap_ratio = max(noise_gap_ratio, na.rm = TRUE),
+    limiting_comparison = paste(comparison[noise_gap_ratio == max(noise_gap_ratio, na.rm = TRUE)], collapse = ", "),
+    qc_status = first(qc_status),
+    .groups = "drop"
+  ) %>%
+  mutate(
+    interpretation = case_when(
+      qc_stage == "O1/O2-tau" & nu1 == 5 & nu2 == 8 & abs(rho - .3) < 1e-10 & refinement_complete ~
+        "Original two-seed QC failed; the archived six-seed refinement now passes the unchanged strict 0.10 numerical gate. Cells 5/6 still require separate scoring.",
+      qc_status == "completed_qc_01" ~ "Passed the unchanged strict 0.10 gate.",
+      qc_status %in% c("completed_qc_02", "sensitivity_qc_02") ~ "Strict 0.10 gate missed; retained only as sensitivity under the explicit <0.20 fallback.",
+      qc_status == "failed_qc" ~ "Fallback also failed; dependent cells were skipped.",
+      TRUE ~ "Operational or legacy status; inspect the state ledger."
+    )
+  )
+
+kable(qc_family, digits = 6,
+  caption = "Family-level analysis of density-noise divergence relative to the local KL neighbour gap.")
+```
+
+Large ratios can arise **because density-evaluation divergence
+increases**, because the **local KL neighbour gap becomes small (a flat
+objective)**, or both. The ratio alone does not identify which mechanism
+dominates; the component columns above must therefore be inspected
+together. In particular, `completed_qc_02` is weaker numerical evidence
+than `completed_qc_01` and should be reported as a sensitivity-qualified
+result.
+
+在6seed （进行6次不同随机种子的重复）
+（5,8）rho=0.3的实验之后可以知道：在这个组合下qc失败是因为密度预测精度太高，所以当我们调高精度时，qc能够下降到0.1以下。
+
+结合之前我们所知道的信息：
+
+1.  （2,8）rho=0.3, 0.7 全体属于stric pass
+2.  （5,8）这次是rho=0.3,
+    在sobol优化参数之后附和，之前0.7sensitive，所以假定都pass
+3.  （8,15）rho=0.3 sensitive，0.7fail
+
+这个qc影响什么？为什么要设立？
+
+因为如果kl太平了，kl下两个nu1-nu2 = 1, neighbor nu所确立的最佳null-t
+hypothesis就会偏移，如果density noise大于这个kl neighbor
+gap，那么说明用kl来确立这个最佳原假设t的自由度的方案是不可信的。在这个情况下nu_hat不可信。
+
+先用密度计算找到“离 GTC 最近的 t”，再测试它们有多容易区分。QC
+就是在检查这个“最近的 t”有没有找准。
+
+如果 density noise 和两个候选模型的 KL
+差距一样大，就像用一把刻度晃动的尺子挑“最近的人”：
+
+- 可能选错 `nu_tau`；
+
+- H0 模型随之改变；
+
+- O1/O2 likelihood ratio 改变；
+
+- O3 的 `count_p0` 改变；
+
+- 最终 threshold 和 power 都可能改变。
+
+# Exploratory sensitivity envelope: $0.10 < \mathrm{QC}\leq0.25$
+
+This section deliberately broadens **reporting**, not the acceptance
+gate. Families with a maximum noise/gap ratio above 0.10 and at most
+0.25 are shown only as exploratory sensitivity evidence. They do not
+have enough numerical precision for a primary oracle-ceiling claim.
+
+A family that the runner skipped at its original 0.20 gate has no power
+result; **its absence is not evidence of low power**. Families above
+0.25 remain excluded from this report.
+
+```{r qc-025-family-table}
+qc_family <- qc %>%
+  mutate(qc_stage = ifelse(comparison == "O2_KL", "O2-KL", "O1/O2-tau")) %>%
+  group_by(qc_stage, nu1, nu2, rho) %>%
+  summarise(
+    max_noise_gap_ratio = max(noise_gap_ratio, na.rm = TRUE),
+    limiting_comparison = paste(comparison[noise_gap_ratio == max(noise_gap_ratio, na.rm = TRUE)], collapse = ", "),
+    density_noise_at_limit = density_noise[which.max(noise_gap_ratio)][1],
+    kl_gap_at_limit = kl_neighbour_gap[which.max(noise_gap_ratio)][1],
+    original_qc_status = paste(unique(qc_status), collapse = ", "),
+    .groups = "drop"
+  )
+
+sensitivity_family <- qc_family %>%
+  filter(max_noise_gap_ratio > .10, max_noise_gap_ratio <= .25) %>%
+  mutate(
+    scored_ceiling_available = case_when(
+      qc_stage == "O1/O2-tau" & !is.null(sensitivity_ceilings) &
+        paste(nu1, nu2, rho) %in% paste(sensitivity_ceilings$nu1, sensitivity_ceilings$nu2, sensitivity_ceilings$rho) ~ "yes: sensitivity CSV",
+      TRUE ~ "no: skipped by original gate"
+    ),
+    interpretation = ifelse(
+      qc_stage == "O1/O2-tau" & nu1 == 5 & nu2 == 8 & abs(rho - .3) < 1e-10 & refinement_complete,
+      "Historical two-seed sensitivity row; targeted six-seed refinement now passes strict numerical QC, but cell scores remain unavailable pending rescoring.",
+      "Exploratory sensitivity only; numerical precision is insufficient for a primary claim."
+    )
+  )
+
+kable(
+  sensitivity_family,
+  digits = 6,
+  caption = "Families inside the exploratory QC<=0.25 reporting envelope. Original QC decisions are preserved."
+)
+```
+
+```{r sensitivity-operating-characteristics}
+if (is.null(sensitivity_ceilings) || !nrow(sensitivity_ceilings)) {
+  cat("No sensitivity ceiling scores were available. Families skipped by the original QC gate cannot be reconstructed from summary files alone.")
+} else {
+  sensitivity_main <- sensitivity_ceilings %>%
+    filter(abs(alpha - alpha_main) < 1e-10) %>%
+    mutate(
+      df_pair = paste0("(", nu1, ", ", nu2, ")"),
+      method = method_label(statistic, q),
+      qualification = "Sensitivity only: QC > 0.10; insufficient numerical precision for a primary claim."
+    ) %>%
+    select(df_pair, rho, N, method, q, size, size_lwr, size_upr,
+           power, power_lwr, power_upr, auc, qc_status, qualification) %>%
+    arrange(df_pair, rho, N, method, q)
+
+  kable(
+    sensitivity_main,
+    digits = 3,
+    caption = "Available level-5% operating characteristics for sensitivity-scored families within the QC<=0.25 reporting envelope."
+  )
+}
+```
+
+```{r sensitivity-parameters}
+if (!is.null(sensitivity_params) && nrow(sensitivity_params)) {
+  kable(
+    sensitivity_params %>% arrange(nu1, nu2, rho, comparison),
+    digits = 6,
+    caption = "Pseudo-true parameters available only as sensitivity-qualified numerical results."
+  )
+}
+```
+
+# Adaptive Multi-Q O3: complementary hits do not clear the material-gain gate
+
+This zero-resimulation analysis jointly calibrates the existing
+O3(q=.60), O3(q=.75), and O3(q=.80) raw scores. It is an exploratory
+count-information upper bound: the q set was motivated by already-seen
+results, the H1 replicates are reused, and O3 retains oracle DGP/group
+information. The primary decision uses only the four strict-QC `(2,8)`
+cells; the four relaxed-QC cells are displayed separately as
+sensitivity evidence.
+
+The joint statistic first maps each q-specific score to its marginal
+upper-tail empirical null p-value and then uses
+$T_{MQ}=-\log\min_q p_q$. Its 95th percentile is estimated from the
+joint `H0_tau_calibration` triples, so the adaptive q choice pays its
+multiplicity cost. The threshold is then frozen before the independent
+`H0_tau_validation` and H1 samples are evaluated.
+
+The primary result is **`r multiq_gate$verdict[[1]]`**. All
+`r multiq_gate$primary_cells[[1]]` primary validation-size checks and
+all split-half threshold-stability checks pass. Adaptive Multi-Q has a
+positive paired 95% interval relative to the bootstrap best-single-q
+envelope in `r multiq_gate$primary_significant_gain_cells[[1]]` cells,
+but **zero** cells reach the predeclared +0.10 material-gain threshold.
+It therefore does not justify a fresh-seed adaptive Multi-Q experiment
+under the current gate.
+
+```{r multiq-decision-table}
+multiq_decision_table <- multiq_decision %>%
+  mutate(
+    evidence = recode(
+      evidence_tier,
+      primary_strict_QC = "Primary: strict QC",
+      sensitivity_relaxed_QC = "Sensitivity: relaxed QC"
+    ),
+    `Multi-Q size (95% CI)` = sprintf("%.3f [%.3f, %.3f]", size, size_lwr, size_upr),
+    `Multi-Q power (95% CI)` = sprintf(
+      "%.3f [%.3f, %.3f]", multiq_power, multiq_power_lwr, multiq_power_upr
+    ),
+    `Best single q / power` = sprintf("%s / %.3f", best_single_q, best_single_power),
+    `Multi-Q - best (95% paired CI)` = sprintf(
+      "%+.3f [%+.3f, %+.3f]", paired_power_difference, difference_lwr, difference_upr
+    )
+  ) %>%
+  select(
+    Evidence = evidence, Cell = cell_label, `Multi-Q size (95% CI)`,
+    `Multi-Q power (95% CI)`, `Best single q / power`,
+    `Multi-Q - best (95% paired CI)`
+  ) %>%
+  arrange(Evidence, Cell)
+
+kable(
+  multiq_decision_table,
+  caption = paste(
+    "Adaptive Multi-Q O3 operating characteristics at level 5%.",
+    "Best-single confidence intervals reselect the best q inside each of 10,000 paired bootstrap samples."
+  )
+)
+```
+
+## Independent validation confirms the joint size calibration
+
+The joint calibration is finite and stable in all eight available
+cells. Primary achieved size ranges from 0.037 to 0.050, and every exact
+95% interval contains 0.05 or lies below it. The sensitivity cells also
+pass this operational size check, but that does not remove their
+underlying relaxed numerical-QC qualification.
+
+```{r multiq-size-figure, fig.cap="Independent H0_tau validation of Adaptive Multi-Q O3. Points are achieved size and bars are exact binomial 95% intervals from 1,000 validation replicates per cell."}
+knitr::include_graphics(file.path(multiq_dir, "fig_multq_validation_size.png"), rel_path = FALSE)
+```
+
+## Adaptive selection tracks the useful q but rarely exceeds it
+
+At `rho=.3`, q=.80 is the strongest single depth and Adaptive Multi-Q
+loses 0.028 power at N=500 and 0.019 at N=1000 relative to the
+best-single envelope. At `rho=.7`, the adaptive rule gains 0.033 and
+0.013, respectively. These latter gains are statistically detectable
+under the paired resampling, but too small to meet the +0.10 escalation
+criterion.
+
+```{r multiq-power-figure, fig.cap="Level-5% power of Adaptive Multi-Q O3 and the three single-q comparators. Error bars are exact binomial 95% intervals from the same 1,000 paired H1 replicates."}
+knitr::include_graphics(file.path(multiq_dir, "fig_multq_power.png"), rel_path = FALSE)
+```
+
+The paired-difference view separates genuine adaptive gain from merely
+catching up with a weak baseline. Multi-Q improves strongly over q=.60
+in the low-rho cells, but those gains mostly recover information already
+captured by q=.80. The `Best single envelope` row is therefore the
+decision-relevant comparison.
+
+```{r multiq-gain-figure, fig.cap="Paired H1 power differences for Adaptive Multi-Q minus each comparator. Intervals use 10,000 paired bootstrap replicates; the dashed reference is the +0.10 material-gain gate."}
+knitr::include_graphics(file.path(multiq_dir, "fig_multq_paired_gain.png"), rel_path = FALSE)
+```
+
+## q depths hit different replicates, but the multiplicity cost absorbs most of the gain
+
+Primary q-score correlations range from
+`r sprintf("%.2f", min(multiq_correlations$spearman_correlation[multiq_correlations$evidence_tier == "primary_strict_QC"]))`
+to
+`r sprintf("%.2f", max(multiq_correlations$spearman_correlation[multiq_correlations$evidence_tier == "primary_strict_QC"]))`,
+so the three depths are not redundant. In the low-rho primary cells,
+q=.80 supplies about 54%--56% of adaptive rejections. In the high-rho
+cells the evidence is more evenly divided between q=.60 and q=.80,
+which explains the small positive adaptive gain there.
+
+```{r multiq-contribution-table}
+multiq_contribution_table <- multiq_contribution %>%
+  mutate(
+    evidence = recode(
+      evidence_tier,
+      primary_strict_QC = "Primary: strict QC",
+      sensitivity_relaxed_QC = "Sensitivity: relaxed QC"
+    ),
+    q_key = recode(q, `q=.60` = "q=.60", `q=.75` = "q=.75", `q=.80` = "q=.80"),
+    contribution = winner_share_adaptive_rejections
+  ) %>%
+  select(evidence, cell_label, q_key, contribution) %>%
+  pivot_wider(names_from = q_key, values_from = contribution) %>%
+  mutate(
+    dominant_q = c("q=.60", "q=.75", "q=.80")[max.col(
+      as.matrix(select(., `q=.60`, `q=.75`, `q=.80`)), ties.method = "first"
+    )],
+    across(starts_with("q="), ~ sprintf("%.1f%%", 100 * .x))
+  ) %>%
+  select(Evidence = evidence, Cell = cell_label, `q=.60`, `q=.75`, `q=.80`, `Dominant q` = dominant_q) %>%
+  arrange(Evidence, Cell)
+
+kable(
+  multiq_contribution_table,
+  caption = "Share of Adaptive Multi-Q rejections attributed to each replicate's smallest marginal null p-value."
+)
+```
+
+```{r multiq-contribution-figure, fig.cap="Tail depth providing the smallest marginal null p-value within Adaptive Multi-Q rejections. Sensitivity rows retain their relaxed-QC qualification."}
+knitr::include_graphics(file.path(multiq_dir, "fig_q_contribution.png"), rel_path = FALSE)
+```
+
+The defensible conclusion is narrow: within
+$q\in\{.60,.75,.80\}$ and the available strict `(2,8)` cells,
+adaptive q selection is not the main power bottleneck. Together with
+the existing O2-to-O3 information gap, this supports count-region
+representation as the more important limitation and does not motivate
+an immediate practical $T_{\max,\chi^2}$ construction. It does not prove
+the same claim for unscored `(5,8),rho=.3` or `(8,15),rho=.7` cells, for
+other q ranges, or for alternative count regions.
+
+# Claim--evidence handoff
+
+```{r claim-evidence-handoff}
+claim_evidence <- decision_cells %>%
+  transmute(
+    claim = case_when(
+      oracle_target == "blocks 90% target" ~ "The 90% level-5% target is blocked by the common-Kendall-scale oracle in this cell.",
+      conclusion == "q=.60 count representation has headroom; C02 loses it" ~ "The q=.60 count representation retains sufficient information, but fixed-q C02 does not reach the target in this cell.",
+      conclusion == "C02 reaches the target" ~ "The calibrated C02 screen reaches the predeclared target in this cell.",
+      TRUE ~ "No definitive target-level claim is supported in this cell."
+    ),
+    evidence = sprintf(
+      "O2-tau power %.3f [%.3f, %.3f]; O3(q=.60) power=%s; oracle T-between power=%s; all-pair C02 power=%s.",
+      o2_power, o2_lwr, o2_upr,
+      ifelse(is.na(o3_60_power), "NA", format(round(o3_60_power, 3), nsmall = 3)),
+      ifelse(is.na(between_power), "NA", format(round(between_power, 3), nsmall = 3)),
+      ifelse(is.na(c02_power), "NA", format(round(c02_power, 3), nsmall = 3))
+    ),
+    source = "results/oracle_ceilings.csv; this report's decision table",
+    limitation = "Applies only to the stated d=6 partition, DGP, scale, N, and common-Kendall-scale rule. O3(q=.95) is excluded unless its stability gate passed."
+  )
+
+claim_evidence <- bind_rows(
+  claim_evidence,
+  data.frame(
+    claim = paste(
+      "Adaptive q selection over {.60,.75,.80} does not deliver a material power gain",
+      "over the best single-q O3 in the available strict-QC cells."
+    ),
+    evidence = sprintf(
+      paste(
+        "%d/%d primary cells have a positive paired 95%% interval, but %d reach the +0.10 gate;",
+        "joint validation size and threshold stability both pass; fresh-seed gate=%s."
+      ),
+      multiq_gate$primary_significant_gain_cells[[1]], multiq_gate$primary_cells[[1]],
+      multiq_gate$primary_material_gain_010_cells[[1]], multiq_gate$fresh_seed_gate[[1]]
+    ),
+    source = "multi-Q/o3_multq_gate_summary.csv; multi-Q/o3_multq_decision_cells.csv",
+    limitation = paste(
+      "Exploratory reuse of existing H1 replicates; primary scope is only (2,8),",
+      "rho in {.3,.7}, N in {500,1000}. Relaxed-QC cells are sensitivity only."
+    ),
+    stringsAsFactors = FALSE
+  )
+)
+
+kable(
+  claim_evidence,
+  caption = "Writing-ready claim--evidence handoff. Copy only claims whose stated cell and limitation remain visible in the thesis text."
+)
+```
+
+# Required interpretation discipline
+
+- Do not call an O3 depth the winner merely because its point estimate
+  is largest.
+- Do not use O3(q=.95) as inferential evidence when its stored role is
+  diagnostic.
+- Do not claim an intrinsic dataset limit when O2-tau's upper 95% power
+  limit still reaches 0.90.
+- Do not extend any conclusion beyond the stated d=6, group partition,
+  scale, and degrees-of-freedom cell.

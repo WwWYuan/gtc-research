@@ -1,0 +1,9 @@
+"evidence_tier","nu1","nu2","rho","N","cell_id","cell_label","best_single_q","multiq_power","best_single_power","paired_power_difference","difference_lwr","difference_upr","bootstrap_reps","bootstrap_reselects_best_q"
+"primary_strict_QC",2,8,0.3,500,"nu2_8_rho0.3_N500","(2,8), rho=0.3, N=500","q=.80",0.483,0.511,-0.028,-0.054,-0.002,10000,TRUE
+"sensitivity_relaxed_QC",8,15,0.3,500,"nu8_15_rho0.3_N500","(8,15), rho=0.3, N=500","q=.75",0.053,0.07,-0.017,-0.032,-0.003,10000,TRUE
+"primary_strict_QC",2,8,0.7,500,"nu2_8_rho0.7_N500","(2,8), rho=0.7, N=500","q=.75",0.865,0.832,0.033,0.012,0.047,10000,TRUE
+"sensitivity_relaxed_QC",5,8,0.7,500,"nu5_8_rho0.7_N500","(5,8), rho=0.7, N=500","q=.80",0.131,0.145,-0.014,-0.036,-0.00299999999999997,10000,TRUE
+"primary_strict_QC",2,8,0.3,1000,"nu2_8_rho0.3_N1000","(2,8), rho=0.3, N=1000","q=.80",0.769,0.788,-0.019,-0.043,0.005,10000,TRUE
+"sensitivity_relaxed_QC",8,15,0.3,1000,"nu8_15_rho0.3_N1000","(8,15), rho=0.3, N=1000","q=.80",0.071,0.1,-0.029,-0.045,-0.014,10000,TRUE
+"primary_strict_QC",2,8,0.7,1000,"nu2_8_rho0.7_N1000","(2,8), rho=0.7, N=1000","q=.60",0.989,0.976,0.013,0.005,0.019,10000,TRUE
+"sensitivity_relaxed_QC",5,8,0.7,1000,"nu5_8_rho0.7_N1000","(5,8), rho=0.7, N=1000","q=.60",0.264,0.214,0.05,0.0253416666666667,0.062,10000,TRUE

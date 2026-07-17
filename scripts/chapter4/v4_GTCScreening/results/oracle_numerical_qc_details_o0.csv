@@ -1,0 +1,4 @@
+"comparison","nu1","nu2","rho","upper_bound_extended","reproducibility_error","density_noise","kl_neighbour_gap"
+"O1_fixed",2,8,0.7,FALSE,0,0.000162967268830164,0.00610196215117749
+"O2_tau",2,8,0.7,FALSE,0,0.000166322535941768,0.00613481671161784
+"O2_KL",2,8,0.7,FALSE,0,0.000214464834043828,0.00600666715007576

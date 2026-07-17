@@ -1,0 +1,2 @@
+"scientifically_complete","merged_components","missing_components","note"
+FALSE,"ceilings,raw_scores,parameters,qc,scales,states,stage_status,sensitivity_ceilings,sensitivity_raw_scores,sensitivity_parameters,sensitivity_scales","","Partial output: inspect state and QC tables; do not treat as a complete grid"
