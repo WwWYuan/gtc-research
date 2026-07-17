@@ -82,6 +82,17 @@ The main clustering pipeline converts copula samples `U` into pairwise asymmetry
 - First offer two options: the user runs it offline, or Codex stays online while it runs.
 - For verification, prefer small smoke checks with reduced `N`, `B`, `R`, or `K_range` before any production-sized run.
 
+### Mandatory runner durability and visibility
+
+Every new long-running simulation or experiment runner must:
+
+- print human-readable terminal progress at the start and completion of every durable work unit (normally a cell, shard, or batch), including completed/total counts, elapsed time, and the output/checkpoint path;
+- write an atomic, resumable checkpoint immediately after each completed work unit, rather than retaining all rows in memory and writing them only at the end;
+- on restart, detect and validate completed checkpoints, skip them by default, and make any overwrite explicit;
+- keep raw scalar results and summaries separate, and never require retaining pseudo-observation matrices in memory merely to persist completed results.
+
+For a run already in progress, do not modify the runner or its output files: explain the recovery limitation and prepare the durable implementation only for a subsequent restart or experiment.
+
 ## Experiment Recommendations
 
 - When recommending an action, experiment, simulation, or computational redesign, always state the estimated compute cost before the recommendation: relevant workload dimensions, serial CPU time, plausible parallel wall time, and the main uncertainty in the estimate.
