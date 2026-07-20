@@ -1,0 +1,16 @@
+"check","value","expected","pass"
+"dataset_coverage_20000",20000,"20000",TRUE
+"checkpoint_units_complete",200,"200",TRUE
+"checkpoint_dataset_coverage",20000,"20000",TRUE
+"seed_disjointness",0,"0",TRUE
+"target_h1_candidate_leakage",0,"0",TRUE
+"finite_scores",0,"0",TRUE
+"stored_o3_q60_reconstruction",5.6843418860808e-14,"<1e-10",TRUE
+"stored_o3_q80_reconstruction",6.3948846218409e-14,"<1e-10",TRUE
+"stored_c02_q60_reconstruction",5.11590769747272e-13,"<1e-10",TRUE
+"raw_score_schema_rows",240000,"240000",TRUE
+"calibration_rows",48,"48",TRUE
+"operating_rows",96,"96",TRUE
+"paired_rows",16,"16",TRUE
+"geometry_rows",120,"120",TRUE
+"figure_files",4,"4",TRUE

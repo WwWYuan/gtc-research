@@ -1,0 +1,7 @@
+"gate","value","pass"
+"machine_validation","TRUE",TRUE
+"q60_size","TRUE",TRUE
+"q60_low_rho_gain","TRUE",TRUE
+"q60_median_headroom","1.03832116788321",TRUE
+"q60_high_rho_noninferiority","TRUE",TRUE
+"primary_verdict","PASS",TRUE

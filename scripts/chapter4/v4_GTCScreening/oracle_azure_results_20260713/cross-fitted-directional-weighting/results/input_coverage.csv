@@ -1,0 +1,13 @@
+"cell_id","family_id","rho","N","hypothesis","datasets","expected","pass"
+1,1,0.3,500,"H0_tau_calibration",3000,3000,TRUE
+1,1,0.3,500,"H0_tau_validation",1000,1000,TRUE
+1,1,0.3,500,"H1",1000,1000,TRUE
+2,1,0.3,1000,"H0_tau_calibration",3000,3000,TRUE
+2,1,0.3,1000,"H0_tau_validation",1000,1000,TRUE
+2,1,0.3,1000,"H1",1000,1000,TRUE
+3,2,0.7,500,"H0_tau_calibration",3000,3000,TRUE
+3,2,0.7,500,"H0_tau_validation",1000,1000,TRUE
+3,2,0.7,500,"H1",1000,1000,TRUE
+4,2,0.7,1000,"H0_tau_calibration",3000,3000,TRUE
+4,2,0.7,1000,"H0_tau_validation",1000,1000,TRUE
+4,2,0.7,1000,"H1",1000,1000,TRUE

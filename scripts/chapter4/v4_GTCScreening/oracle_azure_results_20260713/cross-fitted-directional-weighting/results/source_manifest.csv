@@ -1,0 +1,6 @@
+"input","path","bytes","modified_utc","md5"
+"manifest","scripts/chapter4/v4_GTCScreening/oracle_azure_results_20260713/o1/manifest.rds",406,"2026-07-12 22:56:59 UTC","93ad1c30f9209a37cd73c0b7e40a4bf1"
+"family_01","scripts/chapter4/v4_GTCScreening/oracle_azure_results_20260713/o1/families/family_01.rds",3205,"2026-07-12 23:10:51 UTC","5eb0640f9e1b08f0f7e926b781d25cec"
+"family_02","scripts/chapter4/v4_GTCScreening/oracle_azure_results_20260713/o1/families/family_02.rds",3226,"2026-07-13 00:24:54 UTC","0f943c6bb64652d23181ff5609cd103c"
+"raw","scripts/chapter4/v4_GTCScreening/oracle_azure_results_20260713/final/oracle_raw_scores.csv",40967148,"2026-07-13 16:20:14 UTC","4511ed603db215152e40febcd5213930"
+"q60_operating","scripts/chapter4/v4_GTCScreening/oracle_azure_results_20260713/o3-decomposition/o3_q60_component_operating_characteristics.csv",15612,"2026-07-18 15:40:04 UTC","35f5c5f8cf7b28fe2f7a5d07174fb0f7"

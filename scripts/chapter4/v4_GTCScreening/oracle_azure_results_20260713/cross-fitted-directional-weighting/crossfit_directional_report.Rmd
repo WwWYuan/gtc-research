@@ -1,0 +1,401 @@
+---
+title: "Cross-fitted directional weighting：设计、验证与结论"
+subtitle: "Oracle grouped-t screening，strict-QC (2,8)"
+date: "2026-07-18"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    number_sections: true
+    self_contained: true
+    code_folding: hide
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = FALSE, warning = FALSE, message = FALSE,
+  fig.align = "center", out.width = "100%"
+)
+suppressPackageStartupMessages({
+  library(dplyr)
+  library(tidyr)
+  library(knitr)
+})
+
+experiment_dir <- normalizePath(".", mustWork = TRUE)
+if (!file.exists(file.path(experiment_dir, "SPEC.md"))) {
+  stop("Render with the experiment directory as knit_root_dir.", call. = FALSE)
+}
+result_dir <- file.path(experiment_dir, "results")
+figure_dir <- file.path(experiment_dir, "figures")
+prior_dir <- normalizePath(file.path(experiment_dir, "..", "o3-decomposition"), mustWork = TRUE)
+
+read_required <- function(path, columns) {
+  if (!file.exists(path)) stop("Missing report input: ", path, call. = FALSE)
+  x <- read.csv(path, stringsAsFactors = FALSE, check.names = FALSE)
+  missing <- setdiff(columns, names(x))
+  if (length(missing)) {
+    stop(basename(path), " missing columns: ", paste(missing, collapse = ", "), call. = FALSE)
+  }
+  x
+}
+
+validation <- read_required(
+  file.path(result_dir, "validation_summary.csv"),
+  c("check", "value", "expected", "pass")
+)
+gate_summary <- read_required(
+  file.path(result_dir, "gate_summary.csv"),
+  c("gate", "value", "pass")
+)
+operating <- read_required(
+  file.path(result_dir, "operating_characteristics.csv"),
+  c("rho", "donor_rho", "N", "q", "statistic", "estimate", "ci_low", "ci_high",
+    "endpoint", "auc_h0val_h1", "standardized_separation", "correlation_with_oracle_h1")
+)
+paired <- read_required(
+  file.path(result_dir, "paired_gain.csv"),
+  c("rho", "donor_rho", "N", "q", "candidate", "candidate_power", "baseline_power",
+    "oracle_directional_power", "paired_gain", "paired_ci_low", "paired_ci_high",
+    "oracle_headroom_recovery")
+)
+geometry <- read_required(
+  file.path(result_dir, "template_geometry.csv"),
+  c("rho", "donor_rho", "N", "q", "pair_type", "cosine_all", "cosine_between",
+    "sign_agreement_all", "sign_agreement_between", "cosine_sigma0")
+)
+prior_attr <- read_required(
+  file.path(prior_dir, "o3_q60_information_loss_attribution.csv"),
+  c("evidence_tier", "nu1", "nu2", "rho", "N", "between_selection_loss",
+    "pair_specific_LR_to_z2_loss", "within_pair_dilution")
+)
+
+if (!all(validation$pass)) stop("Cross-fit machine validation failed.", call. = FALSE)
+if (!all(gate_summary$pass)) stop("Frozen cross-fit verdict did not pass.", call. = FALSE)
+
+fmt_ci <- function(est, low, high, digits = 3) {
+  sprintf(paste0("%.", digits, "f [%.", digits, "f, %.", digits, "f]"), est, low, high)
+}
+
+primary_pair <- paired %>% filter(q == .60, candidate == "CF_LINEAR")
+primary_size <- operating %>%
+  filter(q == .60, statistic == "CF_LINEAR", endpoint == "validation_size") %>%
+  select(rho, N, size = estimate, size_low = ci_low, size_high = ci_high)
+primary_summary <- primary_pair %>%
+  left_join(primary_size, by = c("rho", "N")) %>%
+  transmute(
+    `Target <- donor` = sprintf("rho=%.1f <- %.1f", rho, donor_rho),
+    N,
+    `Validation size (95% CI)` = fmt_ci(size, size_low, size_high),
+    `CF_LINEAR power` = candidate_power,
+    `C02 power` = baseline_power,
+    `Directional oracle` = oracle_directional_power,
+    `Paired gain (95% CI)` = fmt_ci(paired_gain, paired_ci_low, paired_ci_high),
+    `Headroom recovery` = oracle_headroom_recovery
+  )
+
+geometry_summary <- geometry %>%
+  distinct(rho, donor_rho, N, q, cosine_all, cosine_between,
+           sign_agreement_all, sign_agreement_between, cosine_sigma0) %>%
+  arrange(q, rho, N) %>%
+  transmute(
+    q, `Target <- donor` = sprintf("rho=%.1f <- %.1f", rho, donor_rho), N,
+    `All-pair cosine` = cosine_all,
+    `Between cosine` = cosine_between,
+    `Between sign agreement` = sign_agreement_between,
+    `Sigma0 cosine` = cosine_sigma0
+  )
+
+q80_summary <- paired %>%
+  filter(q == .80, candidate == "CF_LINEAR") %>%
+  left_join(
+    operating %>%
+      filter(q == .80, endpoint == "power", statistic == "O3_full_control") %>%
+      select(rho, N, full_o3_power = estimate),
+    by = c("rho", "N")
+  ) %>%
+  transmute(
+    `Target <- donor` = sprintf("rho=%.1f <- %.1f", rho, donor_rho), N,
+    `CF directional` = candidate_power,
+    C02 = baseline_power,
+    `Directional oracle` = oracle_directional_power,
+    `Full O3 control` = full_o3_power,
+    `Paired gain` = paired_gain,
+    `Headroom recovery` = oracle_headroom_recovery
+  )
+```
+
+# Executive result
+
+预注册的 q=.60 `CF_LINEAR` gate 得到 **PASS**。在 strict-QC `(2,8)` 的四个
+target cells 中，使用另一个 $ho$ family 的 directional template，在完全不使用
+target H1 count probabilities 的情况下，将 power 从 C02 的
+0.101--0.856 提高到 0.323--0.986。四个 paired gains 为
+0.130--0.321，10,000-draw paired-bootstrap 区间全部严格位于零以上；四个独立
+validation sizes 为 0.046--0.054，exact intervals 均覆盖 0.05。
+
+这个结果支持一个比“增加 $N$”更具体的方法结论：在当前固定结构设计中，之前
+O3 到 C02 的主要损失确实来自把 coherent、pair-specific directional evidence
+压缩成无方向的通用 $z^2$ aggregate。方向和相对 pair weighting 可以跨
+$\rho$ transfer；精确的 target-alternative magnitude 并不是获得这些 power gains
+的必要条件。
+
+但这还不是一个未知结构恢复方法。donor 与 target 共享变量顺序、真实
+`S0=(1,1,1,2,2,2)` 和低-$\nu$ 到高-$\nu$ 的方向。报告中的 “cross-fitted”
+准确含义是 **target-H1-excluded leave-one-rho-out template transfer**，不是对一个
+实际观测样本做普通的 k-fold cross-fitting。
+
+# 为什么要做这个实验
+
+前一轮 O3(q=.60) 分解已经排除了两个看似自然、但并非主因的解释：occupancy
+本身几乎没有 power，而从 all pairs 切到 true between pairs 最多只改变 0.017。
+相反，把 pair-specific directional pseudo-LR 替换为通用 $z^2$ aggregate，在
+strict cells 中损失 0.045--0.255 power；随后加入 within pairs 又损失
+0.034--0.128。
+
+```{r prior-attribution-table}
+prior_attr %>%
+  filter(evidence_tier == "primary_strict_QC") %>%
+  transmute(
+    rho, N,
+    `All -> between change` = between_selection_loss,
+    `Pair LR -> z2 loss` = pair_specific_LR_to_z2_loss,
+    `Within-pair dilution` = within_pair_dilution
+  ) %>%
+  kable(digits = 3, caption = "触发本实验的 q=.60 strict-QC power-loss attribution。")
+```
+
+因此本实验不再搜索 top-K、row-sum 或其他通用 scalarisation，而是直接问：
+
+> 如果 directional pattern 真的是可迁移的，那么只从外部 family 学习方向和
+> relative pair weights，能否回收 target directional oracle 相对 C02 的 headroom？
+
+# 冻结设计
+
+## 数据与 cross-fit 边界
+
+Primary evidence 只使用 `(2,8)` strict-QC families：target `rho=.3` 的 donor 是
+`rho=.7`，反向亦然。每个 `(rho,N)` cell 保留原设计的 3,000 个
+`H0_tau_calibration`、1,000 个 `H0_tau_validation` 和 1,000 个 H1 datasets。
+q=.60 是唯一决定 verdict 的 primary region；q=.80 在读取结果前已声明为
+secondary region diagnostic。
+
+runner 按原 seed 确定性重建 $U$，提取两个 q 的 15 对 $(A_{ij},B_{ij})$ 后立即
+丢弃 $U$。没有 density evaluation、O1/O2 refit 或新的 DGP grid。candidate
+函数的输入只有 target `p0` 与 donor `p0/p1`；target `p1` 只进入 oracle control。
+
+## Primary statistic
+
+给定 $M_{ij}=A_{ij}+B_{ij}$，target null conditional probability 为
+$r^{(t)}_{0,ij}$。donor natural-parameter direction 定义为
+
+$$
+\theta^{(d)}_{ij}
+=\operatorname{logit}(r^{(d)}_{1,ij})
+-\operatorname{logit}(r^{(d)}_{0,ij}).
+$$
+
+primary score 是
+
+$$
+T_{\mathrm{CF,linear}}
+=\sum_{i<j}\theta^{(d)}_{ij}
+\{A_{ij}-M_{ij}r^{(t)}_{0,ij}\}.
+$$
+
+它是 donor direction 上的 target-null-centered score。所有 15 pairs 都保留；
+没有使用 true-between mask。每个 target cell/statistic 都由自己的 3,000 个 H0
+calibration scores 得到 type-8 empirical 95th percentile，并用独立的 H0
+validation 检查 size。
+
+secondary `CF_LR` 把 donor natural shift 直接加到 target-null logit 上。它检验
+donor effect magnitude 是否也需要精确迁移，但不具有替换 primary candidate 的
+资格。
+
+## 理论目标
+
+在 local conditional-binomial alternative 下，target efficient direction 与
+$\theta^{(t)}$ 成比例。如果 $\Sigma_0$ 是 15 个 centered pair-count residuals 的
+target-null covariance，那么 donor score 的局部 alignment diagnostic 是
+
+$$
+\cos_{\Sigma_0}(\theta^{(d)},\theta^{(t)})
+=\frac{(\theta^{(d)})^\top\Sigma_0\theta^{(t)}}
+{\sqrt{(\theta^{(d)})^\top\Sigma_0\theta^{(d)}}
+ \sqrt{(\theta^{(t)})^\top\Sigma_0\theta^{(t)}}}.
+$$
+
+pair counts 共享 observations，故这不是 closed-form null theory；它只预测
+directional transfer 是否可能，实际 level 仍由独立 empirical calibration 决定。
+
+# Template geometry
+
+```{r geometry-table}
+kable(
+  geometry_summary,
+  digits = 3,
+  caption = "Donor/target directional alignment。template 本身不随 N 改变；Sigma0 cosine 使用各 target-N calibration covariance。"
+)
+```
+
+q=.60 的 between-pair cosine 是 0.983，q=.80 是 0.969；两个 q 的九个
+between pairs 都保持 9/9 sign agreement。包含 near-zero within directions 后，
+all-pair sign agreement 降至 0.80，但其 magnitudes 很小；更重要的 empirical
+$\Sigma_0$-weighted cosine 仍分别达到 0.977--0.981 和 0.960--0.963。这正是
+CF_LINEAR 能够保留 local noncentrality 的理论原因。
+
+```{r geometry-figure, fig.cap="Target 与 external-rho donor 的 natural-parameter directions。橙色 between pairs 形成稳定的同向 signal；蓝色 within directions 接近零并有少量 sign changes。"}
+knitr::include_graphics(file.path(figure_dir, "fig_template_geometry.png"))
+```
+
+# Primary q=.60 results
+
+```{r primary-table}
+kable(
+  primary_summary,
+  digits = 3,
+  caption = "Primary CF_LINEAR result。每个 statistic 独立校准；power gains 使用相同 H1 seeds 的 paired bootstrap interval。"
+)
+```
+
+四个 primary gates 均通过：
+
+1. size point estimates 为 0.046--0.054，exact 95% intervals 全部覆盖 0.05；
+2. low-rho gains 为 0.222 和 0.295，均超过 +0.10 materiality gate；
+3. 四个 cells 的 median headroom recovery 为
+   `r sprintf("%.3f", median(primary_pair$oracle_headroom_recovery))`；
+4. high-rho 没有 noninferiority loss，反而分别增加 0.321 和 0.130 power。
+
+```{r size-power-figure, fig.cap="独立校准后的 validation size 与 H1 power。q=.60 是 primary；q=.80 是冻结的 secondary diagnostic。"}
+knitr::include_graphics(file.path(figure_dir, "fig_size_power.png"))
+```
+
+```{r gain-figure, fig.cap="CF_LINEAR 相对 C02 的 paired power gain 与 oracle-headroom recovery。虚线是预注册的 +0.10 gain 和 0.50 recovery gates。"}
+knitr::include_graphics(file.path(figure_dir, "fig_paired_gain_headroom.png"))
+```
+
+## 为什么 headroom recovery 可以略高于 1
+
+low-rho CF_LINEAR power 比 target directional oracle 高 0.021--0.025，使两个
+headroom ratios 略高于 1。这不应写成“超过真正 oracle”。这里的 target
+directional comparator 是有限 $L_{KL}=50{,}000$ probability estimates 构造的
+pairwise pseudo-LR；15 个 pair terms 相互依赖，它不是精确 joint likelihood。
+external high-rho donor 的 directional pattern 更强、relative Monte Carlo noise
+更小，因此可能起到 shrinkage/template regularisation 的作用。安全结论是
+**CF_LINEAR 与 target directional ceiling 实质相当**，而不是它在理论上优于
+Neyman--Pearson oracle。
+
+## Linear 与 transferred-LR 几乎相同
+
+```{r ablation-table}
+operating %>%
+  filter(q == .60, endpoint == "power", statistic %in% c("CF_LINEAR", "CF_LR")) %>%
+  select(rho, N, statistic, estimate) %>%
+  pivot_wider(names_from = statistic, values_from = estimate) %>%
+  mutate(`CF_LINEAR - CF_LR` = CF_LINEAR - CF_LR) %>%
+  arrange(rho, N) %>%
+  kable(digits = 3, caption = "Frozen magnitude-transfer ablation。")
+```
+
+两者差异不超过 0.005。这说明主要收益来自 coherent signs 与 relative pair
+weights，而不是精确复制 donor alternative magnitude；这也降低了下一阶段方法
+对特定 donor effect size 的依赖。
+
+## Hard low-rho cell
+
+```{r hard-cell-figure, fig.cap="最困难的 rho=.3 cells：CF_LINEAR 将 H1 score distribution 与 H0 明显分开，并接近 target directional comparator。横轴仅为可视化而按各 statistic 的 H0 mean/SD 标准化。"}
+knitr::include_graphics(file.path(figure_dir, "fig_hard_cell_separation.png"))
+```
+
+在 `rho=.3`，CF_LINEAR 的 AUC 从 C02 的 0.591/0.685 提高到
+0.780/0.873；standardized separation 从 0.378/0.859 提高到
+1.097/1.671。对应 power gains 因而不是单次 empirical threshold 的偶然产物，
+而是整个 H0/H1 score ordering 的改善。
+
+# Secondary q=.80 result
+
+```{r q80-table}
+kable(
+  q80_summary,
+  digits = 3,
+  caption = "预声明 q=.80 secondary directional transfer。Full O3 control 同时包含 occupancy 与 directional components。"
+)
+```
+
+q=.80 CF_LINEAR 仍在四个 cells 中显著优于对应 q=.80 C02，paired gains 为
+0.130--0.354，说明 transfer 结论并不只依赖 q=.60。low-rho directional power
+由 q=.60 的 0.323/0.525 增至 q=.80 的 0.385/0.597。
+
+不过 q=.80 full O3 在 low rho 达到 0.511/0.788，明显高于 directional-only
+cross-fit。这意味着 q=.80 仍有一部分 occupancy/region information 没有被当前
+directional template 回收。它是后续 cross-fitted occupancy 或 multi-band region
+设计的明确 headroom，但不改变本实验的 q=.60 primary verdict。
+
+# Reproducibility and machine validation
+
+runner 先后通过三个 bounded smokes：24-dataset reconstruction/algebra audit、
+240-dataset bidirectional calibration plumbing，以及带 checkpoint restart 和固定
+bootstrap seed 的 two-q schema test。完整 pilot 随后生成 200 个 atomic
+100-dataset checkpoints，覆盖 20,000/20,000 datasets；四核 wall time 33.1 秒，
+worker-unit time 合计 128.4 秒。restart 验证并跳过 200/200 checkpoints。
+
+```{r validation-table}
+kable(validation, caption = "完整 pilot 的 15 项 machine validation。")
+```
+
+最大 reconstruction discrepancies 为：q=.60 O3
+$5.68\times10^{-14}$、q=.80 O3 $6.39\times10^{-14}$、C02
+$5.12\times10^{-13}$。calibration/validation/H1 seed overlap、candidate target-H1
+leakage 和 non-finite scores 均为零。
+
+finalize 第一次仅因 metadata `split()` 使用了错误长度的 grouping vector 而停止；
+修复只作用于去重后的 metadata grouping。pilot checkpoints、score definitions、
+thresholds 和预注册 gates 均未改变，也没有重算 dataset scores。
+
+# Claim--evidence handoff
+
+```{r claim-evidence}
+claim_evidence <- data.frame(
+  Claim = c(
+    "在固定 (2,8), S0 和方向下，external-rho directional template 可以在不使用 target H1 probabilities 的情况下回收 C02 丢失的 directional detection power。",
+    "主要收益来自 transferable signs 与 relative pair weighting，而非精确 donor effect magnitude。",
+    "q=.80 directional transfer 有效，但没有回收 q=.80 full O3 的全部 low-rho information。",
+    "当前结果不能证明未知 partition、变量置换或其他 nu contrasts 下的 structure recovery。"
+  ),
+  Evidence = c(
+    "q=.60 CF_LINEAR power=.323/.525/.850/.986；paired gains=.222/.295/.321/.130；size=.046-.054；median headroom recovery=1.038。",
+    "CF_LINEAR 与 CF_LR power 在四个 cells 的绝对差不超过 .005；Sigma0 cosine=.977-.981。",
+    "q=.80 CF directional=.385/.597 at low rho，而 full O3=.511/.788。",
+    "donor 和 target 共享 S0、变量角色与 low-nu -> high-nu orientation；没有 partition scan 或 ARI/exact-recovery metric。"
+  ),
+  Status = c("Supported within primary scope", "Supported within primary scope", "Boundary / future work", "Not supported"),
+  Source = c(
+    "results/operating_characteristics.csv; results/paired_gain.csv",
+    "results/operating_characteristics.csv; results/template_geometry.csv",
+    "results/operating_characteristics.csv",
+    "SPEC.md; scripts/run_crossfit_directional.R"
+  ),
+  stringsAsFactors = FALSE
+)
+kable(claim_evidence, caption = "可直接用于论文写作的 claim--evidence 边界。")
+```
+
+# Interpretation and next decision
+
+本实验改变了下一步优先级。对于这个 strict `(2,8)` screening problem，不再需要
+先把 $N$ 从 1,000 暴力增加到 3,000 左右：在同一批数据上恢复 coherent
+directional weighting，已经把 q=.60 low-rho power 提高到 0.323/0.525，并在
+high rho 达到 0.850/0.986。
+
+下一项最小且有鉴别力的实验应当是 **partition/orientation scan**，而不是继续调
+template：对 d=6 的 10 个不重复 3+3 partitions 和两个方向计算同一个
+cross-fitted score，以 max statistic 做独立 H0 calibration，同时报告 detection
+power、exact partition recovery、ARI 和 conditional-on-rejection recovery。
+
+现有 checkpoints 已保存 scalar pair counts，因此该 smoke 不需要重建 $U$：约
+20,000 datasets × 20 oriented partitions × 15 pair terms，预计少于 1 serial CPU
+分钟、wall time 也少于 1 分钟；主要不确定性是 donor weight 在 candidate
+partition 下的 permutation mapping。最小 gate 是 max-scan validation size 合格、
+low-rho detection gain 仍至少 +0.10，并且 exact partition/ARI 明显高于 chance。
+只有这个 gate 通过，才能把本报告的 detection insight 转化为 Chapter 4 的结构
+恢复方法。

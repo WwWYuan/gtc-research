@@ -1,0 +1,7 @@
+"gate","value","pass"
+"rows",24,TRUE
+"target_h1_leakage",0,TRUE
+"o3_q60",4.08562073062058e-14,TRUE
+"o3_q80",3.90798504668055e-14,TRUE
+"c02_q60",5.15143483426073e-14,TRUE
+"cf_lr_algebra",3.38840067115598e-13,TRUE

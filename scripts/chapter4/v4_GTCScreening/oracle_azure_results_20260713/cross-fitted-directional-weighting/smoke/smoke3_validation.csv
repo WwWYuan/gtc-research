@@ -1,0 +1,7 @@
+"check","pass"
+"rows",TRUE
+"resume_mtime",TRUE
+"bootstrap_deterministic",TRUE
+"schema",TRUE
+"finite",TRUE
+"no_leakage",TRUE
