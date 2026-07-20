@@ -189,10 +189,11 @@ explicitly deferred by user decision. New in Exp 3: pinned per-dataset seed sche
 
 `exp4_handoff.md` (the four-watchpoint-reviewed Exp 4 frontier+decision-relevance design, written
 2026-07-12, recorded in the `exp4-handoff-brief` memory) was **deleted** in commit `b138fac`
-("add oracle ceiling experiment workflow") and never folded into this file.
-`experiment4_frontier_contract.md` still lists it as a dependency ("Depends on:
-`oracle_ceiling_contract.md`, the frozen Exp. 1-5 result, and `exp4_handoff.md`") — that dependency
-is now dangling; content only survives at `git show f3da5a4:scripts/chapter4/v4_GTCScreening/exp4_handoff.md`.
+("add oracle ceiling experiment workflow") and never folded into this file. Its content survives
+only at `git show f3da5a4:scripts/chapter4/v4_GTCScreening/exp4_handoff.md`.
+`experiment4_frontier_contract.md`'s dependency line pointed at it; removed 2026-07-20 (user
+decision: not needed) — the contract now depends only on `oracle_ceiling_contract.md` and the
+frozen Exp. 1-5 result.
 Neither the pre-registered Exp 4 (frontier + decision relevance) nor the pre-registered Exp 6
 (multi-q profile, GO/NO-GO theory gate needing ~2.5x information ratio) has been run under those
 names. What *was* run instead (below) is the oracle-ceiling kill-criterion check those experiments

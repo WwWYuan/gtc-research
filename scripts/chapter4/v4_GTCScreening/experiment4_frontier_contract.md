@@ -1,7 +1,7 @@
 # Experiment 4 contract — d=6 detectability frontier, consequence, and shared diagnostics
 
 **Priority:** 2.  Run only after the oracle-ceiling sentinel panel is reviewed.  
-**Depends on:** `oracle_ceiling_contract.md`, the frozen Exp. 1--5 result, and `exp4_handoff.md`.
+**Depends on:** `oracle_ceiling_contract.md` and the frozen Exp. 1--5 result.
 
 ## 1. Objective and claim
 
