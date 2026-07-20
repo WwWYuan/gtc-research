@@ -1,0 +1,9 @@
+"evidence_tier","qc_status","nu1","nu2","rho","N","O2_tau","O3_dir_all","O3_dir_between","O3_full_all","O3_full_between","O3_occ_all","O3_occ_between","T_between_C02","T_chi2_C02","O2_to_O3_full_loss","directional_increment_over_occupancy","occupancy_removal_loss","between_selection_loss","pair_specific_LR_to_z2_loss","within_pair_dilution"
+"primary_strict_QC","completed_qc_01",2,8,0.3,500,1,0.298,0.312,0.274,0.296,0.058,0.062,0.135,0.101,0.726,0.216,-0.024,-0.014,0.177,0.034
+"primary_strict_QC","completed_qc_01",2,8,0.3,1000,1,0.504,0.521,0.467,0.501,0.058,0.064,0.266,0.23,0.533,0.409,-0.037,-0.017,0.255,0.036
+"primary_strict_QC","completed_qc_01",2,8,0.7,500,1,0.857,0.852,0.813,0.844,0.078,0.078,0.657,0.529,0.187,0.735,-0.044,0.005,0.195,0.128
+"primary_strict_QC","completed_qc_01",2,8,0.7,1000,1,0.986,0.988,0.976,0.981,0.071,0.079,0.943,0.856,0.024,0.905,-0.01,-0.002,0.045,0.087
+"sensitivity_relaxed_QC","sensitivity_qc_02",5,8,0.7,500,0.826,0.154,0.151,0.143,0.14,0.042,0.053,0.093,0.071,0.683,0.101,-0.011,0.003,0.058,0.022
+"sensitivity_relaxed_QC","sensitivity_qc_02",5,8,0.7,1000,0.973,0.221,0.23,0.214,0.212,0.045,0.045,0.13,0.107,0.759,0.169,-0.00700000000000001,-0.00900000000000001,0.1,0.023
+"sensitivity_relaxed_QC","sensitivity_qc_02",8,15,0.3,500,0.43,0.052,0.054,0.05,0.059,0.046,0.043,0.04,0.038,0.38,0.004,-0.00199999999999999,-0.002,0.014,0.002
+"sensitivity_relaxed_QC","sensitivity_qc_02",8,15,0.3,1000,0.707,0.048,0.049,0.051,0.027,0.043,0.036,0.054,0.054,0.656,0.008,0.003,-0.001,-0.005,0

@@ -1,0 +1,4 @@
+"cycle","status","evidence"
+"1_population_algebra_schema","PASS","60 family-pair rows; max KL error 1.89e-16"
+"2_seed_reconstruction","PASS","24 unique datasets; max score difference 4.09e-14"
+"3_benchmark_atomic_resume","PASS","checkpoint validated; estimated serial 1196.0 sec"
