@@ -74,6 +74,24 @@ main{padding:14px 18px 40px}
 .tbtn{padding:5px 12px;font-size:13px;border-radius:8px;min-width:46px}
 .tbtn:hover{background:var(--accent-bg);color:var(--accent);border-color:transparent}
 .tbtn.running{background:var(--accent-bg);color:var(--accent);border-color:transparent;font-weight:600;font-variant-numeric:tabular-nums}
+/* ============ 本周焦点条 ============ */
+#focusStrip{margin:0 0 12px}
+.fs{background:var(--panel);border:1px solid var(--accent);border-radius:12px;padding:10px 14px}
+.fsrow{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.fstag{font-size:12px;color:var(--accent);font-weight:600;white-space:nowrap}
+.fsgoal{font-size:15px;font-weight:600;cursor:text;flex:1;min-width:200px}
+.fsgoal.empty{color:var(--muted);font-weight:400}
+.fsgoal input{font:inherit;width:100%}
+.fsbars{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:8px}
+.fsbar .lb{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:3px}
+.fsbar .lb b{font-variant-numeric:tabular-nums;cursor:pointer}
+.fsbar .tr{height:8px;background:var(--border);border-radius:4px;overflow:hidden}
+.fsbar .tr i{display:block;height:100%;border-radius:4px}
+.fsrules{display:flex;gap:8px;flex-wrap:wrap;margin-top:9px}
+.fsrule{font-size:12px;padding:2px 10px;border-radius:6px;background:var(--danger-bg);color:var(--danger);cursor:pointer}
+.fsalert{font-size:12px;padding:2px 10px;border-radius:6px;background:var(--danger);color:#fff;font-weight:600}
+.ckrow.gate input[type=text]{color:var(--warn);font-weight:600}
+.gaten{margin-right:8px;color:var(--warn);font-weight:600}
 /* ============ 进度视图 ============ */
 .metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:18px}
 .metric{background:var(--panel);border-radius:10px;padding:12px 14px}
@@ -148,6 +166,7 @@ footer a{color:var(--muted)}
 </header>
 
 <main>
+  <div id="focusStrip"></div>
   <section id="viewBoard"><div class="cols" id="boardCols"></div></section>
   <section id="viewProgress" hidden></section>
 </main>
@@ -402,9 +421,23 @@ const LS_KEY = 'thesisBoard.v1';
 const STATUSES = [['backlog','待办'], ['thisweek','本周'], ['doing','进行中'], ['blocked','阻塞'], ['done','完成']];
 const CATS = ['bug', '结构', '证据', '实验', '写作', '校准'];
 const WIP_LIMIT = 2;
-let state = load();
+let state = migrate(load());
 let fileHandle = null;   /* File System Access API 的文件句柄（仅当次会话） */
 let drawerId = null;
+
+/* 一次性迁移：焦点条设置 + 嵌套实验风险条目（对旧 localStorage 数据自动生效，无需重新导入） */
+function migrate(s) {
+  s.settings.focus = s.settings.focus || {};
+  const f = s.settings.focus;
+  f.goals = f.goals || {};
+  if (f.mainMin == null) f.mainMin = 14;
+  if (f.expMax == null) f.expMax = 8;
+  f.rules = f.rules || ['① gate 结论当天镜像 task.md', '② 新实验先建卡；嵌套小实验 = 父卡 ⚑ 子项', '③ 写作型任务必开计时器'];
+  if (Array.isArray(s.risks) && !s.risks.some(r => /嵌套/.test(r.desc || '')))
+    s.risks.push({ trigger: '想开嵌套小实验时', desc: '不单独建卡：写成父 A 卡 checklist 的 gate 子项（格式『⚑条件 → 动作』，卡面显示 ⚑ 计数）。仅当 ①能独立改变论文 claim ②人时>4h ③有独立 kill 日期 之一成立才升级为新卡。结论仍当天镜像 task.md（用父 gate 的子弹点，先例：Exp1 Stage 1A/1B、Exp3 G3-A/B/C）' });
+  return s;
+}
+const isGate = c => /^\s*(?:⚑|G[:：])/.test(c.text || '');
 
 function load() {
   try {
@@ -454,6 +487,63 @@ function velocity() {   /* 实测速率 = 已完成任务 实际/预估中值（
 }
 
 /* ================================================================
+   二点五、渲染：本周焦点条（两个视图共用）
+   ================================================================ */
+function renderFocus() {
+  const S = state.settings, f = S.focus;
+  const w = Math.min(Math.max(weekOfDate(todayStr()), 1), S.weeks);
+  const MAIN = ['写作', '结构', 'bug', '校准'], EXP = ['实验', '证据'];
+  let mainH = 0, expH = 0;
+  for (const t of state.tasks) for (const l of t.timeLog || []) {
+    if (weekOfDate(l.date) !== w) continue;
+    const h = (+l.minutes || 0) / 60;
+    if (MAIN.includes(t.category)) mainH += h;
+    else if (EXP.includes(t.category)) expH += h;
+  }
+  const goal = f.goals[w] || '';
+  const mainCol = mainH >= f.mainMin ? 'var(--success)' : 'var(--accent)';
+  const expCol = expH > f.expMax ? 'var(--danger)' : expH >= f.expMax * 0.8 ? 'var(--warn)' : 'var(--success)';
+  $('#focusStrip').innerHTML = `<div class="fs">
+    <div class="fsrow"><span class="fstag">W${w} 小目标</span>
+      <span class="fsgoal${goal ? '' : ' empty'}" id="fsGoal" title="点击编辑，按周保存">${esc(goal || '（点击设置本周小目标）')}</span></div>
+    <div class="fsbars">
+      <div class="fsbar"><div class="lb"><span>主线（写作·结构·bug·校准）</span>
+        <b id="fsMainCap" title="点击修改下限">${fmtH(mainH)} / ≥${f.mainMin}h</b></div>
+        <div class="tr"><i style="width:${Math.min(100, mainH / f.mainMin * 100)}%;background:${mainCol}"></i></div></div>
+      <div class="fsbar"><div class="lb"><span>实验 + 证据（上限）</span>
+        <b id="fsExpCap" title="点击修改上限" style="color:${expCol}">${fmtH(expH)} / ≤${f.expMax}h</b></div>
+        <div class="tr"><i style="width:${Math.min(100, expH / f.expMax * 100)}%;background:${expCol}"></i></div></div>
+    </div>
+    <div class="fsrules">${f.rules.map((r, i) => `<span class="fsrule" data-rule="${i}" title="点击编辑">${esc(r)}</span>`).join('')}
+      ${expH > f.expMax ? '<span class="fsalert">实验超上限 → 本周剩余时间回写作主线</span>' : ''}</div>
+  </div>`;
+  $('#fsGoal').addEventListener('click', () => {
+    const el = $('#fsGoal');
+    el.innerHTML = `<input value="${esc(goal)}" placeholder="本周最重要的一件事">`;
+    const inp = el.querySelector('input');
+    inp.focus();
+    const commit = () => { f.goals[w] = inp.value.trim(); save(); renderFocus(); };
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') renderFocus(); });
+    inp.addEventListener('blur', commit);
+  });
+  $('#fsMainCap').addEventListener('click', e => {
+    e.stopPropagation();
+    const v = prompt('主线周下限（小时）', f.mainMin);
+    if (v !== null && +v > 0) { f.mainMin = +v; save(); renderFocus(); }
+  });
+  $('#fsExpCap').addEventListener('click', e => {
+    e.stopPropagation();
+    const v = prompt('实验+证据 周上限（小时）——例外周（如 A3 决策周）可临时调高，记得调回', f.expMax);
+    if (v !== null && +v > 0) { f.expMax = +v; save(); renderFocus(); }
+  });
+  document.querySelectorAll('.fsrule').forEach(el => el.addEventListener('click', () => {
+    const i = +el.dataset.rule;
+    const v = prompt('编辑铁律（清空则保留原文）', f.rules[i]);
+    if (v !== null && v.trim()) { f.rules[i] = v.trim(); save(); renderFocus(); }
+  }));
+}
+
+/* ================================================================
    三、渲染：看板视图
    ================================================================ */
 function renderBoard() {
@@ -493,7 +583,7 @@ function cardEl(t) {
     <p class="tt">${esc(t.title)}</p>
     <div class="cfoot"><span>${esc(t.week || '')}</span><span>${fmtH(ah)} / ${est}</span></div>
     ${mid > 0 ? `<div class="pb"><i style="width:${Math.min(100, Math.round(ah / mid * 100))}%${ah > t.estHigh ? ';background:var(--danger)' : ''}"></i></div>` : ''}
-    <div class="cfoot2"><span>${ck.length ? `<span class="ckn">✓ ${ckd}/${ck.length}</span>` : ''}${
+    <div class="cfoot2"><span>${(() => { const g = ck.filter(isGate); return g.length ? `<span class="gaten" title="gate 子项">⚑ ${g.filter(c => c.done).length}/${g.length}</span>` : ''; })()}${ck.length ? `<span class="ckn">✓ ${ckd}/${ck.length}</span>` : ''}${
       (t.deps && t.deps.length) ? `<span class="deps">← ${esc(t.deps.join(','))}</span>` : ''}</span>
       <button class="tbtn${running ? ' running' : ''}" data-timer title="${running ? '停止计时并写入工时（暂停请用顶栏按钮）' : '开始计时'}">${
       running ? (paused ? '⏸ ' : '⏹ ') + '<span data-elapsed>00:00</span>' : '▶'}</button></div>`;
@@ -662,7 +752,7 @@ function buildDrawer() {
 
     <div class="fsec">子任务清单（${(t.checklist || []).filter(c => c.done).length}/${(t.checklist || []).length}）</div>
     <div id="ckList">${(t.checklist || []).map((c, i) => `
-      <div class="ckrow${c.done ? ' done' : ''}"><input type="checkbox" data-ck="${i}"${c.done ? ' checked' : ''}>
+      <div class="ckrow${c.done ? ' done' : ''}${isGate(c) ? ' gate' : ''}"><input type="checkbox" data-ck="${i}"${c.done ? ' checked' : ''}>
         <input type="text" data-cktext="${i}" value="${esc(c.text)}">
         <button class="xbtn" data-ckdel="${i}">✕</button></div>`).join('')}</div>
     <div class="ckrow"><input type="text" id="ckNew" placeholder="新子任务，回车添加" style="flex:1">
@@ -806,6 +896,7 @@ $('#tabProg').addEventListener('click', () => switchView('prog'));
 function switchView(v) {
   $('#viewBoard').hidden = v !== 'board';
   $('#viewProgress').hidden = v !== 'prog';
+  $('#focusStrip').hidden = v !== 'board';   /* 焦点条只在看板视图显示 */
   $('#tabBoard').classList.toggle('active', v === 'board');
   $('#tabProg').classList.toggle('active', v === 'prog');
 }
@@ -873,7 +964,7 @@ $('#btnReset').addEventListener('click', e => {
 /* ================================================================
    八、启动
    ================================================================ */
-function render() { renderBoard(); renderProgress(); renderTimerBox(); }
+function render() { renderFocus(); renderBoard(); renderProgress(); renderTimerBox(); }
 render();
 </script>
 </body>

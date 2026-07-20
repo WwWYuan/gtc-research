@@ -231,7 +231,7 @@
       "title": "Ch2 数学修正",
       "category": "bug",
       "week": "W1-W2",
-      "status": "backlog",
+      "status": "doing",
       "estLow": 10,
       "estHigh": 14,
       "deps": [],
@@ -358,7 +358,7 @@
       "title": "Ch3 数学/表述修正",
       "category": "bug",
       "week": "W2",
-      "status": "backlog",
+      "status": "thisweek",
       "estLow": 6,
       "estHigh": 8,
       "deps": [],
@@ -512,38 +512,11 @@
       "timeLog": []
     },
     {
-      "id": "T6",
-      "title": "d* 对称化空操作查证（对照 AR3 理论格点与实现）",
-      "category": "bug",
-      "week": "W2",
-      "status": "backlog",
-      "estLow": 3,
-      "estHigh": 5,
-      "deps": [],
-      "optional": false,
-      "notes": "难度：中。若 ζ̂_ji ≡ 1/ζ̂_ij 则对称化恒等 → panel(a) 的方向不对称只能是 MC 噪声或实现不一致。",
-      "checklist": [
-        {
-          "text": "检查代码：A/B 区域计数是否随 i↔j 严格互换",
-          "done": false
-        },
-        {
-          "text": "理论格点验证 |ln ζ_ji| vs |ln ζ_ij|",
-          "done": false
-        },
-        {
-          "text": "据结果改写 §4.5 相应论述",
-          "done": false
-        }
-      ],
-      "timeLog": []
-    },
-    {
       "id": "T7",
       "title": "结构手术A：§3.4 拆分（理论→Ch2 / 估计→Ch3 / 管线→Ch4）+ Ch1 路线图",
       "category": "结构",
       "week": "W2",
-      "status": "doing",
+      "status": "done",
       "estLow": 6,
       "estHigh": 8,
       "deps": [
@@ -1027,7 +1000,7 @@
       "title": "研究extreme asymmetry test ",
       "category": "证据",
       "week": "W1",
-      "status": "doing",
+      "status": "done",
       "estLow": 3,
       "estHigh": 5,
       "deps": [],
@@ -1040,11 +1013,11 @@
         },
         {
           "text": "AI阅读 整理 我阅读",
-          "done": false
+          "done": true
         },
         {
           "text": "第二次精读",
-          "done": false
+          "done": true
         },
         {
           "text": "整理写报告",
@@ -1060,7 +1033,22 @@
         {
           "date": "2026-07-10",
           "minutes": 19,
-          "note": "计时器"
+          "note": "找论文 写综述"
+        },
+        {
+          "date": "2026-07-14",
+          "minutes": 30,
+          "note": ""
+        },
+        {
+          "date": "2026-07-15",
+          "minutes": 180,
+          "note": "读论文"
+        },
+        {
+          "date": "2026-07-16",
+          "minutes": 180,
+          "note": "整合"
         }
       ]
     },
@@ -1069,59 +1057,219 @@
       "title": "天花板实验：oracle-LRT ceiling（统计量迭代的止损开关）",
       "category": "实验",
       "week": "W2",
-      "status": "thisweek",
+      "status": "done",
       "estLow": 6,
       "estHigh": 10,
       "deps": [],
       "optional": false,
       "notes": "先于一切统计量迭代（已同意）。ceiling = LR(真 gtc 参数 vs KL-最近的 ordinary-t)：null 参数必须预注册为拟合/KL 投影，随手取会虚高天花板。Gate：oracle power@N=500,ρ=0.7 ≥0.90 → 批准一轮 q-重开；<0.90 → 停止全部统计量迭代，N=1000 边界定稿（对论文是升级：『已接近可达上界』）。",
       "checklist": [
-        { "text": "写 contract：null 参数选取规则（KL 投影/拟合 t）预注册", "done": false },
-        { "text": "实现 LR 统计量（nvmix 密度，复用 exp3 pinned-seed 方案）", "done": false },
-        { "text": "size 自检：null 数据上拒绝率 ≈ α", "done": false },
-        { "text": "N∈{200,500,1000} × ρ∈{0.5,0.7} oracle power 曲线", "done": false },
-        { "text": "gate 判定 → task.md 镜像 + §7 N=500 条件项落定", "done": false }
+        {
+          "text": "写 contract：null 参数选取规则（KL 投影/拟合 t）预注册",
+          "done": true
+        },
+        {
+          "text": "实现 LR 统计量（nvmix 密度，复用 exp3 pinned-seed 方案）",
+          "done": true
+        },
+        {
+          "text": "size 自检：null 数据上拒绝率 ≈ α",
+          "done": true
+        },
+        {
+          "text": "N∈{200,500,1000} × ρ∈{0.5,0.7} oracle power 曲线",
+          "done": true
+        },
+        {
+          "text": "gate 判定 → task.md 镜像 + §7 N=500 条件项落定",
+          "done": true
+        },
+        {
+          "text": "设计新的实验",
+          "done": true
+        },
+        {
+          "text": "写报告",
+          "done": false
+        }
       ],
-      "timeLog": []
+      "timeLog": [
+        {
+          "date": "2026-07-12",
+          "minutes": 119,
+          "note": "写程序"
+        },
+        {
+          "date": "2026-07-12",
+          "minutes": 27,
+          "note": "部署Azure"
+        },
+        {
+          "date": "2026-07-13",
+          "minutes": 80,
+          "note": "修改跑蹦了的Azure"
+        },
+        {
+          "date": "2026-07-16",
+          "minutes": 69,
+          "note": "计时器"
+        },
+        {
+          "date": "2026-07-16",
+          "minutes": 105,
+          "note": "计时器"
+        },
+        {
+          "date": "2026-07-18",
+          "minutes": 265,
+          "note": "计时器"
+        },
+        {
+          "date": "2026-07-18",
+          "minutes": 0,
+          "note": ""
+        }
+      ]
     },
     {
       "id": "A4",
       "title": "统计限度学习包 + 文献精读（硬顶 12h，与 A2 合流）",
       "category": "证据",
       "week": "W2-W3",
-      "status": "thisweek",
+      "status": "blocked",
       "estLow": 8,
       "estHigh": 12,
       "deps": [],
       "optional": false,
       "notes": "产出 = 每主题一页笔记 + 恰好一个复现（不许多）。超 12h 即冻结，回写作主线。复现选 exchTest @ 自家 d=9 reference design——它同时就是 A5 的对手实现预演，一石二鸟。",
       "checklist": [
-        { "text": "NP 引理 + LR 最优性：Casella&Berger §8.3 或 Lehmann&Romano TSH §3.1–3.2（为什么 oracle-LRT 是任何统计量的天花板）", "done": false },
-        { "text": "Genest, Nešlehová & Quessy 2012：copula 交换性检验（exchTest 的理论、全域 vs 尾部信号的局限）", "done": false },
-        { "text": "Genest & Nešlehová 2014：径向对称检验（辨析：gtc 仍径向对称 → 此类检验对本 H1 结构性无效）", "done": false },
-        { "text": "Pitman 相对效率（比较两个检验的标准语言，A5 报告用）", "done": false },
-        { "text": "复现：exchTest @ d=9 reference design 的 size/power，校准副本 ≥999", "done": false }
+        {
+          "text": "NP 引理 + LR 最优性：Casella&Berger §8.3 或 Lehmann&Romano TSH §3.1–3.2（为什么 oracle-LRT 是任何统计量的天花板）",
+          "done": true
+        },
+        {
+          "text": "Genest, Nešlehová & Quessy 2012：copula 交换性检验（exchTest 的理论、全域 vs 尾部信号的局限）",
+          "done": true
+        },
+        {
+          "text": "Genest & Nešlehová 2014：径向对称检验（辨析：gtc 仍径向对称 → 此类检验对本 H1 结构性无效）",
+          "done": false
+        },
+        {
+          "text": "Pitman 相对效率（比较两个检验的标准语言，A5 报告用）",
+          "done": false
+        },
+        {
+          "text": "复现：exchTest @ d=9 reference design 的 size/power，校准副本 ≥999",
+          "done": false
+        }
       ],
-      "timeLog": []
+      "timeLog": [
+        {
+          "date": "2026-07-14",
+          "minutes": 45,
+          "note": "计时器"
+        },
+        {
+          "date": "2026-07-15",
+          "minutes": 300,
+          "note": "精度文献"
+        }
+      ]
     },
     {
       "id": "A5",
       "title": "联合基准网格：AR 检验 vs Ch3 全家（BIC / tail-residual / CvM），d=9 统一设计",
       "category": "实验",
       "week": "W3-W4",
-      "status": "backlog",
+      "status": "thisweek",
       "estLow": 12,
       "estHigh": 18,
-      "deps": ["A3"],
+      "deps": [
+        "A3"
+      ],
       "optional": false,
       "notes": "取代 G3 报告里 not-apples-to-apples 的对比；吸收 T24 的 Σ 场景。Contract 必须预注册网格：同时覆盖有利区（含低 ν 组、ρ≥0.5）与不利区（高 ν-only、小 ν-gap、低 ρ），两边都报告——目标是画出各方法优势区地图（互补叙事），不是保证自家赢：事后挑网格答辩必被抓。CvM 校准副本 ≥999（顺带修复 Ch3 报告 N=50 分辨率 artifact）。产出直接进 Ch5 §5.3/5.4。",
       "checklist": [
-        { "text": "contract 预注册：网格/指标/对手实现/判定标准", "done": false },
-        { "text": "对手迁移 d=9：BIC gap、tail-residual（校准 max_u 选择效应）、CvM（≥999 副本）", "done": false },
-        { "text": "size 面（共用 pinned-seed 方案）", "done": false },
-        { "text": "power 面：有利区 + 不利区", "done": false },
-        { "text": "优势区地图图表（Ch5 直接可用）", "done": false },
-        { "text": "gate → task.md 镜像 + THESIS_STATE 行更新", "done": false }
+        {
+          "text": "contract 预注册：网格/指标/对手实现/判定标准",
+          "done": false
+        },
+        {
+          "text": "对手迁移 d=9：BIC gap、tail-residual（校准 max_u 选择效应）、CvM（≥999 副本）",
+          "done": false
+        },
+        {
+          "text": "size 面（共用 pinned-seed 方案）",
+          "done": false
+        },
+        {
+          "text": "power 面：有利区 + 不利区",
+          "done": false
+        },
+        {
+          "text": "优势区地图图表（Ch5 直接可用）",
+          "done": false
+        },
+        {
+          "text": "gate → task.md 镜像 + THESIS_STATE 行更新",
+          "done": false
+        }
+      ],
+      "timeLog": []
+    },
+    {
+      "id": "C1",
+      "title": "邮件工作",
+      "category": "写作",
+      "week": "W2",
+      "status": "blocked",
+      "estLow": 1,
+      "estHigh": 2,
+      "deps": [],
+      "optional": false,
+      "notes": "",
+      "checklist": [
+        {
+          "text": "Email Jos Weber",
+          "done": true
+        },
+        {
+          "text": "Email to Fangfang -> ",
+          "done": false
+        }
+      ],
+      "timeLog": [
+        {
+          "date": "2026-07-14",
+          "minutes": 105,
+          "note": ""
+        },
+        {
+          "date": "2026-07-14",
+          "minutes": 18,
+          "note": "计时器"
+        }
+      ]
+    },
+    {
+      "id": "A6",
+      "title": "写论文literature review",
+      "category": "写作",
+      "week": "W2",
+      "status": "blocked",
+      "estLow": 3,
+      "estHigh": 4,
+      "deps": [
+        "A2"
+      ],
+      "optional": false,
+      "notes": "",
+      "checklist": [
+        {
+          "text": "开始la'te'x",
+          "done": false
+        }
       ],
       "timeLog": []
     }
@@ -1212,6 +1360,10 @@
     {
       "trigger": "A5 结果",
       "desc": "联合网格中 AR 检验无任何优势区 → 叙事从『优于』改『互补/廉价第一道筛』（runtime 优势仍成立），Ch5 §5.3 框架不变"
+    },
+    {
+      "trigger": "想开嵌套小实验时",
+      "desc": "不单独建卡：写成父 A 卡 checklist 的 gate 子项（格式『⚑条件 → 动作』，卡面显示 ⚑ 计数）。仅当 ①能独立改变论文 claim ②人时>4h ③有独立 kill 日期 之一成立才升级为新卡。结论仍当天镜像 task.md（用父 gate 的子弹点，先例：Exp1 Stage 1A/1B、Exp3 G3-A/B/C）"
     }
   ],
   "activeTimer": null
