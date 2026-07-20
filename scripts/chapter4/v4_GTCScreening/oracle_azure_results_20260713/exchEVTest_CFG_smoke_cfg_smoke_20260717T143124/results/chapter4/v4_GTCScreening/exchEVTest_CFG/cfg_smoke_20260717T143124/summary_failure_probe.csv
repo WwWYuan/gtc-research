@@ -1,0 +1,2 @@
+"scenario","requested","completed","failed","rejection_frequency_05","mean_statistic","median_statistic","p_value_q1","median_p_value","p_value_q3","median_unit_runtime_sec","total_unit_runtime_sec","error_count"
+"intentional_failure",1,0,1,,,,,,,0,0,1

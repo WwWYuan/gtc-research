@@ -1,0 +1,3 @@
+"scenario","requested","completed","failed","rejection_frequency_05","mean_statistic","median_statistic","p_value_q1","median_p_value","p_value_q3","median_unit_runtime_sec","total_unit_runtime_sec","error_count"
+"null_t5",1,1,0,0,0.0129171522054671,0.0129171522054671,0.405,0.405,0.405,1.97,1.97,0
+"gtc_2_8",1,1,0,0,0.0247576995324588,0.0247576995324588,0.215,0.215,0.215,1.95,1.95,0
