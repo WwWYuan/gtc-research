@@ -494,6 +494,28 @@ gate_summary <- data.frame(
   stringsAsFactors = FALSE
 )
 
+operating_summary <- multiq_summary %>%
+  mutate(
+    evidence_label = recode(
+      evidence_tier,
+      primary_strict_QC = "Primary: strict QC",
+      sensitivity_relaxed_QC = "Sensitivity: relaxed QC"
+    ),
+    q_set = "q={.60,.75,.80}",
+    size_gate = ifelse(validation_size_pass, "PASS", "FAIL")
+  ) %>%
+  transmute(
+    evidence_tier, evidence_label, cell_id, cell_label, nu1, nu2, rho, N, q_set,
+    validation_n = 1000L,
+    validation_size = size, validation_size_lwr = size_lwr, validation_size_upr = size_upr,
+    size_gate, h1_n = 1000L,
+    power = multiq_power, power_lwr = multiq_power_lwr, power_upr = multiq_power_upr,
+    best_single_q, best_single_power,
+    paired_power_difference, difference_lwr, difference_upr,
+    threshold_stable_15pct
+  ) %>%
+  arrange(factor(evidence_tier, levels = c("primary_strict_QC", "sensitivity_relaxed_QC")), rho, N)
+
 write_csv(cell_summary, "o3_multq_cell_summary.csv")
 write_csv(paired_power, "o3_multq_paired_power.csv")
 write_csv(best_single, "o3_multq_best_single_envelope.csv")
@@ -504,6 +526,7 @@ write_csv(calibration_qc, "o3_multq_calibration_qc.csv")
 write_csv(single_q_crosscheck, "o3_multq_single_q_crosscheck.csv")
 write_csv(multiq_summary, "o3_multq_decision_cells.csv")
 write_csv(gate_summary, "o3_multq_gate_summary.csv")
+write_csv(operating_summary, "o3_multq_primary_sensitivity_summary.csv")
 
 palette <- c(
   "Adaptive Multi-Q O3" = "#222222",
@@ -512,6 +535,79 @@ palette <- c(
   "O3(q=.80)" = "#EE7733"
 )
 q_palette <- c("q=.60" = "#4477AA", "q=.75" = "#CCBB44", "q=.80" = "#EE7733")
+
+cell_levels <- operating_summary %>%
+  arrange(factor(evidence_tier, levels = c("primary_strict_QC", "sensitivity_relaxed_QC")), rho, N) %>%
+  pull(cell_label) %>%
+  unique()
+
+overview_plot_data <- bind_rows(
+  operating_summary %>%
+    transmute(
+      evidence_label, cell_label,
+      metric = "Validation size", estimate = validation_size,
+      interval_lwr = validation_size_lwr, interval_upr = validation_size_upr
+    ),
+  operating_summary %>%
+    transmute(
+      evidence_label, cell_label,
+      metric = "H1 power", estimate = power,
+      interval_lwr = power_lwr, interval_upr = power_upr
+    )
+) %>%
+  mutate(
+    evidence_label = factor(
+      evidence_label,
+      levels = c("Primary: strict QC", "Sensitivity: relaxed QC")
+    ),
+    metric = factor(metric, levels = c("Validation size", "H1 power")),
+    cell_label = factor(cell_label, levels = rev(cell_levels)),
+    estimate_label = sprintf("%.3f", estimate)
+  )
+
+overview_references <- data.frame(
+  metric = factor(c("Validation size", "H1 power"), levels = levels(overview_plot_data$metric)),
+  reference = c(.05, .90)
+)
+
+plot_overview <- ggplot(overview_plot_data, aes(x = estimate, y = cell_label)) +
+  geom_vline(
+    data = overview_references,
+    aes(xintercept = reference),
+    inherit.aes = FALSE,
+    linetype = "dashed", colour = "grey45", linewidth = .5
+  ) +
+  geom_errorbar(
+    aes(xmin = interval_lwr, xmax = interval_upr),
+    orientation = "y", width = .16, colour = "#4477AA", linewidth = .65
+  ) +
+  geom_point(shape = 21, size = 2.7, stroke = .55, fill = "white", colour = "#222222") +
+  geom_text(aes(label = estimate_label), hjust = -.35, size = 3, colour = "#222222") +
+  facet_grid(evidence_label ~ metric, scales = "free", space = "free_y") +
+  scale_x_continuous(
+    labels = function(x) sprintf("%.2f", x),
+    expand = expansion(mult = c(.02, .18))
+  ) +
+  labs(
+    title = "Adaptive Multi-Q O3 size and power by evidence tier",
+    subtitle = paste(
+      "q={.60,.75,.80}; 1,000 independent H0_tau validation and 1,000 paired H1 replicates per cell;",
+      "bars are exact binomial 95% intervals"
+    ),
+    x = NULL, y = NULL
+  ) +
+  theme_minimal(base_size = 10) +
+  theme(
+    panel.grid.major.y = element_blank(),
+    panel.grid.minor = element_blank(),
+    strip.text = element_text(size = 9),
+    panel.spacing = grid::unit(.8, "lines")
+  )
+
+ggsave(
+  file.path(output_root, "fig_multq_primary_sensitivity_overview.png"),
+  plot_overview, width = 11, height = 7.5, dpi = 220, bg = "white"
+)
 
 plot_power <- cell_summary %>%
   mutate(method = factor(method, levels = names(palette))) %>%

@@ -24,7 +24,7 @@ practical screening test。
   `(5,8),rho=.7` 和 `(8,15),rho=.3`，各自 `N in {500,1000}`。
 - 每个 cell 使用 3,000 个 `H0_tau_calibration`、1,000 个独立
   `H0_tau_validation` 和 1,000 个 H1；三个 q 在 replicate/seed 层完全配对。
-- `H0_O1_*` 和 `q=.95` 明确不进入本分析。
+- `H0_O1_*` 不进入本分析；`q=.95` 的排除理由单列于下节。
 - `(5,8),rho=.3` 与 `(8,15),rho=.7` 没有既有 O3 raw scores，因此不在本次
   8-cell 分析中。
 
@@ -32,6 +32,23 @@ practical screening test。
 `o3_multq_input_audit.csv` 和 `o3_multq_source_manifest.csv`。24 个单-q
 threshold/size/power 已逐项重算并与原 `oracle_ceilings*.csv` 完全一致，见
 `o3_multq_single_q_crosscheck.csv`。
+
+## 为什么 q=.95 没有加入 Multi-Q
+
+这是有意排除，不是 raw scores 缺失。理由有两个：
+
+1. 本次任务预先指定的候选集合就是 `q={.60,.75,.80}`；在看到结果后把 `.95`
+   加入，会改变这次 exploratory analysis 的合同。
+2. `.95` 没有作为共同的正式候选通过原 runner 的 eligibility gate。Primary 的 4 个
+   cells 中只有 `(2,8),rho=.7,N=500` 被标为 `formal_secondary`；其余 3 个
+   `threshold_stable=FALSE`，仍是 `diagnostic_extreme`。Sensitivity 中两个
+   `(5,8),rho=.7` cells 是 formal，但两个 `(8,15),rho=.3` cells 的 sparse-bin
+   rate 分别约为 79.3% 和 10.5%，仍是 diagnostic。
+
+因此，把 `.95` 加入共同的 primary maximum 会混入未通过自身 gate 的候选，并引入
+cell-specific 或 post-hoc q 选择。四-q 版本若需要，只能另报为 post-hoc sensitivity，
+不能替代本次三-q primary 结论。完整 8-cell eligibility audit 已加入
+`oracle_ceiling_report.Rmd` 的 Multi-Q 章节。
 
 ## 联合统计量与验证规则
 
@@ -130,6 +147,7 @@ count regions 或缺失的 `(5,8),rho=.3`、`(8,15),rho=.7` cells 都不存在�
 
 | 文件 | 分析问题 | 图形 | 支持的结论 |
 | --- | --- | --- | --- |
+| `fig_multq_primary_sensitivity_overview.png` | Primary 与 sensitivity 的 size/power 如何直接比较？ | 双面板点区间图 | 两层 size 均合格，但 sensitivity power 明显较弱 |
 | `fig_multq_validation_size.png` | 联合校准是否控制独立 H0 size？ | 分面点区间图 | 所有现有 cells 的 interval 包含或低于 0.05 |
 | `fig_multq_power.png` | Multi-Q 与三个单-q 的绝对 power 如何比较？ | 分面点区间图 | adaptive 在不同 rho 下的表现不同 |
 | `fig_multq_paired_gain.png` | adaptive 是否超过各 comparator 和 best single envelope？ | paired difference 区间图 | 无 primary cell 达到 +0.10 gate |
@@ -150,6 +168,8 @@ CSV/PNG 分析产物，不修改原始 oracle raw scores。
 
 - `o3_multq_gate_summary.csv`：总 gate 与 claim boundary；
 - `o3_multq_decision_cells.csv`：逐-cell size、power、best single envelope 与决定；
+- `o3_multq_primary_sensitivity_summary.csv`：用于直接比较两层 evidence 的紧凑
+  size/power 汇总；
 - `o3_multq_cell_summary.csv`：Multi-Q 和三个单-q 的完整 operating characteristics；
 - `o3_multq_paired_power.csv`：逐 q paired differences 与 discordant counts；
 - `o3_multq_q_contribution.csv`：逐 q 信号贡献；
