@@ -1,0 +1,4 @@
+"comparison","family_id","nu1","nu2","rho","density_noise","kl_neighbour_gap","noise_gap_ratio","qc_status","qc_default_threshold","qc_sensitivity_threshold","qc_threshold_used"
+"O2_KL",1,2,8,0.3,0.00028245646881275,0.00722858147127182,0.0390749512799021,"completed_qc_01",0.1,0.2,0.1
+"O2_KL",3,8,15,0.3,0.00132599401968447,0.00141149539554386,0.939424970049976,"failed_qc",0.1,0.2,NA
+"O2_KL",4,8,15,0.7,0.000324983633339803,0.00150948042466778,0.215295030017582,"failed_qc",0.1,0.2,NA
