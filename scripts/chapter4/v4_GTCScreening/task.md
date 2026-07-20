@@ -184,3 +184,93 @@ explicitly deferred by user decision. New in Exp 3: pinned per-dataset seed sche
       dependence halves the effective df and doubles the scale. Usable as the theoretical
       calibration line (still requires the one-off null-moment estimate; grid re-validation
       unchanged).
+
+## Status note (2026-07-20) — `exp4_handoff.md` is gone, Exp 4/6 as pre-registered were not run
+
+`exp4_handoff.md` (the four-watchpoint-reviewed Exp 4 frontier+decision-relevance design, written
+2026-07-12, recorded in the `exp4-handoff-brief` memory) was **deleted** in commit `b138fac`
+("add oracle ceiling experiment workflow") and never folded into this file.
+`experiment4_frontier_contract.md` still lists it as a dependency ("Depends on:
+`oracle_ceiling_contract.md`, the frozen Exp. 1-5 result, and `exp4_handoff.md`") — that dependency
+is now dangling; content only survives at `git show f3da5a4:scripts/chapter4/v4_GTCScreening/exp4_handoff.md`.
+Neither the pre-registered Exp 4 (frontier + decision relevance) nor the pre-registered Exp 6
+(multi-q profile, GO/NO-GO theory gate needing ~2.5x information ratio) has been run under those
+names. What *was* run instead (below) is the oracle-ceiling kill-criterion check those experiments
+were gated behind, plus five follow-on explorations that grew out of it — narrower and
+differently-scoped than the original Exp 4/6 designs.
+
+## Oracle ceiling + follow-on exploration (`oracle_azure_results_20260713/`, 2026-07-13 to 2026-07-18)
+
+Context: the 2026-07-12 kill criterion (oracle ceiling < 0.90 at N=500 stops all statistic
+iteration and freezes the N=1000 boundary) required an oracle-LRT run before any further statistic
+work. O1 (fixed/Kendall's-tau-scale oracle) and O2-KL (joint ν/ρ KL-minimizing oracle) ran on
+Azure; five follow-on sub-experiments used the resulting checkpoints. Raw per-dataset score
+matrices and resume chunks/states/checkpoints (~600MB) are gitignored as regenerable from the
+scripts + pinned seeds; only summary/gate CSVs and reports are version-controlled.
+
+- [x] Oracle ceiling: kill criterion **NOT triggered**. PASS (2026-07-13). At N=500,
+      (ν1,ν2)=(2,8): `O1_fixed`/`O2_tau`/`O2_KL` power = **1.000 [0.996,1]** at both ρ=0.3 and
+      ρ=0.7 — far above the 0.90 kill threshold (verified directly against
+      `final/oracle_ceilings.csv`). Frozen `T_chi2_C02`: 0.101 (ρ=0.3) / 0.529 (ρ=0.7).
+      `T_between_C02` (true-partition oracle diagnostic): 0.135 / 0.657. `O3_count_pseudo_lr`
+      (q=.60, count-oracle): 0.274 / 0.813. **Reframes the binding constraint: not information
+      content (ample), but the practical statistic's ability to extract it.** Outputs:
+      `final/oracle_ceilings.csv`, `o1/`, `o2/`, `oracle_ceiling_report.{Rmd,html}`.
+- [x] O3(q=.60) occupancy/directional decomposition: PASS (2026-07-13/17, deterministic
+      reanalysis of O1 datasets, no new Monte Carlo). Full production reconstructed all 40,000
+      eligible datasets across 400/400 atomic checkpoints (~380s wall, 4 workers, zero invalid
+      checkpoints on restart); max saved-vs-rebuilt score error 5.68e-14. 760,000 pair-component
+      rows, 72 component calibrations, 72 operating-characteristic rows, 48 paired power
+      contrasts. Feeds the "information-loss ladder" section of `oracle_ceiling_report.Rmd`. Own
+      ledger: `oracle_azure_results_20260713/o3-decomposition/task.md`.
+- [x] Multi-Q O3 (q∈{.60,.75,.80}, joint-calibrated max-of-p-values): **FAIL —
+      `FAIL_NO_MATERIAL_GAIN_OVER_BEST_SINGLE_Q`** (2026-07-16, re-run 2026-07-17 with identical
+      verdict — reproducibility check, not a new result). Primary strict-QC cells
+      `(2,8)`×ρ∈{.3,.7}×N∈{500,1000}: validation size and split-half threshold stability both
+      PASS; only 2/4 cells show a significant paired gain over the best single q (+0.033
+      [0.012,0.047] at ρ=.7,N=500; +0.013 [0.005,0.019] at ρ=.7,N=1000), the other 2 are
+      *negative* (−0.028, −0.019 at ρ=.3); **0/4 reach the pre-registered +0.10 material-gain
+      bar**; fresh-seed confirmatory gate FAILs. q=.80 alone already captures most of the ρ=.3
+      signal (56%/54% of adaptive rejections). Exploratory upper-bound analysis only (reuses
+      existing H1 replicates; O3 itself uses oracle group/DGP-count probabilities, not a
+      practical screening statistic). **Conclusion: count-region representation, not
+      q-selection, is the more likely bottleneck** — do not launch a fresh-seed adaptive Multi-Q
+      O3 experiment on this basis. Own doc: `oracle_azure_results_20260713/multi-Q/README.md`.
+- [x] Targeted numerical-QC refinement, O1 `family_id=3`, (ν1,ν2)=(5,8), ρ=0.3,
+      `pseudo_seed_id=5`: PASS (2026-07-14). This cell originally failed the strict 0.10
+      noise/gap QC gate on 2 seeds; six deterministic seed-pair density-noise estimates at Sobol
+      tolerances .0005/.00025 show both `O1_fixed` and `O2_tau` now pass the *unchanged* strict
+      0.10 gate at both tolerances. Does **not** create the missing O1 grid cells 5/6 — the
+      design grid stays incomplete. Folded into `oracle_ceiling_report.Rmd` as a "Targeted QC
+      update" callout. Own doc: `oracle_azure_results_20260713/qc_refinement_58_rho03/README.md`.
+- [x] Cross-fitted directional-weighting transfer (new experiment line, frozen 2026-07-18):
+      **PASS**, all 4 pre-registered SPEC.md gate conditions met. Question: can a directional
+      template learned from an *external* donor ρ recover target-specific directional power
+      without target-family H1 information? Primary candidate `CF_LINEAR` (q=.60,
+      leave-one-rho-out) vs. baseline `T_chi2_C02`, strict `(2,8)` cells, 20,000-dataset pilot.
+      Size valid (.046-.054, gate ≤.08 with 95% CI containing .05). Low-ρ paired gain **+.222
+      [+.193,+.252] (N=500)** / **+.295 [+.264,+.326] (N=1000)** — both clear the ≥+.10 gate with
+      CI lower bound > 0. High-ρ gains +.321/+.130, no loss >.05. Median oracle-headroom recovery
+      **1.038** (gate ≥.50). Independent main-agent recomputation from `results/raw_scores.csv`
+      exactly reproduced all four published cells. **Explicitly scoped as a detection-power
+      result only — not unknown-partition/structure-recovery evidence.** Next step flagged (not
+      started): a separately calibrated partition/orientation scan before any structure-recovery
+      claim. Own ledger: `oracle_azure_results_20260713/cross-fitted-directional-weighting/{SPEC.md,task.md}`.
+- [ ] `exchEVTest(CFG)` positive-correlation smoke test: **handoff only, not a gate result.**
+      Windows machine, 2026-07-17, 12 reps/scenario (ρ=0.7, N=500, null ordinary-t df=5 vs. alt
+      grouped-t df=c(2,8)): 0/12 rejections under null, 3/12 (0.25) under the alternative —
+      "preliminary directional separation only," explicitly *not* a size/power estimate (n=12 is
+      a smoke, not a pilot). All 24 smoke units pass durability/validation checks
+      (`FINAL_VALIDATION=PASS`). Recommendation is `PROPOSE PILOT`, but the handoff explicitly
+      states this **does not authorize a pilot** — needs explicit approval before any further
+      run. Own doc: `oracle_azure_results_20260713/exchEVTest_CFG_smoke_cfg_smoke_20260717T143124/HANDOFF.md`.
+
+**Bottom line for the thesis narrative**: the oracle-LRT ceiling is essentially saturated
+(power≈1.0) at N=500 for the (2,8) design, so the honest Chapter 4 story is not "there isn't
+enough information" but "the frozen cheap statistic (`T_chi2_C02`) extracts only a fraction of
+available information, and the two most-promising fixes tried so far diverge — adaptive
+q-combination gives no material gain, while cross-fitted external-template directional weighting
+gives a real, validated detection-power gain but is not yet a structure-recovery result." The
+exchEVTest smoke is a separate, unauthorized-for-pilot side branch. Still open: whether/how to
+resurrect a proper Exp 4 (frontier + decision relevance) design now that `exp4_handoff.md` is gone,
+and whether the cross-fitted-weighting PASS result changes what that redesign should target.
