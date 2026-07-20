@@ -55,3 +55,14 @@ ReportWorking_VScode/
 *.synctex.gz
 *.toc
 .claude/skills/thesis-report-review-workspace/
+
+# v4 GTC Screening oracle-ceiling: bulky, regenerable intermediates
+# (raw per-dataset score matrices and resumability checkpoints/chunks/states).
+# Summary/gate/report CSVs stay tracked; these can be rebuilt from the scripts + seeds.
+scripts/chapter4/v4_GTCScreening/oracle_azure_results_20260713/*/chunks/
+scripts/chapter4/v4_GTCScreening/oracle_azure_results_20260713/*/states/
+scripts/chapter4/v4_GTCScreening/oracle_azure_results_20260713/**/checkpoints/
+scripts/chapter4/v4_GTCScreening/oracle_azure_results_20260713/**/oracle_raw_scores.csv
+scripts/chapter4/v4_GTCScreening/oracle_azure_results_20260713/**/oracle_sensitivity_raw_scores.csv
+scripts/chapter4/v4_GTCScreening/oracle_azure_results_20260713/**/raw_scores.csv
+scripts/chapter4/v4_GTCScreening/oracle_azure_results_20260713/o3-decomposition/o3_q60_dataset_components.csv
