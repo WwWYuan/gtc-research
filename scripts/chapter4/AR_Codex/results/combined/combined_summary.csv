@@ -1,2 +1,0 @@
-"method","ARI_mean","ARI_sd","oracle_ARI_mean","oracle_ARI_sd","runtime_sec_mean","runtime_sec_sd","nan_count_mean","nan_count_sd","separation_mean","separation_sd","failure_rate"
-"C01_combined",0.115053788316946,0.0892690904505655,0.157279411764706,0.13574926438527,0.2296,0.0143108350559985,0,0,0.0762889367159447,0.0376316982614797,0

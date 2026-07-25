@@ -1,7 +1,0 @@
-"scenario","truth_case","sample_size","rep","data_seed","sigma_seed","path","status"
-"equicorr_neg_005","t_small_nu",80,1,20570614,20560614,"scripts/chapter4/AR_Codex/results/bootstrap_uncertainty_v2/smoke/raw/equicorr_neg_005/t_small_nu/n_0080/rep_001.rds","skipped_existing"
-"equicorr_neg_005","t_small_nu",40,1,20570614,20560614,"scripts/chapter4/AR_Codex/results/bootstrap_uncertainty_v2/smoke/raw/equicorr_neg_005/t_small_nu/n_0040/rep_001.rds","skipped_existing"
-"equicorr_neg_005","t_small_nu",20,1,20570614,20560614,"scripts/chapter4/AR_Codex/results/bootstrap_uncertainty_v2/smoke/raw/equicorr_neg_005/t_small_nu/n_0020/rep_001.rds","skipped_existing"
-"equicorr_neg_005","gt_medium_gap",80,1,20600614,20560614,"scripts/chapter4/AR_Codex/results/bootstrap_uncertainty_v2/smoke/raw/equicorr_neg_005/gt_medium_gap/n_0080/rep_001.rds","skipped_existing"
-"equicorr_neg_005","gt_medium_gap",40,1,20600614,20560614,"scripts/chapter4/AR_Codex/results/bootstrap_uncertainty_v2/smoke/raw/equicorr_neg_005/gt_medium_gap/n_0040/rep_001.rds","skipped_existing"
-"equicorr_neg_005","gt_medium_gap",20,1,20600614,20560614,"scripts/chapter4/AR_Codex/results/bootstrap_uncertainty_v2/smoke/raw/equicorr_neg_005/gt_medium_gap/n_0020/rep_001.rds","skipped_existing"

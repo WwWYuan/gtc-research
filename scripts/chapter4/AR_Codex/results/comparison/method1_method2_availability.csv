@@ -1,4 +1,0 @@
-"method","availability","source","included_in_numeric_comparison"
-"Method1","not found as clean reusable runner",NA,FALSE
-"Method2_CCC","available in exploratory Rmd/script only","Script/chapter4/Bootstrap_2.Rmd; Script/chapter4/Method2_CCC_vs_CD_20SampleErrorSummary.R",FALSE
-"Method2_CD","available in exploratory Rmd/script only","Script/chapter4/Bootstrap_2.Rmd; Script/chapter4/Method2_CCC_vs_CD_20SampleErrorSummary.R",FALSE

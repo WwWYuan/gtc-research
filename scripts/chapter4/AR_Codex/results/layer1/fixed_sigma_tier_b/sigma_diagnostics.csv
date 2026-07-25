@@ -1,6 +1,0 @@
-"experiment","tier","design","rep","data_seed","sigma_seed","symmetric","unit_diagonal","min_eigen","jitter","positive_definite"
-"fixed_sigma_tier_b","B","fixed_sigma",1,20260611,NA,TRUE,TRUE,0.299999999999999,0,TRUE
-"fixed_sigma_tier_b","B","fixed_sigma",2,20260612,NA,TRUE,TRUE,0.299999999999999,0,TRUE
-"fixed_sigma_tier_b","B","fixed_sigma",3,20260613,NA,TRUE,TRUE,0.299999999999999,0,TRUE
-"fixed_sigma_tier_b","B","fixed_sigma",4,20260614,NA,TRUE,TRUE,0.299999999999999,0,TRUE
-"fixed_sigma_tier_b","B","fixed_sigma",5,20260615,NA,TRUE,TRUE,0.299999999999999,0,TRUE

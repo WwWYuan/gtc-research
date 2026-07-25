@@ -1,7 +1,0 @@
-"scenario","truth_case","sample_size","rep","dim_ok","finite_ok","same_index_ok","stored_row_index_ok","bootstrap_cluster_ok","no_bic_or_nu"
-"equicorr_neg_005","gt_medium_gap",20,1,TRUE,TRUE,TRUE,TRUE,TRUE,TRUE
-"equicorr_neg_005","gt_medium_gap",40,1,TRUE,TRUE,TRUE,TRUE,TRUE,TRUE
-"equicorr_neg_005","gt_medium_gap",80,1,TRUE,TRUE,TRUE,TRUE,TRUE,TRUE
-"equicorr_neg_005","t_small_nu",20,1,TRUE,TRUE,TRUE,TRUE,TRUE,TRUE
-"equicorr_neg_005","t_small_nu",40,1,TRUE,TRUE,TRUE,TRUE,TRUE,TRUE
-"equicorr_neg_005","t_small_nu",80,1,TRUE,TRUE,TRUE,TRUE,TRUE,TRUE

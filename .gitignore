@@ -81,3 +81,7 @@ scripts/chapter4/v4_GTCScreening/results/**/raw_profiles/
 scripts/chapter4/v4_GTCScreening/results/**/cell_summaries/
 scripts/chapter4/v4_GTCScreening/results/**/families/
 scripts/chapter4/v4_GTCScreening/results/**/*_incomplete_*/
+
+# AR_Codex exploratory results — superseded, regenerable from scripts + seeds
+scripts/chapter4/AR_Codex/results/
+scripts/chapter4/AR_Codex/playground/*.html

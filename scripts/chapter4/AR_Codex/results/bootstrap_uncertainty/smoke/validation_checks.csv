@@ -1,3 +1,0 @@
-"scenario","gap","rep","seed","dim_ok","finite_ok","same_index_ok","bootstrap_cluster_ok"
-"equicorr_030","small_gap",1,20370612,TRUE,TRUE,TRUE,TRUE
-"equicorr_030","small_gap",2,20370613,TRUE,TRUE,TRUE,TRUE

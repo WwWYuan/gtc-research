@@ -1,3 +1,0 @@
-"method","fixed_sigma_target_queue_status","included_in_fixed_sigma_numeric_ranking","recommendation"
-"C01_combined","missing; only older non-queue C01 outputs exist with different settings",FALSE,"Run fixed-Sigma Layer 1/BIC/nu queue at n=1000, B=100, reps=20 before numeric comparison."
-"C02_V05_V07","missing; present in random_rho_tier_a only",FALSE,"Run fixed-Sigma Layer 1/BIC/nu queue at n=1000, B=100, reps=20 before numeric comparison."
