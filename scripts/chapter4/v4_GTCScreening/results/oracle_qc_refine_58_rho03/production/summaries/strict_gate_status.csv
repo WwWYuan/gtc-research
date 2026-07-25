@@ -1,0 +1,2 @@
+"mode","strict_pass_all_comparisons_and_tolerances","strict_threshold","rows_passing","rows_total","note"
+"production",TRUE,0.1,4,4,"strict pass: every aggregate six-seed noise/gap ratio is below 0.10"

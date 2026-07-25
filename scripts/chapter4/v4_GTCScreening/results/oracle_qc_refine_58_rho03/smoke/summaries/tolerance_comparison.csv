@@ -1,0 +1,3 @@
+"comparison","aggregate_nu_hat.5e-04","aggregate_min_objective.5e-04","aggregate_noise_gap_ratio.5e-04","diagnostic_ratio_below_threshold.5e-04","strict_pass.5e-04","aggregate_nu_hat.0.00025","aggregate_min_objective.0.00025","aggregate_noise_gap_ratio.0.00025","diagnostic_ratio_below_threshold.0.00025","strict_pass.0.00025"
+"O1_fixed",5.07146651388209,0.00663515317188472,0.0578711924604107,TRUE,FALSE,5.07146651388197,0.00655510154270162,0.051984892675352,TRUE,FALSE
+"O2_tau",5.74160004772138,0.00958066632379332,0.0935115841143674,TRUE,FALSE,5.74160004772139,0.0097589028793818,0.0510295134992026,TRUE,FALSE

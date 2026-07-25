@@ -275,3 +275,47 @@ gives a real, validated detection-power gain but is not yet a structure-recovery
 exchEVTest smoke is a separate, unauthorized-for-pilot side branch. Still open: whether/how to
 resurrect a proper Exp 4 (frontier + decision relevance) design now that `exp4_handoff.md` is gone,
 and whether the cross-fitted-weighting PASS result changes what that redesign should target.
+
+## Experiment 7 — final-statistic shootout (contract frozen 2026-07-22)
+
+Contract: `experiment7_final_statistic_contract.md` (pre-registered BEFORE any run; occupies
+the Exp-6 "signal-side redesign" slot; adjudication rule always terminates in a frozen
+statistic). Candidates: `T_chi2_C02` q∈{.60,.80} (baseline), `T_max` over Q={.60,.75,.80,.85,.90}
+(jointly calibrated; the practical Multi-Q — its result is the fixed-q-vs-grid adviser evidence
+table either way), `CF_LINEAR_prod` q∈{.60,.80} + `CF_LR_prod` q=.60 (donor template library,
+analytic r0=1/2; CF_LR is the deployable analogue of the O3 count pseudo-LR), `T_EC` q∈{.60,.80}
+(tail-weighted empirical-copula transpose contrast), `T_lambda` (Koike Delta_Lambda profile,
+b∈{1.5,2,3}, k=ceil(0.2n) primary / ceil(sqrt(n)) sensitivity). Calibration: pseudo-true
+nearest-t pivotal null per rho arm (O2_tau nu_hat 3.9369 @ rho .3, 4.3502 @ rho .7 — replaces
+the Exp-1 nu=5 convention), M=2,000/(arm,N), type-8 95th pct; 20-cell x 2-N size grid R=1,000;
+4 strict (2,8) power cells R=1,000 seed-paired; BASE=20260722.
+
+- [x] **E7-S0 (2026-07-22): PASS.** Unit tests 11/11 (`tests/test_exp7_stats.R`): T_EC
+      hand-computed micro-case + double-loop reference + exact zero on swap-augmented sample;
+      T_lambda transpose invariance; CF identical to crossfit `candidate_scores()` at r0=1/2;
+      T_max monotonicity; counts-profile ≡ `gtc_pairwise` at q=.60. Template library
+      (`run_exp7_make_templates.R`, L=2e6/pair-type): 12/12 rows reconciled against archived
+      `count_p1` (family_01/02) within tolerance. Between-pair theta: .0738/.1381 (donor rho .3,
+      q .60/.80), .1631/.2547 (donor rho .7); within-pair theta ≈ 0 (|theta| ≤ .0034), matching
+      the exchangeability argument. `results/exp7_templates.csv`.
+- [x] **E7-S1 (2026-07-22): PASS.** Smoke (2 arms x N=500, M_cal=200, R=25/hypothesis):
+      finite scores for all candidates; calibration self-check 30/30 statistics within
+      3·binomial-SE of alpha=.05 on independent draws; sparse-count guard produced explicit
+      verdicts — ALL q active at N=500 (mean median-M 27.9–277.5; the anticipated q=.85/.90
+      trigger did NOT fire, folded regions are larger than the pre-S0 guess). Descriptive
+      power (R=25, NOT evidence): CF_LINEAR_q60 .28/.96 (rho .3/.7) vs baseline T_chi2_q60
+      .08/.36 — consistent with the pre-registered productionization predictions; CF_LR_q60
+      matches CF_LINEAR; T_EC .08–.12 (below its prediction band so far); T_lambda .04–.08
+      (dominated, as predicted); T_max .12/.72. Per-block pure timing (s/dataset, N=500):
+      counts_5q .020, counts_q60_only .017, T_EC_q60 .095, T_EC_q80 .028, T_lambda .005.
+      Outputs: `results/exp7_{thresholds,q_guard,selfcheck,null_reference,power,paired_gain,timing}_smoke.csv`,
+      log `results/logs/exp7_smoke.log`.
+- [ ] **E7-S2 pilot: MANUAL GATE — not run.** Predicted 60–75 min on 4 workers
+      (≈56,000 datasets; T_EC dominates). Gate evidence: smoke timing above.
+- [ ] **E7-S3 adjudication + freeze: pending pilot.**
+
+Shared-spec note: the Chapter-3 corrected Gate-2 benchmark (exchTest N_mult=999 + BH,
+per `experiment4_frontier_contract.md` §6.2) was implemented and smoke-verified the same day
+(`scripts/chapter3/run_ch3_exch_benchmarks.R`, cache `ch3_exch_benchmarks_v2.rds`); its S0
+found that `exchEVTest` cost is derivative-estimation-bound (≈3.34 s/pair at N_mult=499, NOT
+linear in N_mult), cutting the pre-registered EV subset cost from ≈4 h to ≈45 min.
