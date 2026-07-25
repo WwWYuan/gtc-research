@@ -139,6 +139,14 @@ latex_percent <- function(x, accuracy = 0.1) {
   paste0(gsub("%", "", percent(x, accuracy = accuracy), fixed = TRUE), "\\%")
 }
 
+# Rate with Monte-Carlo SE, both in percent: "12.3\% (2.1)"
+# (ch3_discrimination_contract.md: every reported rate carries its MC-SE).
+fmt_rate_se <- function(p, n) {
+  ifelse(is.na(p) | n == 0, "--",
+         sprintf("%.1f\\%% (%.1f)", 100 * p,
+                 100 * sqrt(pmax(p * (1 - p), 0) / pmax(n, 1))))
+}
+
 scenario_lookup <- bind_rows(lapply(seq_along(scenarios), function(idx) {
   x <- scenarios[[idx]]
   data.frame(
@@ -813,7 +821,7 @@ for (dgp_value in unique(sample_size_summary$dgp)) {
     arrange(sample_n)
   rate_cols <- c("BIC right choice rate", "Gaussian-null over-cutoff rate", "CvM rejection rate")
   tbl <- tbl_raw %>%
-    mutate(across(all_of(rate_cols), ~ latex_percent(.x, accuracy = 0.1))) %>%
+    mutate(across(all_of(rate_cols), ~ fmt_rate_se(.x, datasets))) %>%
     transmute(
       N = sample_n,
       datasets = datasets,
@@ -846,9 +854,9 @@ write_latex_table(risk_table_tex, file.path(data_dir, "table_risk_appendix.tex")
 cvm_summary_table <- cvm_summary %>%
   transmute(N = sample_n, DGP = dgp, `pair type` = pair_type_for_summary,
             `pair tests` = pair_tests,
-            `CvM rejection` = percent(rejection_rate, accuracy = 0.1),
+            `CvM rejection` = fmt_rate_se(rejection_rate, pair_tests),
             `median statistic` = format_num(median_statistic))
 write_latex_table(cvm_summary_table, file.path(data_dir, "table_cvm_summary.tex"),
-                  align = "lllrll")
+                  align = "lllrll", escape_values = FALSE)
 
 log_msg("Wrote chapter 3 LaTeX assets to ", chapter_dir)

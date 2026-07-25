@@ -318,8 +318,10 @@ In schematic form, the statistic is
 \[
   S_n=\int_{[0,1]^2}\left\{C_n(u,v)-C_n(v,u)\right\}^2\,dC_n(u,v),
 \]
-where $C_n$ is the empirical copula of the bivariate sample. The reported p-values are obtained by the simulation/calibration mechanism in \texttt{exchTest()}; in this report the asset script uses \texttt{N = 50} simulation replicates for the CvM calibration cache.
-Large statistics and small p-values indicate non-exchangeability. 
+where $C_n$ is the empirical copula of the bivariate sample. The reported p-values are obtained from the multiplier mechanism of \texttt{exchTest()} with $N_{\mathrm{mult}}=999$ replicates, so that $p=(1+\#\text{exceedances})/(N_{\mathrm{mult}}+1)$ has resolution $10^{-3}$, below the Benjamini--Hochberg rank-one bound $0.05/15\approx 0.0033$ at $m=15$ pairs.
+Large statistics and small p-values indicate non-exchangeability.
+
+\emph{Benchmark correction.} An earlier version of this cache used only $N_{\mathrm{mult}}=50$ replicates, whose minimum attainable p-value $\approx 0.0098$ exceeds the BH rank-one bound --- a single-pair BH rejection was mechanically impossible, so the historical ``0--1.2\%'' rejection rates mix power with a p-value-resolution artifact and are not evidence of power (contract: \path{scripts/chapter3/ch3_discrimination_contract.md}). Table~\ref{tab:exch-benchmark-comparison} reports the same datasets under both settings.
 
 The test is applied to every pair of variables, then Benjamini--Hochberg adjustment is applied within each dataset. BH adjustment controls the false-discovery rate across the many pairwise tests, which is more appropriate here than treating each pair as an isolated test. A pair is counted as rejected when the adjusted p-value is below 5\%. Results are summarized in Table~\ref{tab:cvm-summary}. 
 
@@ -360,9 +362,19 @@ Table~\ref{tab:cvm-summary} and Figures~\ref{fig:cvm-pvalue-ecdf}--\ref{fig:cvm-
 \label{fig:cvm-statistic-heatmaps}
 \end{figure}
 
-For the diagnostic heatmaps, we can't see a clear pattern of between-group heterogeneity for grouped-$t$ copula. The heatmaps are not very informative, and the statistic is not sensitive enough to detect the between-group heterogeneity especially when the sample size is small and we don't know the true group partition. 
+For the diagnostic heatmaps, we can't see a clear pattern of between-group heterogeneity for grouped-$t$ copula. The heatmaps are not very informative, and the statistic is not sensitive enough to detect the between-group heterogeneity especially when the sample size is small and we don't know the true group partition.
 
+\subsubsection{Corrected benchmarks: resolution fix and a structured second test}
 
+\textbf{[Numbers below are the S0 smoke preview; the full S1 pilot rerun is behind a manual gate.]}
+Table~\ref{tab:exch-benchmark-comparison} contrasts the legacy $N_{\mathrm{mult}}=50$ cache with the corrected $N_{\mathrm{mult}}=999$ rerun on identical datasets (identical seeds). As a second, structured benchmark we apply the Kojadinovic--Yan test of Pickands-function symmetry, $S_N^A=N\int_0^1\{\widehat A_N(t)-\widehat A_N(1-t)\}^2\,dt$, via \texttt{copula::exchEVTest()} (CFG estimator primary, Pickands secondary, $N_{\mathrm{mult}}=499$) under the identical per-pair BH protocol, on the pre-registered $n=1000$ subset. Its null targets exchangeability within an extreme-value/LTD structure, so it is a projection-based benchmark rather than an omnibus test; this scope caveat is carried to the limitations.
+
+\begin{table}[H]
+\centering
+\caption{Benchmark correction: pair-level BH rejection under the legacy ($N_{\mathrm{mult}}=50$) and corrected ($N_{\mathrm{mult}}=999$) calibration on the same datasets. Rates are shown as percent with Monte-Carlo SE in parentheses.}
+\label{tab:exch-benchmark-comparison}
+\resizebox{\textwidth}{!}{\input{data/table_exch_benchmark_comparison.tex}}
+\end{table}
 
 \subsection{Runtime}
 
@@ -373,7 +385,43 @@ For the diagnostic heatmaps, we can't see a clear pattern of between-group heter
 \resizebox{\textwidth}{!}{\input{data/table_runtime.tex}}
 \end{table}
 
-Runtime is part of the statistical argument. Likelihood fitting is the most expensive component, while tail summaries and CvM exchangeability  are much cheaper screening layers. This creates the bridge to Chapter 4: if cheap AR-based metrics can flag tail heterogeneity or prioritize candidate grouped structures, then full likelihood and BIC calculations can be reduced. 
+Runtime is part of the statistical argument. Likelihood fitting is the most expensive component, while tail summaries and CvM exchangeability  are much cheaper screening layers. This creates the bridge to Chapter 4: if cheap AR-based metrics can flag tail heterogeneity or prioritize candidate grouped structures, then full likelihood and BIC calculations can be reduced.
+
+Table~\ref{tab:ch3-test-timing} records the pure per-test compute time of the corrected benchmarks (statistic call only, excluding simulation and I/O), measured by \path{scripts/chapter3/run_ch3_exch_benchmarks.R}.
+
+\begin{table}[H]
+\centering
+\caption{Per-test pure compute time of the corrected exchangeability benchmarks.}
+\label{tab:ch3-test-timing}
+\input{data/table_ch3_test_timing.tex}
+\end{table}
+
+\subsection{Pre-registered decision protocol and three-way confusion}
+\label{sec:decision-protocol}
+
+The diagnostics above are combined into one pre-registered sequential decision per dataset (contract: \path{scripts/chapter3/ch3_discrimination_contract.md}):
+\begin{enumerate}
+  \item \textbf{Gate 1 (tail type).} $H_0$: the dependence tail is compatible with the fitted Gaussian copula. Statistic $\max_u R_\chi(u)$ over $u\in\{.85,.90,.95\}$, with the cutoff \emph{calibrated} as the 95th percentile of the same statistic over the pilot's own Gaussian datasets within each (scale, $N$) cell; the fixed 1.96 cutoff is retired because the maximum over $u$ makes it anti-conservative. BIC($t$ vs Gaussian) is recorded as a sensitivity diagnostic only.
+  \item \textbf{Gate 2 (tail heterogeneity).} $H_0$: every pairwise copula is coordinate-exchangeable. Corrected \texttt{exchTest} ($N_{\mathrm{mult}}=999$) per pair, BH across the 15 pairs, dataset-level rejection $=\ \exists$ pair with adjusted $p\le 0.05$.
+  \item \textbf{Decision map.} No tail $\Rightarrow$ Gaussian; tail and exchangeable $\Rightarrow$ $t$; tail and non-exchangeable $\Rightarrow$ grouped-$t$. The incoherent pattern (no tail, non-exchangeable) is counted separately, never forced into a family.
+\end{enumerate}
+
+Every rate below is reported as percent with its Monte-Carlo standard error $\sqrt{\hat p(1-\hat p)/R}$ in parentheses.
+\textbf{[The confusion tables below are the S0 smoke preview (6 datasets per $N$); the full-grid version is produced by the S1 pilot rerun, which is behind a manual gate. Do not interpret the preview rates.]}
+
+\begin{table}[H]
+\centering
+\caption{Three-way decision confusion matrix at $N=1000$: rows are the true family, columns the decision.}
+\label{tab:decision-confusion-1000}
+\resizebox{\textwidth}{!}{\input{data/table_decision_confusion_N1000.tex}}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{False-positive headline rows: probability of deciding grouped-$t$ when the truth is Gaussian or ordinary $t$.}
+\label{tab:decision-fp}
+\input{data/table_decision_fp.tex}
+\end{table}
 
 \subsection{Conclusion}
 
@@ -437,16 +485,18 @@ The VaR/ES calculation is kept as supporting evidence rather than the main diagn
 \input{data/table_risk_appendix.tex}
 \end{table}
 
-% \section{Appendix: Reproducibility Notes}
+\section{Appendix: Reproducibility Notes}
 
-% The report assets are generated by \path{scripts/chapter3/generate_ch3_latex_assets.R}. The script uses:
-% \begin{itemize}
-%   \item input pilot cache: \path{scripts/chapter3/data/ch3_pilot_results.rds};
-%   \item output figures: \path{scripts/chapter3/figures/};
-%   \item output derived tables: \path{scripts/chapter3/data/};
-%   \item regenerated CvM cache: \path{scripts/chapter3/data/ch3_cvm_exchangeability.rds}.
-% \end{itemize}
+The report assets are generated by \path{scripts/chapter3/generate_ch3_latex_assets.R} (legacy tables and figures) and \path{scripts/chapter3/generate_ch3_decision_tables.R} (decision-protocol tables). The corrected exchangeability benchmarks are computed by \path{scripts/chapter3/run_ch3_exch_benchmarks.R}. Inputs and outputs:
+\begin{itemize}
+  \item input pilot cache: \path{scripts/chapter3/data/ch3_pilot_results.rds};
+  \item corrected benchmark cache: \path{scripts/chapter3/data/ch3_exch_benchmarks_v2.rds} (keyed by test, $N_{\mathrm{mult}}$, estimator; the legacy \path{ch3_cvm_exchangeability.rds} is retained unmodified for the before/after comparison);
+  \item per-dataset decisions: \path{scripts/chapter3/data/ch3_decision_data.csv};
+  \item output figures: \path{scripts/chapter3/figures/}; derived tables: \path{scripts/chapter3/data/}.
+\end{itemize}
 
-% The pilot RDS does not store raw simulated copula samples. For the CvM section, samples are regenerated from the saved scenario specifications using deterministic dataset seeds. The regenerated samples are therefore reproducible and scenario-consistent, but they are not byte-identical to the original pilot simulation draws.
+The pilot RDS does not store raw simulated copula samples. Benchmark reruns regenerate samples from the stored scenario specifications with the deterministic dataset seed $(260826 + N\cdot 1009 + \text{scenario}\cdot 9176 + \text{rep}\cdot 37) \bmod 2^{31}$, so all benchmark versions are dataset-paired.
+
+\emph{Provenance note.} The committed \path{generate_ch3_smoke_data.R} builds an 8-scenario grid, while the pilot RDS contains the 40-scenario extended grid produced by an uncommitted variant; all reruns therefore read scenario specifications from the RDS itself rather than from the generator code. This gap is recorded deliberately rather than silently patched (contract, ``provenance'').
 
 \end{document}
