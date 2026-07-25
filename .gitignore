@@ -28,6 +28,8 @@ output.txt
 *.nb.html
 *.pdf
 *.png
+!literature/tail asymmetry review/figures/q3_rectangles_plot.png
+!literature/tail asymmetry review/figures/asymmetryexplan-png.png
 *.jpg
 *.jpeg
 
@@ -66,3 +68,16 @@ scripts/chapter4/v4_GTCScreening/oracle_azure_results_20260713/**/oracle_raw_sco
 scripts/chapter4/v4_GTCScreening/oracle_azure_results_20260713/**/oracle_sensitivity_raw_scores.csv
 scripts/chapter4/v4_GTCScreening/oracle_azure_results_20260713/**/raw_scores.csv
 scripts/chapter4/v4_GTCScreening/oracle_azure_results_20260713/o3-decomposition/o3_q60_dataset_components.csv
+
+# Local-only Claude settings and LaTeX save-error artifacts
+.claude/settings.local.json
+*-SAVE-ERROR
+
+# v4 GTC Screening: bulky regenerable run internals (mirrors the oracle_azure policy).
+# Keep summaries/ and final/; drop chunks, checkpoints, raw profiles, per-cell/family dumps.
+scripts/chapter4/v4_GTCScreening/results/**/chunks/
+scripts/chapter4/v4_GTCScreening/results/**/checkpoints/
+scripts/chapter4/v4_GTCScreening/results/**/raw_profiles/
+scripts/chapter4/v4_GTCScreening/results/**/cell_summaries/
+scripts/chapter4/v4_GTCScreening/results/**/families/
+scripts/chapter4/v4_GTCScreening/results/**/*_incomplete_*/
