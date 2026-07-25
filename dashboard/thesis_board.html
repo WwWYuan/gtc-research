@@ -55,6 +55,7 @@ main{padding:14px 18px 40px}
 .card.cat-bug{border-left:3px solid var(--danger)} .card.cat-str{border-left:3px solid var(--warn)}
 .card.cat-evi{border-left:3px solid var(--purple)} .card.cat-exp{border-left:3px solid var(--accent)}
 .card.cat-wri{border-left:3px solid var(--success)} .card.cat-cal{border-left:3px solid var(--teal)}
+.card.cat-cho{border-left:3px solid var(--muted)}
 .crow{display:flex;justify-content:space-between;align-items:center}
 .tid{font-family:ui-monospace,Menlo,monospace;font-size:12px;color:var(--muted)}
 .badges{display:flex;gap:4px}
@@ -62,6 +63,7 @@ main{padding:14px 18px 40px}
 .bg-bug{background:var(--danger-bg);color:var(--danger)} .bg-str{background:var(--warn-bg);color:var(--warn)}
 .bg-evi{background:var(--purple-bg);color:var(--purple)} .bg-exp{background:var(--accent-bg);color:var(--accent)}
 .bg-wri{background:var(--success-bg);color:var(--success)} .bg-cal{background:var(--teal-bg);color:var(--teal)}
+.bg-cho{background:var(--panel);color:var(--muted);border:1px solid var(--border)}
 .bopt{background:var(--panel);color:var(--muted);border:1px dashed var(--border)}
 .blate{background:var(--danger-bg);color:var(--danger);font-weight:600}
 .tt{font-size:13px;margin:5px 0 6px;line-height:1.4}
@@ -419,7 +421,7 @@ const SEED = {
    ================================================================ */
 const LS_KEY = 'thesisBoard.v1';
 const STATUSES = [['backlog','待办'], ['thisweek','本周'], ['doing','进行中'], ['blocked','阻塞'], ['done','完成']];
-const CATS = ['bug', '结构', '证据', '实验', '写作', '校准'];
+const CATS = ['bug', '结构', '证据', '实验', '写作', '校准', '杂务'];
 const WIP_LIMIT = 2;
 let state = migrate(load());
 let fileHandle = null;   /* File System Access API 的文件句柄（仅当次会话） */
@@ -435,6 +437,20 @@ function migrate(s) {
   f.rules = f.rules || ['① gate 结论当天镜像 task.md', '② 新实验先建卡；嵌套小实验 = 父卡 ⚑ 子项', '③ 写作型任务必开计时器'];
   if (Array.isArray(s.risks) && !s.risks.some(r => /嵌套/.test(r.desc || '')))
     s.risks.push({ trigger: '想开嵌套小实验时', desc: '不单独建卡：写成父 A 卡 checklist 的 gate 子项（格式『⚑条件 → 动作』，卡面显示 ⚑ 计数）。仅当 ①能独立改变论文 claim ②人时>4h ③有独立 kill 日期 之一成立才升级为新卡。结论仍当天镜像 task.md（用父 gate 的子弹点，先例：Exp1 Stage 1A/1B、Exp3 G3-A/B/C）' });
+
+  /* 每周 chores 自动生成：CHW{n}。模板 = 最近一张 chores 卡的清单（改本周卡即改下周模板） */
+  const ws0 = new Date(s.settings.weekStart + 'T00:00:00');
+  const curW = Math.min(Math.max(Math.floor((Date.now() - ws0.getTime()) / (7 * 86400000)) + 1, 1), s.settings.weeks);
+  const chId = 'CHW' + curW;
+  if (!s.tasks.some(t => t.id === chId)) {
+    const prev = s.tasks.filter(t => /^CHW\d+$/.test(t.id)).sort((a, b) => +b.id.slice(3) - +a.id.slice(3))[0];
+    const items = prev && prev.checklist.length ? prev.checklist.map(c => c.text)
+      : ['写邮件 / 邮箱清零', 'iCloud 快照 + 云端备份（含 repo push）', 'dashboard review：导出 board_data.json + git commit + 复盘风险触发器'];
+    s.tasks.push({ id: chId, title: '每周 chores（W' + curW + '）', category: '杂务', week: 'W' + curW,
+      status: 'thisweek', estLow: 1, estHigh: 2, deps: [], optional: false,
+      notes: '每周自动生成。改本卡清单 = 改下周模板。工时不计入主线/实验预算条。',
+      checklist: items.map(x => ({ text: x, done: false })), timeLog: [] });
+  }
   return s;
 }
 const isGate = c => /^\s*(?:⚑|G[:：])/.test(c.text || '');
@@ -454,7 +470,7 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;
 const estMid = t => (Number(t.estLow) + Number(t.estHigh)) / 2;
 const actualH = t => (t.timeLog || []).reduce((s, l) => s + (+l.minutes || 0), 0) / 60;
 const fmtH = h => { const r = Math.round(h * 2) / 2; return r % 1 ? r.toFixed(1) : String(r); };
-const catClass = c => ({'bug':'bug','结构':'str','证据':'evi','实验':'exp','写作':'wri','校准':'cal'}[c] || 'wri');
+const catClass = c => ({'bug':'bug','结构':'str','证据':'evi','实验':'exp','写作':'wri','校准':'cal','杂务':'cho'}[c] || 'wri');
 
 function weekSpan(t) {   /* "W1-W2" → [1,2]；"W3" → [3,3] */
   const m = /W?(\d+)(?:\s*[-–~]\s*W?(\d+))?/.exec(t.week || '');
@@ -479,10 +495,10 @@ function weekDates(w) {   /* 第 w 周的日期范围文本 */
   const f = d => (d.getMonth() + 1) + '/' + d.getDate();
   return f(a) + '–' + f(b);
 }
-function velocity() {   /* 实测速率 = 已完成任务 实际/预估中值（不含校准卡） */
+function velocity() {   /* 实测速率 = 已完成任务 实际/预估中值（不含校准/杂务卡） */
   let a = 0, e = 0;
   for (const t of state.tasks)
-    if (t.status === 'done' && t.category !== '校准' && actualH(t) > 0) { a += actualH(t); e += estMid(t); }
+    if (t.status === 'done' && t.category !== '校准' && t.category !== '杂务' && actualH(t) > 0) { a += actualH(t); e += estMid(t); }
   return e > 0 ? a / e : null;
 }
 
@@ -643,8 +659,9 @@ function showUndo(label, snap) {
 function renderProgress() {
   const S = state.settings;
   const logged = state.tasks.reduce((s, t) => s + actualH(t), 0);
+  const coreLogged = state.tasks.reduce((s, t) => s + (t.category === '杂务' ? 0 : actualH(t)), 0);
   const v = velocity();
-  const vN = state.tasks.filter(t => t.status === 'done' && t.category !== '校准' && actualH(t) > 0).length;
+  const vN = state.tasks.filter(t => t.status === 'done' && t.category !== '校准' && t.category !== '杂务' && actualH(t) > 0).length;
   const capacity = S.weeks * S.hoursPerWeek;
   let remain = 0;   /* 剩余需求 = 未完成核心任务的（预估中值×速率 − 已投入），逐卡下限 0 */
   for (const t of state.tasks)
@@ -676,8 +693,8 @@ function renderProgress() {
   const DAY_NAMES = ['一', '二', '三', '四', '五', '六', '日'];
 
   let html = `<div class="metrics">
-    <div class="metric"><p class="ml">总进度（已记工时 / 核心路径中值）</p>
-      <p class="mv">${fmtH(logged)} / ${S.coreTarget}h</p><p class="ms">${Math.round(logged / S.coreTarget * 100)}%</p></div>
+    <div class="metric"><p class="ml">总进度（核心工时 / 核心路径中值，不含杂务）</p>
+      <p class="mv">${fmtH(coreLogged)} / ${S.coreTarget}h</p><p class="ms">${Math.round(coreLogged / S.coreTarget * 100)}%（全部含杂务 ${fmtH(logged)}h）</p></div>
     <div class="metric"><p class="ml">实测速率（实际 / 预估中值）</p>
       <p class="mv">${v ? v.toFixed(2) + '×' : '—'}</p><p class="ms">${v ? '基于 ' + vN + ' 个已完成任务；<1 快于预估' : '完成首个任务后出现'}</p></div>
     <div class="metric"><p class="ml">本周 W${curWeek}（${weekDates(curWeek)}）</p>

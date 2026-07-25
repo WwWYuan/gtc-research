@@ -229,13 +229,9 @@ is fine, as comments):
 ## Drafting style for new text
 
 Any text you draft may end up in the final report, so it must not stick out from the
-author's own writing. Their style is plain, direct, professional English with short
-sentences. Match it:
-
-- clear and concise; no ornate or high-level vocabulary;
-- one idea per sentence, logically ordered;
-- define before use; prefer a formula plus a plain-language sentence;
-- no filler ("it is worth noting that", "importantly").
+author's own writing. Apply the `personal-writing-style` skill for register and voice;
+regardless of register, drafted text still follows the iron rule above (inserted as a
+fenced draft block, never spliced into the author's own sentences).
 
 ## Compile safety
 

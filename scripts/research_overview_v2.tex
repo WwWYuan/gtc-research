@@ -1,0 +1,306 @@
+\documentclass[11pt]{article}
+
+% v2 — rewritten from research_overview_v1.tex for readers NEW to the project:
+% a new supervisor, or a technical lead with general quantitative background but no
+% prior exposure to copulas or to this thesis. Content and numbers are identical to
+% v1 (cross-checked 2026-07-22 against exp1_size_pivotal.csv, exp2_power.csv,
+% oracle_ceilings.csv, THESIS_STATE.md); the framing, ordering, and glossing are new.
+
+\usepackage[a4paper,margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{hyperref}
+\usepackage{microtype}
+\usepackage{enumitem}
+
+\setlist[itemize]{topsep=3pt,itemsep=2pt}
+\setlist[enumerate]{topsep=3pt,itemsep=2pt}
+
+\newcommand{\logit}{\operatorname{logit}}
+
+\title{Research Overview --- Detecting Hidden Group Structure\\ in Heavy-Tailed Dependence (Grouped-$t$ Copulas)}
+\author{}
+\date{2026-07-22}
+
+\begin{document}
+\maketitle
+
+\noindent\textit{This overview is written for a reader who is new to the project: it assumes
+comfort with probability and statistics, but no prior knowledge of copulas or of this thesis.
+Section~\ref{sec:problem} states the problem, Section~\ref{sec:background} gives the five
+definitions needed to read the rest, and Sections~\ref{sec:findings}--\ref{sec:next} report
+what has been established and what happens next. A glossary of project shorthand is in
+Section~\ref{sec:glossary}.}
+
+\tableofcontents
+\newpage
+
+\section{The problem in plain terms}\label{sec:problem}
+
+In financial risk management, the danger is rarely one asset moving alone; it is many assets
+crashing together. The standard way to model ``crashing together'' separately from each
+asset's individual behavior is a \emph{copula}: a model of pure dependence
+(Section~\ref{sec:background} defines it). The most common heavy-tailed choice, the $t$
+copula, has a single parameter $\nu$ (degrees of freedom) that controls how strongly
+\emph{all} variables move together in extremes. But real portfolios are not homogeneous:
+equities may crash together violently while bonds co-move mildly. The \emph{grouped-$t$}
+copula captures this by giving each group of variables its own tail parameter --- for
+example, group 1 with $\nu_1 = 2$ (violent joint extremes) and group 2 with $\nu_2 = 8$
+(milder ones).
+
+This flexibility creates two statistical problems, and they are the subject of this thesis:
+
+\begin{enumerate}
+  \item \textbf{Detection (screening).} Given a data sample, is there any group structure at
+  all --- or would the simpler Gaussian or ordinary-$t$ copula do? Wrongly adopting a
+  grouped-$t$ model \emph{invents} structure: it can distribute tail risk across groups that
+  do not exist and mislead capital allocation. Wrongly rejecting it \emph{misses} structure:
+  the model understates joint extremes for the heavy-tailed group.
+  \item \textbf{Recovery (clustering).} If structure exists, which variables belong to which
+  group? The partition is not observed and must be recovered from data.
+\end{enumerate}
+
+The central empirical finding so far, in one sentence: \textbf{off-the-shelf tools
+(likelihood-based model selection, generic symmetry tests) cannot answer question 1 reliably
+at realistic sample sizes, existing clustering approaches answer question 2 only partially,
+and the data provably contain enough information to do much better --- so the project is now
+building and adjudicating a purpose-built screening statistic that closes that gap.}
+
+\section{Background: five definitions}\label{sec:background}
+
+\begin{description}[style=nextline]
+  \item[Copula.] A multivariate distribution on $[0,1]^d$ with uniform margins. By Sklar's
+  theorem, any joint distribution splits into its margins plus a copula; the copula carries
+  all the dependence. Working on copulas lets us study ``crashing together'' without caring
+  what each margin looks like.
+  \item[Pseudo-observations.] We never observe the copula directly. Replacing each data point
+  by its normalized rank, $U_{ij} = R_{ij}/(N+1)$, gives pseudo-observations that behave like
+  a sample from the copula itself. All methods below start from these.
+  \item[$t$ copula and degrees of freedom $\nu$.] The copula of a multivariate $t$
+  distribution, parameterized by a correlation-like scale matrix (in our designs an
+  equicorrelation matrix with off-diagonal $\rho$) and by $\nu$. Small $\nu$ means heavy
+  joint tails: extremes co-occur. As $\nu \to \infty$ it approaches the Gaussian copula,
+  which has asymptotically independent tails.
+  \item[Grouped-$t$ copula.] Each coordinate $i$ carries a group label $g(i)$ and the group's
+  own degrees of freedom $\nu_{g(i)}$. Coordinates in a low-$\nu$ group share violent joint
+  extremes; cross-group pairs behave asymmetrically. The group partition is latent --- that
+  latency is exactly what makes detection and recovery hard.
+  \item[Exchangeability and tail asymmetry.] For a pair of variables, exchangeability means
+  the joint distribution is symmetric in its arguments, $C(u,v) = C(v,u)$. Gaussian and
+  ordinary-$t$ pairs are exchangeable; a cross-group grouped-$t$ pair is not --- its joint
+  tail is \emph{directionally asymmetric}. This asymmetry is the fingerprint every detection
+  method in this project ultimately hunts for.
+\end{description}
+
+\subsection*{The simulation test bed}
+
+Two reference designs recur; every number in this document names the design it comes from.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+ & Dimension & Groups ($\nu$) & Used by \\
+\midrule
+Design A & $d = 6$ & two balanced groups, $(\nu_1, \nu_2) = (2, 8)$ & oracle program (Sec.~\ref{sec:oracle}) \\
+Design B & $d = 9$ & four groups, $\nu_0 = (2, 5, 8, 15)$ & screening \& clustering (Secs.~\ref{sec:clustering}--\ref{sec:screening}) \\
+\bottomrule
+\end{tabular}
+\caption{Reference designs. Both use an equicorrelation scale matrix, $\rho \in \{0.3, 0.7\}$;
+sample sizes range over $N = 200$ to $1500$. Data are i.i.d.\ pseudo-observations from the
+stated grouped-$t$ copula.}
+\end{table}
+
+\section{What has been established}\label{sec:findings}
+
+\subsection{Standard model selection over-claims structure (thesis Chapter 3.4)}
+
+The first question was whether the textbook toolkit already solves detection: fit Gaussian,
+$t$, and grouped-$t$ copulas, compare by BIC ($-2\,\text{loglik} + p \log N$, lower is
+better), and confirm with a generic pairwise symmetry test (a Cram\'er--von Mises--type
+exchangeability test, \texttt{copula::exchTest}, with Benjamini--Hochberg correction across
+the 15 pairs).
+
+Result: BIC separates Gaussian from heavy-tailed perfectly (100\% at all $N$) --- but it
+\emph{over-selects} the grouped-$t$ model when the truth is ordinary $t$, picking the more
+complex model in 78--97\% of replications by $N = 1000$. Likelihood alone therefore cannot
+defend a grouped-$t$ label; a structure-specific test must carry that burden. A separate
+audit found that an earlier ``the exchangeability test almost never rejects'' result
+(0--1.2\% rejection) was partly a numerical artifact: with only 50 multiplier-bootstrap
+replications, the smallest achievable p-value ($\approx 0.0098$) exceeds the
+Benjamini--Hochberg rank-1 threshold ($0.0033$), so rejection was nearly impossible by
+construction. Corrected reruns are pre-registered
+(\texttt{scripts/chapter3/ch3\_discrimination\_contract.md}).
+
+\emph{Why it matters:} this is the negative result that motivates everything after it ---
+detection needs a dedicated statistic, not a bigger likelihood.
+
+\subsection{The literature has no ready-made test}
+
+A structured review of ``tail asymmetry'' methods found three non-equivalent notions of
+symmetry, each testable with existing tools, none sufficient here:
+
+\begin{enumerate}
+  \item \emph{Coordinate exchangeability} ($C(u,v) = C(v,u)$): existing tests exist
+  (Genest--Ne\v{s}lehov\'{a}--Quessy; Kojadinovic--Yan), but Gaussian \emph{and} ordinary-$t$
+  copulas are both exchangeable, so these tests cannot separate the two null families from
+  each other.
+  \item \emph{Radial symmetry} (joint lower tail $=$ joint upper tail;
+  Kato--Yoshiba--Eguchi): all three families here are radially symmetric, so it separates
+  none of them.
+  \item \emph{Tail-copula non-exchangeability} (Koike--Kato--Hofert): asymptotically the
+  right target, but the Gaussian copula sits on a degenerate boundary (its limiting tail
+  copula is identically zero), and the empirical version is too noisy at thesis-scale $N$.
+\end{enumerate}
+
+The thesis's own screen (next two subsections) is a finite-threshold count-based test ---
+related in spirit to notion 3, but designed to work at practical sample sizes.
+
+\subsection{Recovering the groups by clustering works only partially (thesis Chapter 4)}\label{sec:clustering}
+
+Three methods attempted recovery of the partition on Design B, evaluated by the adjusted Rand
+index (ARI: 1 $=$ perfect recovery of the true grouping, 0 $=$ chance level):
+
+\begin{itemize}
+  \item \textbf{Method 1} (baseline): estimate each variable's $\nu$, cluster the estimates.
+  Poor --- only the most extreme group ($\nu = 2$) separates; estimates for
+  $\nu \in \{5, 8, 15\}$ collapse into one indistinguishable band.
+  \item \textbf{Method 2} (thesis-original): bootstrap consensus clustering. Best performer:
+  ARI $\approx$ 0.5--0.8 at $N = 200$ with $B = 200$ bootstrap resamples.
+  \item \textbf{Method 3}: hierarchical clustering on a pairwise \emph{tail-asymmetry
+  distance} --- for each pair, an asymmetry ratio $\zeta_q$ (Luo--Shevchenko) measures the
+  directional imbalance of the joint tail, and the symmetrized log-ratio
+  $d^*(i,j) = \tfrac{1}{2}\{|\log \hat{\zeta}_{ij}| + |\log \hat{\zeta}_{ji}|\}$ is the
+  distance. A documented negative result: median ARI only 0.15--0.24 even at $N = 1500$; the
+  asymmetry signal is strong for the $\nu = 2$ group, marginal by $\nu = 8$, and absent at
+  $\nu = 15$.
+\end{itemize}
+
+The negative result was diagnosed, not discarded: Method 3's pairwise asymmetry signal is
+real but too weak to recover a full partition. That exactly motivates its repositioning as a
+\emph{yes/no detector}, where all pairs' weak signals can be pooled.
+
+\subsection{From clustering to screening: a size-valid test with a power shortfall}\label{sec:screening}
+
+The repositioned screen works in two stages. \emph{Pair level:} for each pair $(i,j)$, count
+observations in two mirror-image directional tail regions (counts $A_{ij}$ and $B_{ij}$; under
+symmetry both have equal expectation) and form the asymmetry z-score
+\[
+z_{ij} = \frac{\log\bigl((A_{ij} + 1/2)/(B_{ij} + 1/2)\bigr)}{\hat{s}_{ij}}, \qquad
+\hat{s}_{ij} = \Bigl\{\tfrac{1}{A_{ij} + 1/2} + \tfrac{1}{B_{ij} + 1/2}\Bigr\}^{1/2}
+\]
+(project code \texttt{C02}). \emph{Dataset level:} aggregate all pairs into one statistic,
+$T_{\chi^2} = \sum_{i<j} z_{ij}^2$, and reject when it exceeds the empirical 95th percentile
+of its null distribution.
+
+Two findings justify freezing this pair as the deployable screen:
+
+\begin{itemize}
+  \item \textbf{It is the only aggregation that controls false alarms.} Across the full null
+  grid, the worst-case size (false-alarm rate at nominal 5\%) is 0.076 for $T_{\chi^2}$,
+  versus 0.141 and 0.453 for signed-sum variants --- those were discarded as invalid. A
+  bootstrap-studentized variant gave no decisive gain at roughly $200\times$ the cost, and a
+  systematic shootout of seven further aggregation schemes (top-$k$, row-sum, weighted,
+  Mahalanobis) produced at best $+0.013$ AUC. Conclusion: \emph{aggregation is not the
+  bottleneck}.
+  \item \textbf{Its power falls short of the target.} Against the reference alternative
+  (Design B, $\rho = 0.7$), power is 0.200 / 0.576 / 0.872 at $N = 200/500/1000$ --- well
+  under the pre-registered 0.90 bar at the target $N = 200$. In plain terms: with 200
+  observations the screen catches only one in five truly grouped datasets.
+\end{itemize}
+
+Since aggregation was ruled out, the shortfall must sit in the pair-level signal itself ---
+which raised the question the oracle program answers: is the information even in the data?
+
+\subsection{An oracle analysis: the information is there, and where it is lost}\label{sec:oracle}
+
+An \emph{oracle} statistic is one that is allowed to know the truth (the true model and
+parameters) and applies the optimal likelihood-ratio test; its power is a ceiling no
+practical statistic can beat. On 40{,}000 simulated datasets (Design A, seed-paired so all
+statistics are compared on identical data), the ceiling is stark:
+
+\begin{itemize}
+  \item \textbf{Oracle power is 1.000} (95\% CI $[0.996, 1]$) at $N = 500$, both $\rho$ ---
+  while the frozen screen manages 0.101--0.576 in the same regimes. The gap is therefore
+  \emph{not} an information limit of the data; it is a design limit of the statistic.
+  \item \textbf{The loss was localized} by building intermediate oracles: an oracle that only
+  sees the directional tail counts (rather than full data) retains 86.6--94.5\% of the
+  information. So discretizing into counts is affordable; the big loss happens \emph{after}
+  the counts --- in the unsigned chi-square aggregation, which throws away the
+  \emph{direction} of each pair's asymmetry.
+  \item \textbf{Two remedies were tried under pre-declared pass/fail gates.} Adapting the
+  region depth $q$ over several values (``Multi-Q'') failed its gate: no material power gain
+  in any cell. Reweighting pairs by their expected asymmetry direction, learned from an
+  external donor model and cross-fitted to avoid double-using the data
+  (\texttt{CF\_LINEAR} $= \sum_{i<j} \theta_{\mathrm{donor},ij}(A_{ij} - M_{ij}/2)$), passed
+  its exploratory gates with paired power gains of $+0.222$/$+0.295$ in the hardest
+  (low-$\rho$) cells, recovering essentially all of the oracle headroom there.
+\end{itemize}
+
+Directional weighting is thus the live lever. It is now under a pre-registered final
+adjudication --- Experiment 7 (\texttt{experiment7\_final\_statistic\_contract.md}) --- with
+the frozen screen as the paired comparator, so the outcome will be a clean, pre-committed
+win/lose verdict rather than a post-hoc selection.
+
+\section{Status and next steps}\label{sec:next}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}p{0.42\textwidth}p{0.2\textwidth}p{0.3\textwidth}@{}}
+\toprule
+Claim & Status & Evidence \\
+\midrule
+BIC alone over-selects grouped-$t$; likelihood cannot defend the label & Established & Ch.~3.4 simulations \\
+No existing symmetry test covers the three-family need & Established & literature review \\
+Partition recovery: consensus clustering best, asymmetry-distance clustering a negative result & Established & Ch.~4, ARI studies \\
+Frozen screen (\texttt{C02}, $T_{\chi^2}$) is size-valid but under-powered at $N = 200$ & Established & Exps 1--3, 5 \\
+Information ceiling: oracle power 1.0; loss sits in unsigned aggregation & Established & oracle program \\
+Directional weighting recovers the headroom & Exploratory pass; under adjudication & Experiment 7 (pre-registered) \\
+Corrected Ch.~3.4 exchangeability reruns & Pre-registered, pending & ch3 discrimination contract \\
+Power--consequence map of existing methods & Contracted, pending & Experiment 4 \\
+\bottomrule
+\end{tabular}
+\caption{Claim ledger. ``Pre-registered'' means the analysis plan and pass/fail gates were
+fixed before running, so results cannot be cherry-picked.}
+\end{table}
+
+The thesis argument being assembled from these pieces: existing tools discriminate
+ordinary-$t$ from grouped-$t$ poorly at practical sample sizes (Chapter 3.4 supplies the
+corrected evidence); Experiment 4 maps where existing methods \emph{do} suffice and what a
+missed detection costs; and Experiment 7 delivers the purpose-built screening statistic that
+closes the gap, with the oracle program quantifying exactly how much of the theoretical
+ceiling it recovers.
+
+\section{Glossary of project shorthand}\label{sec:glossary}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}lp{0.72\textwidth}@{}}
+\toprule
+Term & Meaning \\
+\midrule
+ARI & Adjusted Rand index; agreement between recovered and true partition (1 $=$ perfect, 0 $=$ chance). \\
+AUC & Area under the ROC curve; probability a random alternative dataset outscores a random null dataset. \\
+Size / power & Rejection rate under the null / under the alternative; size-valid $=$ worst-case size near nominal 5\%. \\
+\texttt{C02} & The pair-level asymmetry z-score $z_{ij}$ on directional count regions (depth $q = 0.6$). \\
+$T_{\chi^2}$ (\texttt{T\_chi2}) & The frozen dataset-level screen: sum of squared $z_{ij}$ over all pairs. \\
+Methods 1/2/3 & The three partition-recovery approaches of Chapter 4 (Section~\ref{sec:clustering}); Method 3's primitive was repositioned into the screen. \\
+$\zeta_q$ & Luo--Shevchenko tail asymmetry ratio at depth $q$; pairwise fingerprint of df heterogeneity. \\
+O1 / O2 / O3 & Oracle statistics: full-data likelihood ratio (fixed scale / common-Kendall-tau scale) and count-level pseudo-likelihood ratio. \\
+\texttt{CF\_LINEAR} & Cross-fitted directionally weighted count statistic; the Experiment-7 challenger. \\
+Multi-Q & Adaptive combination over region depths $q \in \{0.60, 0.75, 0.80\}$; failed its gain gate. \\
+Seed-paired & Null and alternative datasets share a random seed, so statistic comparisons are paired and Monte Carlo noise cancels. \\
+Exps 1--7 & The pre-registered experiment sequence of \texttt{v4\_GTCScreening}: 1 size, 2 power, 3 aggregation shootout, 4 frontier map, 5 autopsy, 7 final adjudication. \\
+\bottomrule
+\end{tabular}
+\caption{Shorthand used in project files and earlier reports.}
+\end{table}
+
+\end{document}

@@ -1,0 +1,358 @@
+\documentclass[11pt]{article}
+
+% v1 — faithful LaTeX conversion of RESEARCH_OVERVIEW.md (2026-07-22).
+% Author sentences carried over verbatim; all review contributions are additive
+% (tagged % comments, \todo notes, fenced draft blocks) per thesis-report-review.
+
+\usepackage[a4paper,margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{hyperref}
+\usepackage{microtype}
+\usepackage{enumitem}
+% Review notes. Change 'colorinlistoftodos,textsize=small' to 'disable' to hide all notes for submission.
+\IfFileExists{todonotes.sty}{\usepackage[colorinlistoftodos,textsize=small]{todonotes}}{}
+% Fallback when todonotes is not installed: render todos as plain framed boxes.
+\ifdefined\todo\else
+  \newcommand{\todo}[2][]{\par\noindent\fbox{\parbox{\dimexpr\linewidth-2\fboxsep\relax}{\textbf{TODO:} #2}}\par}
+\fi
+
+\setlist[itemize]{topsep=3pt,itemsep=2pt}
+\setlist[enumerate]{topsep=3pt,itemsep=2pt}
+
+\newcommand{\logit}{\operatorname{logit}}
+
+\title{Research Overview --- Grouped-$t$ Copula Structure Detection}
+\author{}
+\date{2026-07-22}
+
+\begin{document}
+\maketitle
+\tableofcontents
+\newpage
+
+% [STYLE] "Direction-organized map of everything explored so far (not chronological).
+%   Audience: ..." — these are sentence fragments. Fine for an internal map; if this
+%   document goes to the professor or an external reader, consider full sentences,
+%   e.g. "This document is a direction-organized map of everything explored so far ...".
+%   Your call.
+Direction-organized map of everything explored so far (not chronological). Audience: a reader
+with graduate-level knowledge of copulas and applied probability. Each direction states the
+core mathematical objects precisely, then the conclusion in at most three lines.
+Last updated 2026-07-22.
+
+Setting: data are i.i.d.\ pseudo-observations from a $d$-dimensional grouped-$t$ copula --- a
+$t$-copula whose coordinates carry group-specific degrees of freedom
+$\nu = (\nu_{g(1)}, \ldots, \nu_{g(d)})$ with latent partition $g$; the recurring reference design
+is $d = 6$, balanced partition $S_0 = (1,1,1,2,2,2)$, $(\nu_1, \nu_2) = (2, 8)$.
+
+\todo[inline]{[MISSING] The document never defines copula, $t$ copula, grouped-$t$ copula, or
+pseudo-observations. The stated audience knows copulas, but if v1 is ever read outside that
+audience these four definitions are load-bearing. Draft below --- edit, keep, or delete.}
+% === SUGGESTED DRAFT (thesis-report-review) ===
+A copula is a multivariate distribution function on $[0,1]^d$ with uniform margins; it captures
+the dependence of a random vector separately from its marginal distributions. The $t$ copula is
+the copula of a multivariate $t$ distribution with scale matrix $P$ and degrees of freedom $\nu$;
+smaller $\nu$ means heavier joint tails. The grouped-$t$ copula assigns each coordinate $i$ a
+group label $g(i)$ and a group-specific degrees-of-freedom parameter $\nu_{g(i)}$, so different
+groups of coordinates carry different tail heaviness. Pseudo-observations are the normalized
+ranks $U_{ij} = R_{ij}/(N+1)$ of the raw sample; they act as observations from the copula itself,
+free of the marginal distributions.
+% === END SUGGESTED DRAFT ===
+
+\todo[inline]{[NOTATION] The scale parameter $\rho$ is used from Section~4 onward
+($\rho$-aware regions, $\rho = 0.7$, ``both $\rho$'') but never introduced. State once in this
+Setting paragraph that the simulation designs use an equicorrelation scale matrix with
+off-diagonal parameter $\rho$, and which values ($0.3$, $0.7$) are used.}
+
+\todo[inline]{[REPRO] Design mismatch risk: this Setting names $d = 6$,
+$S_0 = (1,1,1,2,2,2)$, $(\nu_1,\nu_2) = (2,8)$ as the recurring reference design, but the
+Section~4 size/power numbers were computed on the $d = 9$ design
+$S_0 = (1,1,2,2,3,3,4,4,4)$, $\nu_0 = (2,5,8,15)$ (verified against
+exp1\_size\_pivotal.csv and exp2\_power.csv), while the Section~5 oracle numbers use the
+$d = 6$, $(2,8)$ design. State per direction which design its numbers come from.}
+
+\section{Family discrimination (Chapter~3.4): Gaussian vs $t$ vs grouped-$t$}
+
+\textbf{Core quantities.} Model selection: $\mathrm{BIC} = -2\,\text{loglik} + p\log(N)$. Finite-level tail
+diagnostics: co-exceedance $\chi_{ij}(u) = P(U_i > u \mid U_j > u)$ and the residual-dependence
+version $\bar{\chi}_{ij}(u)$, with a Gaussian-null standardized residual $R_{\chi,ij}(u)$.
+Exchangeability benchmark (Genest--Ne\v{s}lehov\'{a}--Quessy):
+\[
+NS_N = N \int_{[0,1]^2} \{\hat{C}(u,v) - \hat{C}(v,u)\}^2 \, d\hat{C},
+\]
+implemented by \texttt{copula::exchTest}, per pair $+$ Benjamini--Hochberg across the 15 pairs.
+
+\todo[inline]{[MISSING] No bibliography. Named methods --- Genest--Ne\v{s}lehov\'{a}--Quessy here,
+Kojadinovic--Yan, Kato--Yoshiba--Eguchi, Koike--Kato--Hofert in Section~2, Luo--Shevchenko in
+Section~3 --- carry no citations. Add \textbackslash cite entries and a references section so a
+reader can locate the source papers.}
+
+% [STYLE] "(picked 78–97% under t truth by N = 1000)" — the subject of "picked" is
+%   implicit. Suggest: "(BIC picked grouped-t in 78–97% of replications under
+%   ordinary-t truth by N = 1000)". Your call.
+\textbf{Conclusion.} BIC separates Gaussian from heavy-tailed cleanly (100\% at all $N$) but
+grouped-$t$ overfits ordinary-$t$ data (picked 78--97\% under $t$ truth by $N = 1000$), so likelihood
+alone cannot defend the grouped-$t$ label; the exchangeability gate is load-bearing. The old
+``0--1.2\% CvM rejection'' is partly a p-value-resolution artifact ($N_{\mathrm{mult}} = 50 \Rightarrow \min p \approx 0.0098
+> $ BH rank-1 bound $0.0033$) --- corrected reruns are pre-registered in
+\texttt{scripts/chapter3/ch3\_discrimination\_contract.md}.
+
+\todo[inline]{[NOTATION] Two abbreviations in this conclusion are never expanded:
+CvM (Cram\'er--von Mises) appears here before its Section~2 context, and
+$N_{\mathrm{mult}}$ (the number of multiplier-bootstrap replications in
+\texttt{copula::exchTest}) is used without definition. Expand both at first use.}
+
+{\raggedright
+[Provenance: \texttt{scripts/\allowbreak chapter3/\allowbreak data/\allowbreak ch3\_pilot\_results.rds}, \texttt{data/table\_*.tex},
+\texttt{ch3\_tail\_diagnostics\_report.tex}.]
+\par}
+
+\section{Literature program: what ``tail asymmetry'' can and cannot test}
+
+\textbf{Core quantities.} Three non-equivalent targets. (i) Coordinate exchangeability
+$C(u,v) = C(v,u)$ --- Kojadinovic--Yan Pickands-symmetry CvM $S_N^A$ (\texttt{copula::exchEVTest}) and
+GNQ $NS_N$. (ii) Radial symmetry $C = C^S$ --- Kato--Yoshiba--Eguchi
+$\alpha(u) = \log\{p_U(u)/p_L(u)\}$ with corner probabilities $p_L(u) = C(u,u)$,
+$p_U(u) = 2u - 1 + C(1-u, 1-u)$. (iii) Tail-copula non-exchangeability --- Koike--Kato--Hofert
+oriented profile $\Delta_\Lambda(b) = \Lambda(b, 1/b) - \Lambda(1/b, b)$ on the tail copula
+$\Lambda(x,y) = \lim_{t\to 0} C(tx, ty)/t$.
+
+\todo[inline]{[NOTATION] The survival copula $C^S$ in ``radial symmetry $C = C^S$'' is
+never defined. Draft below --- edit, keep, or delete.}
+% === SUGGESTED DRAFT (thesis-report-review) ===
+Here $C^S$ denotes the survival copula, $C^S(u,v) = u + v - 1 + C(1-u, 1-v)$; radial symmetry
+$C = C^S$ says the joint lower tail and the joint upper tail behave identically.
+% === END SUGGESTED DRAFT ===
+
+\textbf{Conclusion.} No single reviewed method covers the three-gate need: Gaussian sits on the
+degenerate $\Lambda \equiv 0$ boundary, Gaussian and ordinary-$t$ are both exchangeable, and radial
+symmetry separates none of the three families. The thesis screen (Method 3) is a
+fixed-threshold count-moment test, not an empirical-tail-copula test; $\Delta_\Lambda(b)$ is its
+closest asymptotic analogue but noisier at thesis-scale $N$.
+
+\todo[inline]{[LOGIC] ``Method 3'' does double duty: here it names the screening test, while in
+Section~3 it names the AR-distance clustering method. They are the same primitive in two roles,
+but a new reader will read them as two different methods. Add one sentence at first use, e.g.:
+``Method 3 refers to the asymmetry-ratio construction of Chapter~4; Section~3 evaluates it as a
+clustering distance, Sections~4--5 evaluate its repositioned role as a screening statistic.''}
+
+{\raggedright
+[Provenance: \texttt{literature/tail asymmetry review/\allowbreak tail\_asymmetry\_review\_first\_version.tex}.]
+\par}
+
+\section{Structure recovery (Chapter~4, Methods 1--3): clustering the partition}
+
+% [STYLE] "hierarchical clustering, K by WCSS-knee/AIC/BIC" — verbless fragment.
+%   Suggest: "hierarchical clustering, with the number of clusters K chosen by
+%   WCSS-knee, AIC, or BIC". Your call.
+\textbf{Core quantities.} Luo--Shevchenko tail asymmetry ratio $\zeta_q$ per pair (a diagnostic of
+df heterogeneity), symmetrized log-ratio dissimilarity
+\[
+d^*(i,j) = \tfrac{1}{2}\{|\log \hat{\zeta}_{ij}| + |\log \hat{\zeta}_{ji}|\},
+\]
+hierarchical clustering, $K$ by WCSS-knee/AIC/BIC; Method 2 replaces the raw distance by a
+bootstrap consensus matrix.
+
+\todo[inline]{[NOTATION] $\zeta_q$ is described but its defining formula is not given. State it
+at first use (per thesis Section~2.4 it is a ratio of directional corner probabilities at depth $q$;
+only you know which exact corner convention the reported numbers used). Also expand WCSS
+(within-cluster sum of squares) and ARI at first use; ARI draft below --- edit, keep, or delete.}
+% === SUGGESTED DRAFT (thesis-report-review) ===
+ARI is the adjusted Rand index between the recovered and the true partition: $1$ means perfect
+recovery and $0$ means chance-level agreement.
+% === END SUGGESTED DRAFT ===
+
+\textbf{Conclusion.} Method 2 (consensus clustering) is the best performer (ARI $\approx 0.5$--$0.8$ at
+$N = 200$, $B = 200$); Method 3 (direct AR distance) is a defensible negative result --- median
+ARI $\approx 0.15$--$0.24$ at $N = 1500$, recovering only the low-$\nu$ group. This motivated repositioning
+Method 3 from structure recovery to binary screening (direction 4).
+
+\todo[inline]{[MISSING] Settings for Methods 1--3 are not stated (which $d$, partition, $\nu$
+design, number of repetitions). Draft below from THESIS\_STATE.md rows --- confirm against
+thesis Sections~4.3--4.5, then edit, keep, or delete.}
+% === SUGGESTED DRAFT (thesis-report-review) ===
+All three methods were evaluated on the thesis design $d = 9$,
+$\nu = (2,2,5,5,8,8,15,15,15)$, $\rho = 0.7$: Method 1 clusters the estimated $\hat{\nu}$
+directly, Method 2 uses $N = 200$ with $B = 200$ bootstrap resamples, and Method 3 uses
+$N = 1500$, $B = 200$, $R = 20$ repetitions with complete/average linkage.
+% === END SUGGESTED DRAFT ===
+
+{\raggedright
+[Provenance: \texttt{THESIS\_STATE.md} claim rows; \texttt{scripts/\allowbreak chapter4/\allowbreak ar\_distance\_research\_log.md}.]
+\par}
+
+\section{Screening repositioning $+$ statistic design (v4\_GTCScreening, Exps 1--3, 5)}
+
+\emph{(Expanded: this direction documents the exploration path, per the author's request.)}
+
+\textbf{The two frozen building blocks and their current roles.}
+\begin{itemize}
+  \item \texttt{C02} --- the \textbf{pair-level primitive}: on $\rho$-aware directional count regions at depth
+  $q = 0.6$ (folded regions for positively associated pairs, NWSE triangles for negative ---
+  variant V07), the variance-adjusted log-ratio z-score
+  \[
+  z_{ij} = \frac{\log\bigl((A_{ij} + 1/2)/(B_{ij} + 1/2)\bigr)}{\hat{s}_{ij}}, \qquad
+  \hat{s}_{ij} = \Bigl\{\frac{1}{A_{ij} + 1/2} + \frac{1}{B_{ij} + 1/2}\Bigr\}^{1/2}
+  \]
+  (variant V04). The same primitive is the raw material of the Method-3 clustering distance.
+  \item \texttt{T\_chi2} --- the \textbf{dataset-level scalarization} $T_{\chi^2} = \sum_{i<j} z_{ij}^2$,
+  operated at a pivotal empirical 95th-percentile null threshold; the pair (\texttt{C02}, \texttt{T\_chi2}) is the frozen
+  deployable screen and the paired comparator for every Experiment-7 candidate.
+\end{itemize}
+
+\todo[inline]{[NOTATION] $A_{ij}$ and $B_{ij}$ are used in the $z_{ij}$ formula without
+definition, and NWSE is not expanded (north-west/south-east). Reader-level draft below ---
+edit, keep, or delete; for the exact region geometry (V07) add a pointer to
+experiment7\_final\_statistic\_contract.md or the thesis section that defines it.}
+% === SUGGESTED DRAFT (thesis-report-review) ===
+Here $A_{ij}$ and $B_{ij}$ count the observations of pair $(i,j)$ that fall in two mirror-image
+directional regions at depth $q$. Under an exchangeable copula the two counts have equal
+expectation, so $z_{ij}$ is an asymmetry z-score: large $|z_{ij}|$ signals df heterogeneity
+between coordinates $i$ and $j$.
+% === END SUGGESTED DRAFT ===
+
+\todo[inline]{[LOGIC] Experiment 7 is referenced here (``every Experiment-7 candidate'') before
+being introduced; it is only named again in Section~5. Add one sentence at first mention saying
+what Experiment 7 is (the pre-registered final-statistic adjudication) and where its contract
+lives.}
+
+\textbf{Scalarization exploration (what was tried, and its outcome).}
+\texttt{T\_sum\_C01} (worst-case size 0.453) and \texttt{T\_sum\_C02} (0.141) --- size-invalid, discarded;
+\texttt{T\_chi2\_C02} (0.076) --- the only size-valid aggregation; \texttt{T\_zsum} (bootstrap-studentized) --- no
+decisive gain at ${\sim}200\times$ cost; Exp-3 shootout: \texttt{T\_top1/4/8/16} lose (signal not ultra-sparse),
+\texttt{T\_rowsum} the only AUC improver ($+0.013$) but power still short, \texttt{T\_wchi2} marginally
+negative, \texttt{T\_mahal} clearly worse ($\Delta$AUC $-0.08$ to $-0.14$).
+
+\todo[inline]{[NOTATION] AUC is not expanded, and ``size'' / ``power'' are used throughout
+without definition. Draft below --- edit, keep, or delete.}
+% === SUGGESTED DRAFT (thesis-report-review) ===
+Size is the rejection rate when the null (no group structure) is true; a statistic is size-valid
+if its worst-case size stays near the nominal $0.05$. Power is the rejection rate under a
+grouped-$t$ alternative. AUC is the area under the ROC curve: the probability that a random
+alternative dataset scores higher than a random null dataset.
+% === END SUGGESTED DRAFT ===
+
+\textbf{Why (C02, T\_chi2) was frozen.} It is the only size-valid aggregation and no aggregation
+variant delivered material gain $\Rightarrow$ \textbf{aggregation is ruled out as the binding constraint}; the
+bottleneck is the signal side (count representation). Quantified shortfall: power
+0.200/0.576/0.872 at $N = 200/500/1000$ (\texttt{alt\_reference}, $\rho = 0.7$) against the $\beta \geq 0.90$ target.
+This verdict is what launched the oracle program (direction 5).
+
+\todo[inline]{[NOTATION] $\beta \geq 0.90$ uses $\beta$ for the power target, but $\beta$
+conventionally denotes the type-II error rate ($\text{power} = 1 - \beta$). Write ``power
+$\geq 0.90$ target'' or define $\beta$ explicitly to avoid a reader inverting it. Also state
+where the 0.90 bar comes from (task.md gate G3?).}
+
+\todo[inline]{[REPRO] The size/power numbers in this section match
+exp1\_size\_pivotal.csv and exp2\_power.csv exactly (checked 2026-07-22: worst-case sizes
+0.453/0.141/0.076 at $\alpha = 0.05$; power 0.200/0.576/0.872 for alt\_reference, $\rho = 0.7$).
+But the design behind them is $d = 9$, $S_0 = (1,1,2,2,3,3,4,4,4)$, $\nu_0 = (2,5,8,15)$,
+$R = 500$ replications --- not the $d = 6$ reference design of the Setting paragraph. State the
+design and $R$ here; also state the seed policy for these runs.}
+
+{\raggedright
+[Provenance: \texttt{scripts/\allowbreak chapter4/\allowbreak v4\_GTCScreening/\allowbreak task.md} (gates G1--G3),
+\texttt{results/exp1\_size\_pivotal.csv}, \texttt{exp2\_power.csv}, \texttt{exp3\_*.csv}.]
+\par}
+
+\section{Oracle ceiling program (information-theoretic diagnosis $+$ the way forward)}
+
+\textbf{Core quantities.} Oracle layers on 40{,}000 seed-paired datasets: \texttt{O1} fixed-scale full-data
+LR; \texttt{O2\_tau} common-Kendall-tau-scale LR (primary ceiling); \texttt{O3(q)} count pseudo-LR from the
+directional-cell probabilities, exactly decomposable into occupancy (M vs C) and conditional
+directional (A vs B) branches; adaptive $T_{\mathrm{MQ}} = -\log \min_{q \in \{0.60, 0.75, 0.80\}} p_q$ (jointly
+calibrated); cross-fitted directional statistic
+\[
+\mathrm{CF\_LINEAR} = \sum_{i<j} \theta_{\mathrm{donor},ij}\,(A_{ij} - M_{ij}/2), \qquad
+\theta_{\mathrm{donor},ij} = \logit(r_{1,\mathrm{donor},ij}) - \logit(1/2),
+\]
+with donor templates from an external-$\rho$ grouped-$t$ family.
+
+\todo[inline]{[NOTATION] Several symbols in this paragraph are new and undefined: LR (expand to
+likelihood ratio at first use), $M_{ij}$ and the occupancy branch ``M vs C'' (what exactly $M$
+and $C$ count), and $r_{1,\mathrm{donor},ij}$ (the donor probability being logit-transformed).
+Only you know the exact definitions --- add one sentence each.}
+
+\todo[inline]{[NOTATION] ``Seed-paired'' is project jargon. Draft below --- edit, keep, or
+delete.}
+% === SUGGESTED DRAFT (thesis-report-review) ===
+Seed-paired means each null dataset and its alternative counterpart are generated from the same
+random seed, so any two statistics are compared on identical data and Monte Carlo noise largely
+cancels in paired power comparisons.
+% === END SUGGESTED DRAFT ===
+
+\todo[inline]{[MISSING] The 40{,}000-dataset design grid is not stated: which $(N, \rho, \nu)$
+cells, how many seeds per cell, and which cells the headline numbers come from. One sentence
+plus a pointer to oracle\_ceilings.csv would make this reproducible.}
+
+\textbf{Conclusion.} Information is not the constraint (O1/O2 power $= 1.000$ $[0.996, 1]$ at $N = 500$,
+$(2,8)$, both $\rho$); the loss sits in discretization ($q$ $+$ A/B folding) and undirected chi-square
+scalarization --- directional information is 86.6--94.5\% of count information. Multi-Q FAILED
+its material-gain gate (0/4 cells $\geq +0.10$ over best single $q$), while CF\_LINEAR PASSED
+exploratory gates ($+0.222/+0.295$ low-$\rho$ paired gain, median oracle-headroom recovery 1.038)
+$\Rightarrow$ the frozen shortfall is statistic design, and directional weighting is the live lever ---
+now under pre-registered adjudication in \texttt{experiment7\_final\_statistic\_contract.md}.
+
+\todo[inline]{[NOTATION] ``Median oracle-headroom recovery 1.038'' is not defined. State the
+ratio explicitly (e.g.\ the fraction of the oracle-minus-frozen power gap that CF\_LINEAR
+recovers, medianed over cells) --- a value above 1 needs one clarifying clause, since
+``recovering more than the headroom'' will otherwise read as an error.}
+
+{\raggedright
+[Provenance: \texttt{oracle\_azure\_results\_20260713/\allowbreak final/\allowbreak oracle\_ceilings.csv},
+\texttt{o3-decomposition/}, \texttt{multi-Q/README.md},
+\texttt{cross-fitted-directional-weighting/\allowbreak \{SPEC.md,task.md\}}.]
+\par}
+
+\section*{Where this is heading (one paragraph)}
+\addcontentsline{toc}{section}{Where this is heading (one paragraph)}
+
+The thesis argument under construction: existing tools (likelihood criteria, omnibus
+exchangeability tests) discriminate ordinary-$t$ from grouped-$t$ poorly at practical $N$ ---
+Chapter~3.4 supplies the corrected confusion-matrix evidence; the Exp-4 frontier contract
+supplies the ``where existing methods do work'' power--consequence map; and Experiment 7
+freezes the purpose-built screening statistic that closes the gap, with the oracle program
+quantifying exactly how much of the information ceiling it recovers.
+
+\todo[inline]{[MISSING] The ``Exp-4 frontier contract'' appears only here; Experiment 4 is
+never described in this document (the directions cover Exps 1--3, 5, 7). Add one sentence
+saying what Experiment 4 maps (the power--consequence frontier of existing methods) and the
+path to its contract.}
+
+% ==================== REVIEW SUMMARY (thesis-report-review) ====================
+% Numbers cross-checked 2026-07-22 against the analysis outputs — all matched:
+%   exp1_size_pivotal.csv (worst-case sizes 0.453 / 0.141 / 0.076 at alpha = 0.05),
+%   exp2_power.csv (T_chi2_C02 power 0.200 / 0.576 / 0.872, alt_reference, rho = 0.7),
+%   oracle_ceilings.csv (O1/O2 power 1.000, CI [0.996, 1], N = 500, (2,8)),
+%   THESIS_STATE.md rows (Method 2 ARI 0.5–0.8; Method 3 median ARI 0.15–0.24).
+%   Not cross-checked: the 78–97% BIC selection rates and 0–1.2% CvM rates
+%   (ch3_pilot_results.rds needs an R session).
+% [ARRANGEMENT] Suggestions for reordering / restructuring for reader flow:
+%   1. Move "Where this is heading" to the front, right after the Setting paragraph.
+%      It is the thesis argument; a new reader who sees it first can slot each of the
+%      five directions into that argument instead of reconstructing it at the end.
+%   2. Add a small design table after the Setting paragraph (direction x d x partition
+%      x nu x rho x N x provenance). It resolves the d = 6 vs d = 9 ambiguity flagged
+%      in the [REPRO] notes and spares each section from re-stating its design.
+%   3. Introduce "Method 1/2/3" and the experiment numbering (Exps 1–5, 7) once, in a
+%      short glossary near the front. Method 3 currently changes meaning between
+%      Section 2 (screen) and Section 3 (clustering distance), and Experiment 7 is
+%      used before it is introduced.
+% [WRITING LESSONS] The 2-3 most important habits for the next draft:
+%   1. No identifier without a gloss at first use. Codenames (C02, V07, T_zsum,
+%      alt_reference, O1/O2/O3, Exp-7) are load-bearing in every section; each needs
+%      its one-clause gloss the first time it appears, or a glossary table.
+%   2. Numbers travel with their design. Every reported rate should name the design
+%      (d, partition, nu, rho, N, R) it was computed on — this document silently mixes
+%      the d = 6 oracle design and the d = 9 screening design.
+%   3. Fragments compress well for you but cost the reader. "size-invalid, discarded"
+%      style notes are fine in a personal map; when a draft is promoted to a
+%      deliverable, expand each fragment into one full sentence with subject and verb.
+% ===============================================================================
+
+\end{document}
